@@ -1,0 +1,944 @@
+package app.kurozora.ui.screens.search.filters
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.kurozora.core.util.TriState
+import app.kurozora.ui.theme.KurozoraDimens
+import app.kurozora.ui.theme.LocalKurozoraColors
+import kurozorakit.data.enums.AstrologicalSign
+import kurozorakit.data.enums.CharacterStatus
+import kurozorakit.data.enums.CountryOfOrigin
+import kurozorakit.data.enums.DayOfWeek
+import kurozorakit.data.enums.GameStatus
+import kurozorakit.data.enums.GameType
+import kurozorakit.data.enums.KKLibrary
+import kurozorakit.data.enums.KKSearchScope
+import kurozorakit.data.enums.KKSearchType
+import kurozorakit.data.enums.LiteratureStatus
+import kurozorakit.data.enums.LiteratureType
+import kurozorakit.data.enums.Month
+import kurozorakit.data.enums.SeasonOfYear
+import kurozorakit.data.enums.ShowStatus
+import kurozorakit.data.enums.ShowType
+import kurozorakit.data.enums.SourceType
+import kurozorakit.data.enums.StudioType
+import kurozorakit.data.enums.TVRating
+
+/**
+ * Responsive server-side filter bottom sheet wired directly to KurozoraKit's real [kurozorakit.data.enums.KKSearchFilter]
+ * models via synchronous [SearchFilterSet] drafts.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SearchFilterBottomSheet(
+    activeType: KKSearchType?,
+    activeTabLabel: String,
+    scope: KKSearchScope,
+    draft: SearchFilterSet,
+    onUpdateDraft: ((SearchFilterSet) -> SearchFilterSet) -> Unit,
+    onReset: () -> Unit,
+    onApply: () -> Unit,
+    onDismiss: () -> Unit,
+    onSelectEntityType: (KKSearchType) -> Unit = {},
+) {
+    val colors = LocalKurozoraColors.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val forLibrary = scope == KKSearchScope.library
+    val draftActiveCount = draft.activeCountFor(activeType, forLibrary)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.bgPrimary,
+        contentColor = colors.textPrimary,
+        dragHandle = null,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+        ) {
+            // Sheet Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (activeType == null) "Search Filters" else "Filter $activeTabLabel",
+                        color = colors.textPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (draftActiveCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(KurozoraDimens.ShapeFull)
+                                .background(colors.tint)
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "$draftActiveCount active",
+                                color = colors.btnTintedText,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(KurozoraDimens.ShapeFull)
+                        .background(colors.bgSecondary)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close Filters",
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            HorizontalDivider(color = colors.borderPrimary)
+
+            // Scrollable Filter Body
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                when (activeType) {
+                    null -> {
+                        Text(
+                            text = "Choose a category to unlock server-side filters:",
+                            color = colors.textSecondary,
+                            fontSize = 13.sp
+                        )
+                        CategoryShortcutChips(
+                            scope = scope,
+                            onSelect = onSelectEntityType
+                        )
+                    }
+                    KKSearchType.shows -> {
+                        TriStateLegend()
+                        ShowFilterContent(
+                            draft = draft.show,
+                            forLibrary = forLibrary,
+                            onUpdate = { transform -> onUpdateDraft { it.copy(show = transform(it.show)) } }
+                        )
+                    }
+                    KKSearchType.literatures -> {
+                        TriStateLegend()
+                        LiteratureFilterContent(
+                            draft = draft.literature,
+                            forLibrary = forLibrary,
+                            onUpdate = { transform -> onUpdateDraft { it.copy(literature = transform(it.literature)) } }
+                        )
+                    }
+                    KKSearchType.games -> {
+                        TriStateLegend()
+                        GameFilterContent(
+                            draft = draft.game,
+                            onUpdate = { transform -> onUpdateDraft { it.copy(game = transform(it.game)) } }
+                        )
+                    }
+                    KKSearchType.episodes -> {
+                        EpisodeFilterContent(
+                            draft = draft.episode,
+                            onUpdate = { transform -> onUpdateDraft { it.copy(episode = transform(it.episode)) } }
+                        )
+                    }
+                    KKSearchType.characters -> {
+                        TriStateLegend()
+                        CharacterFilterContent(
+                            draft = draft.character,
+                            onUpdate = { transform -> onUpdateDraft { it.copy(character = transform(it.character)) } }
+                        )
+                    }
+                    KKSearchType.people -> {
+                        TriStateLegend()
+                        PersonFilterContent(
+                            draft = draft.person,
+                            onUpdate = { transform -> onUpdateDraft { it.copy(person = transform(it.person)) } }
+                        )
+                    }
+                    KKSearchType.studios -> {
+                        StudioFilterContent(
+                            draft = draft.studio,
+                            onUpdate = { transform -> onUpdateDraft { it.copy(studio = transform(it.studio)) } }
+                        )
+                    }
+                    KKSearchType.songs, KKSearchType.users -> {
+                        Text(
+                            text = "Kurozora's API does not define extra server-side filters for $activeTabLabel. Use the search bar or switch to another category tab to filter.",
+                            color = colors.textSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp
+                        )
+                    }
+                }
+            }
+
+            if (draft.supportsServerFilters(activeType)) {
+                HorizontalDivider(color = colors.borderPrimary)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(KurozoraDimens.ShapeLg)
+                            .background(colors.bgSecondary)
+                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeLg)
+                            .clickable(onClick = onReset)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Reset All",
+                            color = colors.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1.4f)
+                            .clip(KurozoraDimens.ShapeLg)
+                            .background(colors.tint)
+                            .clickable(onClick = onApply)
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (draftActiveCount > 0) "Apply Filters ($draftActiveCount)" else "Apply Filters",
+                            color = colors.btnTintedText,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryShortcutChips(
+    scope: KKSearchScope,
+    onSelect: (KKSearchType) -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    val options = if (scope == KKSearchScope.library) {
+        listOf(
+            KKSearchType.shows to "Anime",
+            KKSearchType.literatures to "Manga",
+            KKSearchType.games to "Games",
+        )
+    } else {
+        listOf(
+            KKSearchType.shows to "Anime",
+            KKSearchType.literatures to "Manga",
+            KKSearchType.games to "Games",
+            KKSearchType.episodes to "Episodes",
+            KKSearchType.characters to "Characters",
+            KKSearchType.people to "People",
+            KKSearchType.studios to "Studios",
+        )
+    }
+
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { (type, label) ->
+            Box(
+                modifier = Modifier
+                    .clip(KurozoraDimens.ShapeMd)
+                    .background(colors.bgSecondary)
+                    .border(1.dp, colors.tint, KurozoraDimens.ShapeMd)
+                    .clickable { onSelect(type) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Filter $label",
+                    color = colors.tint,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TriStateLegend() {
+    val colors = LocalKurozoraColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(KurozoraDimens.ShapeMd)
+            .background(colors.bgSecondary)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Tap once to Include (+), twice to Exclude (−), third tap clears.",
+            color = colors.textSecondary,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun ShowFilterContent(
+    draft: ShowFilterDraft,
+    forLibrary: Boolean,
+    onUpdate: ((ShowFilterDraft) -> ShowFilterDraft) -> Unit,
+) {
+    if (forLibrary) {
+        TriStateChipGroup(
+            title = "Library Status",
+            options = KKLibrary.Status.all,
+            selection = draft.libraryStatus,
+            labelOf = { it.stringValue },
+            onToggle = { item -> onUpdate { it.copy(libraryStatus = it.libraryStatus.cycleTriState(item)) } }
+        )
+    }
+    TriStateChipGroup(
+        title = "Media Type",
+        options = ShowType.entries.filter { it != ShowType.UNKNOWN },
+        selection = draft.mediaType,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(mediaType = it.mediaType.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "Airing Status",
+        options = ShowStatus.entries,
+        selection = draft.status,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(status = it.status.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "TV Rating",
+        options = TVRating.entries,
+        selection = draft.tvRating,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(tvRating = it.tvRating.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "Season of Year",
+        options = SeasonOfYear.entries,
+        selection = draft.airSeason,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(airSeason = it.airSeason.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "Country of Origin",
+        options = CountryOfOrigin.entries,
+        selection = draft.countryOfOrigin,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(countryOfOrigin = it.countryOfOrigin.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "Source",
+        options = listOf(
+            SourceType.ORIGINAL,
+            SourceType.MANGA,
+            SourceType.LIGHT_NOVEL,
+            SourceType.WEB_MANGA,
+            SourceType.VISUAL_NOVEL,
+            SourceType.GAME,
+            SourceType.NOVEL,
+            SourceType.WEB_NOVEL,
+        ),
+        selection = draft.source,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(source = it.source.cycleTriState(item)) } }
+    )
+    SingleSelectChipGroup(
+        title = "Air Day",
+        options = DayOfWeek.entries,
+        selected = draft.airDay,
+        labelOf = { it.displayName },
+        onSelect = { day -> onUpdate { it.copy(airDay = if (it.airDay == day) null else day) } }
+    )
+    NullableBooleanFilterRow(
+        title = "NSFW Content",
+        value = draft.isNSFW,
+        trueLabel = "NSFW Only",
+        falseLabel = "Safe Only",
+        onValueChange = { next -> onUpdate { it.copy(isNSFW = next) } }
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        NumericFilterField(
+            label = "Started Year (e.g. 2020)",
+            value = draft.startedYear,
+            onValueChange = { v -> onUpdate { it.copy(startedYear = v.filter(Char::isDigit).take(4)) } },
+            modifier = Modifier.weight(1f)
+        )
+        NumericFilterField(
+            label = "Ended Year (e.g. 2025)",
+            value = draft.endedYear,
+            onValueChange = { v -> onUpdate { it.copy(endedYear = v.filter(Char::isDigit).take(4)) } },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun LiteratureFilterContent(
+    draft: LiteratureFilterDraft,
+    forLibrary: Boolean,
+    onUpdate: ((LiteratureFilterDraft) -> LiteratureFilterDraft) -> Unit,
+) {
+    if (forLibrary) {
+        TriStateChipGroup(
+            title = "Library Status",
+            options = KKLibrary.Status.all,
+            selection = draft.libraryStatus,
+            labelOf = { it.stringValue },
+            onToggle = { item -> onUpdate { it.copy(libraryStatus = it.libraryStatus.cycleTriState(item)) } }
+        )
+    }
+    TriStateChipGroup(
+        title = "Media Type",
+        options = LiteratureType.entries.filter { it != LiteratureType.UNKNOWN },
+        selection = draft.mediaType,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(mediaType = it.mediaType.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "Publishing Status",
+        options = LiteratureStatus.entries,
+        selection = draft.status,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(status = it.status.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "TV Rating",
+        options = TVRating.entries,
+        selection = draft.tvRating,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(tvRating = it.tvRating.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "Country of Origin",
+        options = CountryOfOrigin.entries,
+        selection = draft.countryOfOrigin,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(countryOfOrigin = it.countryOfOrigin.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "Publication Season",
+        options = SeasonOfYear.entries,
+        selection = draft.publicationSeason,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(publicationSeason = it.publicationSeason.cycleTriState(item)) } }
+    )
+    NullableBooleanFilterRow(
+        title = "NSFW Content",
+        value = draft.isNSFW,
+        trueLabel = "NSFW Only",
+        falseLabel = "Safe Only",
+        onValueChange = { next -> onUpdate { it.copy(isNSFW = next) } }
+    )
+}
+
+@Composable
+private fun GameFilterContent(
+    draft: GameFilterDraft,
+    onUpdate: ((GameFilterDraft) -> GameFilterDraft) -> Unit,
+) {
+    TriStateChipGroup(
+        title = "Media Type",
+        options = GameType.entries,
+        selection = draft.mediaType,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(mediaType = it.mediaType.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "Publication Status",
+        options = GameStatus.entries,
+        selection = draft.status,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(status = it.status.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "TV Rating",
+        options = TVRating.entries,
+        selection = draft.tvRating,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(tvRating = it.tvRating.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "Country of Origin",
+        options = CountryOfOrigin.entries,
+        selection = draft.countryOfOrigin,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(countryOfOrigin = it.countryOfOrigin.cycleTriState(item)) } }
+    )
+    TriStateChipGroup(
+        title = "Publication Season",
+        options = SeasonOfYear.entries,
+        selection = draft.publicationSeason,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(publicationSeason = it.publicationSeason.cycleTriState(item)) } }
+    )
+    NullableBooleanFilterRow(
+        title = "NSFW Content",
+        value = draft.isNSFW,
+        trueLabel = "NSFW Only",
+        falseLabel = "Safe Only",
+        onValueChange = { next -> onUpdate { it.copy(isNSFW = next) } }
+    )
+}
+
+@Composable
+private fun EpisodeFilterContent(
+    draft: EpisodeFilterDraft,
+    onUpdate: ((EpisodeFilterDraft) -> EpisodeFilterDraft) -> Unit,
+) {
+    NullableBooleanFilterRow(
+        title = "Filler Episodes",
+        value = draft.isFiller,
+        trueLabel = "Filler Only",
+        falseLabel = "Canon Only",
+        onValueChange = { next -> onUpdate { it.copy(isFiller = next) } }
+    )
+    NullableBooleanFilterRow(
+        title = "Special Episodes",
+        value = draft.isSpecial,
+        trueLabel = "Specials Only",
+        falseLabel = "Regular Only",
+        onValueChange = { next -> onUpdate { it.copy(isSpecial = next) } }
+    )
+    NullableBooleanFilterRow(
+        title = "Season Premiere",
+        value = draft.isPremiere,
+        trueLabel = "Premieres",
+        falseLabel = "Non-Premiere",
+        onValueChange = { next -> onUpdate { it.copy(isPremiere = next) } }
+    )
+    NullableBooleanFilterRow(
+        title = "Season Finale",
+        value = draft.isFinale,
+        trueLabel = "Finales",
+        falseLabel = "Non-Finale",
+        onValueChange = { next -> onUpdate { it.copy(isFinale = next) } }
+    )
+    NullableBooleanFilterRow(
+        title = "NSFW Content",
+        value = draft.isNSFW,
+        trueLabel = "NSFW Only",
+        falseLabel = "Safe Only",
+        onValueChange = { next -> onUpdate { it.copy(isNSFW = next) } }
+    )
+    MultiSelectChipGroup(
+        title = "TV Rating",
+        options = TVRating.entries,
+        selected = draft.tvRating,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(tvRating = it.tvRating.toggleMembership(item)) } }
+    )
+    NumericFilterField(
+        label = "Episode Number",
+        value = draft.episodeNumber,
+        onValueChange = { v -> onUpdate { it.copy(episodeNumber = v.filter(Char::isDigit).take(5)) } },
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun CharacterFilterContent(
+    draft: CharacterFilterDraft,
+    onUpdate: ((CharacterFilterDraft) -> CharacterFilterDraft) -> Unit,
+) {
+    MultiSelectChipGroup(
+        title = "Character Status",
+        options = CharacterStatus.entries,
+        selected = draft.status,
+        labelOf = { it.title },
+        onToggle = { item -> onUpdate { it.copy(status = it.status.toggleMembership(item)) } }
+    )
+    TriStateChipGroup(
+        title = "Astrological Sign",
+        options = AstrologicalSign.entries,
+        selection = draft.astrologicalSign,
+        labelOf = { "${it.emoji} ${it.title}" },
+        onToggle = { item -> onUpdate { it.copy(astrologicalSign = it.astrologicalSign.cycleTriState(item)) } }
+    )
+    SingleSelectChipGroup(
+        title = "Birth Month",
+        options = Month.entries,
+        selected = draft.birthMonth,
+        labelOf = { it.displayName.take(3) },
+        onSelect = { m -> onUpdate { it.copy(birthMonth = if (it.birthMonth == m) null else m) } }
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        NumericFilterField(
+            label = "Birth Day (1-31)",
+            value = draft.birthDay,
+            onValueChange = { v -> onUpdate { it.copy(birthDay = v.filter(Char::isDigit).take(2)) } },
+            modifier = Modifier.weight(1f)
+        )
+        NumericFilterField(
+            label = "Age",
+            value = draft.age,
+            onValueChange = { v -> onUpdate { it.copy(age = v.filter(Char::isDigit).take(4)) } },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun PersonFilterContent(
+    draft: PersonFilterDraft,
+    onUpdate: ((PersonFilterDraft) -> PersonFilterDraft) -> Unit,
+) {
+    TriStateChipGroup(
+        title = "Astrological Sign",
+        options = AstrologicalSign.entries,
+        selection = draft.astrologicalSign,
+        labelOf = { "${it.emoji} ${it.title}" },
+        onToggle = { item -> onUpdate { it.copy(astrologicalSign = it.astrologicalSign.cycleTriState(item)) } }
+    )
+}
+
+@Composable
+private fun StudioFilterContent(
+    draft: StudioFilterDraft,
+    onUpdate: ((StudioFilterDraft) -> StudioFilterDraft) -> Unit,
+) {
+    MultiSelectChipGroup(
+        title = "Studio Type",
+        options = StudioType.entries,
+        selected = draft.type,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(type = it.type.toggleMembership(item)) } }
+    )
+    MultiSelectChipGroup(
+        title = "TV Rating",
+        options = TVRating.entries,
+        selected = draft.tvRating,
+        labelOf = { it.displayName },
+        onToggle = { item -> onUpdate { it.copy(tvRating = it.tvRating.toggleMembership(item)) } }
+    )
+    NullableBooleanFilterRow(
+        title = "NSFW Content",
+        value = draft.isNSFW,
+        trueLabel = "NSFW Only",
+        falseLabel = "Safe Only",
+        onValueChange = { next -> onUpdate { it.copy(isNSFW = next) } }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> TriStateChipGroup(
+    title: String,
+    options: List<T>,
+    selection: Map<T, TriState>,
+    labelOf: (T) -> String,
+    onToggle: (T) -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            color = colors.textPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            options.forEach { option ->
+                val state = selection[option] ?: TriState.NONE
+                val bgColor = when (state) {
+                    TriState.NONE -> colors.bgSecondary
+                    TriState.INCLUDE -> colors.tint
+                    TriState.EXCLUDE -> colors.dangerRed
+                }
+                val borderColor = when (state) {
+                    TriState.NONE -> colors.borderPrimary
+                    TriState.INCLUDE -> colors.tint
+                    TriState.EXCLUDE -> colors.dangerRed
+                }
+                val textColor = when (state) {
+                    TriState.NONE -> colors.textPrimary
+                    TriState.INCLUDE -> colors.btnTintedText
+                    TriState.EXCLUDE -> Color.White
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(KurozoraDimens.ShapeMd)
+                        .background(bgColor)
+                        .border(1.dp, borderColor, KurozoraDimens.ShapeMd)
+                        .clickable { onToggle(option) }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (state == TriState.INCLUDE) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Include",
+                            tint = textColor,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    } else if (state == TriState.EXCLUDE) {
+                        Icon(
+                            imageVector = Icons.Default.Remove,
+                            contentDescription = "Exclude",
+                            tint = textColor,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                    Text(
+                        text = labelOf(option),
+                        color = textColor,
+                        fontSize = 12.sp,
+                        fontWeight = if (state != TriState.NONE) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> MultiSelectChipGroup(
+    title: String,
+    options: List<T>,
+    selected: Set<T>,
+    labelOf: (T) -> String,
+    onToggle: (T) -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            color = colors.textPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            options.forEach { option ->
+                val isSelected = option in selected
+                Box(
+                    modifier = Modifier
+                        .clip(KurozoraDimens.ShapeMd)
+                        .background(if (isSelected) colors.tint else colors.bgSecondary)
+                        .border(1.dp, if (isSelected) colors.tint else colors.borderPrimary, KurozoraDimens.ShapeMd)
+                        .clickable { onToggle(option) }
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = labelOf(option),
+                        color = if (isSelected) colors.btnTintedText else colors.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> SingleSelectChipGroup(
+    title: String,
+    options: List<T>,
+    selected: T?,
+    labelOf: (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            color = colors.textPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                Box(
+                    modifier = Modifier
+                        .clip(KurozoraDimens.ShapeMd)
+                        .background(if (isSelected) colors.tint else colors.bgSecondary)
+                        .border(1.dp, if (isSelected) colors.tint else colors.borderPrimary, KurozoraDimens.ShapeMd)
+                        .clickable { onSelect(option) }
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = labelOf(option),
+                        color = if (isSelected) colors.btnTintedText else colors.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NullableBooleanFilterRow(
+    title: String,
+    value: Boolean?,
+    trueLabel: String,
+    falseLabel: String,
+    onValueChange: (Boolean?) -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            color = colors.textPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                null to "Any",
+                false to falseLabel,
+                true to trueLabel,
+            ).forEach { (optionValue, label) ->
+                val active = value == optionValue
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(KurozoraDimens.ShapeMd)
+                        .background(if (active) colors.tint else colors.bgSecondary)
+                        .border(1.dp, if (active) colors.tint else colors.borderPrimary, KurozoraDimens.ShapeMd)
+                        .clickable { onValueChange(optionValue) }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        color = if (active) colors.btnTintedText else colors.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumericFilterField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalKurozoraColors.current
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = label,
+            color = colors.textSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .clip(KurozoraDimens.ShapeMd)
+                .background(colors.bgSecondary)
+                .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
+                .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            if (value.isEmpty()) {
+                Text("Any", color = colors.textSecondary.copy(alpha = 0.6f), fontSize = 13.sp)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = TextStyle(color = colors.textPrimary, fontSize = 13.sp),
+                cursorBrush = SolidColor(colors.tint),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}

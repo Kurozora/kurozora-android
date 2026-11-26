@@ -1,0 +1,8 @@
+# Copy these optional keys into your local.properties when switching from built-in Mock Mode
+# to the live Kurozora API v1 (https://api.kurozora.app/v1).
+#
+# By default (when KUROZORA_API_KEY is omitted or blank), the app runs on kurozorakit-android's
+# built-in stateful offline Mock Mode across all 27 repositories.
+#
+# KUROZORA_API_KEY=your_kurozora_api_key_here
+# KUROZORA_USE_MOCK=false

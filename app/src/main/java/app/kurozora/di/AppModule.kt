@@ -1,0 +1,302 @@
+package app.kurozora.di
+
+import app.kurozora.AndroidPlatform
+import app.kurozora.core.actions.UserActionHandler
+import app.kurozora.core.config.AppConfig
+import app.kurozora.core.items.ItemBatchFetcher
+import app.kurozora.core.logging.SanitizingMemoryBufferSink
+import app.kurozora.core.media.AndroidMediaPlayerEngine
+import app.kurozora.core.media.HttpUrlConnectionSongPreviewClient
+import app.kurozora.core.media.PlatformAudioEngine
+import app.kurozora.core.media.SongAudioPlayerManager
+import app.kurozora.core.media.SongLinkResolver
+import app.kurozora.core.media.SongPreviewHttpClient
+import app.kurozora.core.media.SongPreviewResolver
+import app.kurozora.core.navigation.DeepLinkBus
+import app.kurozora.core.navigation.DeepLinkResolver
+import app.kurozora.core.network.AndroidConnectivityObserver
+import app.kurozora.core.network.ConnectivityObserver
+import app.kurozora.core.network.ConnectivityStatus
+import app.kurozora.core.offline.FileSnapshotStorage
+import app.kurozora.core.offline.LocalSnapshotCache
+import app.kurozora.core.offline.OfflineActionQueue
+import app.kurozora.core.offline.OfflineSyncCoordinator
+import app.kurozora.core.offline.SnapshotStorage
+import app.kurozora.core.settings.AccountManager
+import java.io.File
+import app.kurozora.core.settings.KeyValueStore
+import app.kurozora.core.settings.SettingsManager
+import app.kurozora.core.settings.SharedPreferencesKeyValueStore
+import app.kurozora.core.translation.HttpTranslationFallbackBackend
+import app.kurozora.core.translation.MlKitOnDeviceTranslationBackend
+import app.kurozora.core.translation.OnDeviceTranslationManager
+import app.kurozora.ui.components.TopBannerState
+import app.kurozora.ui.components.messages.FeedLinkPreviewResolver
+import app.kurozora.ui.screens.airseason.AirSeasonViewModel
+import app.kurozora.ui.screens.auth.AuthViewModel
+import app.kurozora.ui.screens.charts.ChartsViewModel
+import app.kurozora.ui.screens.detail.character.CharacterDetailViewModel
+import app.kurozora.ui.screens.detail.episode.EpisodeDetailViewModel
+import app.kurozora.ui.screens.detail.game.GameDetailViewModel
+import app.kurozora.ui.screens.detail.literature.LiteratureDetailViewModel
+import app.kurozora.ui.screens.detail.parentalguide.ParentsGuideViewModel
+import app.kurozora.ui.screens.detail.person.PersonDetailViewModel
+import app.kurozora.ui.screens.detail.season.SeasonDetailViewModel
+import app.kurozora.ui.screens.detail.show.ShowDetailViewModel
+import app.kurozora.ui.screens.detail.song.SongDetailViewModel
+import app.kurozora.ui.screens.detail.studio.StudioDetailViewModel
+import app.kurozora.ui.screens.explore.ExploreViewModel
+import app.kurozora.ui.screens.favorite.FavoriteViewModel
+import app.kurozora.ui.screens.feed.FeedViewModel
+import app.kurozora.ui.screens.leaderboard.LeaderboardViewModel
+import app.kurozora.ui.screens.library.LibraryViewModel
+import app.kurozora.ui.screens.list.ItemListViewModel
+import app.kurozora.ui.screens.main.MainViewModel
+import app.kurozora.ui.screens.notification.NotificationViewModel
+import app.kurozora.ui.screens.profile.ProfileViewModel
+import app.kurozora.ui.screens.profile.settings.ActiveSessionsViewModel
+import app.kurozora.ui.screens.profile.settings.BlockedAccountsViewModel
+import app.kurozora.ui.screens.profile.settings.SettingsViewModel
+import app.kurozora.ui.screens.profile.subscreens.ProfileAchievementsViewModel
+import app.kurozora.ui.screens.profile.subscreens.ProfileFollowListViewModel
+import app.kurozora.ui.screens.profile.subscreens.ProfileReviewsViewModel
+import app.kurozora.ui.screens.recap.RecapItemViewModel
+import app.kurozora.ui.screens.reminder.ReminderViewModel
+import app.kurozora.ui.screens.schedule.ScheduleViewModel
+import app.kurozora.ui.screens.search.SearchViewModel
+import app.kurozora.ui.screens.trailers.TrailersViewModel
+import app.kurozora.ui.screens.welcome.WelcomeViewModel
+import kurozorakit.api.AccountUser
+import kurozorakit.api.Platform
+import kurozorakit.api.TokenProvider
+import kurozorakit.core.KurozoraKit
+import kurozorakit.shared.UserAgent
+import kurozorakit.shared.logging.LogLevel
+import org.koin.android.ext.koin.androidContext
+import org.koin.androidx.viewmodel.dsl.viewModel
+import org.koin.dsl.module
+
+/**
+ * [TokenProvider] backed by [AccountManager], matching `kurozora-android`'s token persistence flow.
+ */
+class KurozoraTokenProvider(
+    private val accountManager: AccountManager,
+) : TokenProvider {
+    override suspend fun saveToken(user: AccountUser) {
+        accountManager.addAccount(user)
+    }
+
+    override suspend fun getToken(): String? = accountManager.activeAccount.value?.token
+}
+
+/**
+ * Builds the [KurozoraKit] singleton from [AppConfig].
+ *
+ * - When `config.useMockKit == true` (default when `KUROZORA_API_KEY` is blank), uses
+ *   `kurozorakit-android`'s built-in stateful offline mock engine across all repositories.
+ * - When `config.useMockKit == false` (`KUROZORA_API_KEY` provided in `local.properties`),
+ *   switches automatically to live `https://api.kurozora.app/v1` with connectivity gating
+ *   and 401 session expiration handling.
+ */
+fun provideKurozoraKit(
+    config: AppConfig,
+    platform: Platform,
+    tokenProvider: TokenProvider,
+    accountManager: AccountManager,
+    connectivityObserver: ConnectivityObserver,
+    memoryBufferSink: SanitizingMemoryBufferSink,
+): KurozoraKit {
+    val builder = KurozoraKit.Builder()
+        .platform(platform)
+        .userAgent(
+            UserAgent(
+                appName = config.appName,
+                appVersion = config.appVersion,
+                appID = config.appId,
+                platformName = platform.platform,
+                platformVersion = platform.platformVersion,
+            )
+        )
+        .tokenProvider(tokenProvider)
+        .onSessionExpired { accountManager.logout() }
+        .logLevel(LogLevel.INFO)
+        .customSink(memoryBufferSink)
+
+    return if (config.useMockKit) {
+        builder
+            .consoleLogging(false)
+            .mockMode(enabled = true) {
+                latencyMs = 40L
+                jitterMs = 15L
+                requireAuthForMeEndpoints = false
+            }
+            .build()
+    } else {
+        builder
+            .apiEndpoint(config.apiEndpoint)
+            .apiKey(config.apiKey)
+            .isOnline { connectivityObserver.status.value == ConnectivityStatus.Online }
+            .build()
+    }
+}
+
+val appModule = module {
+    // Core SDK & Platform Infrastructure
+    single { AppConfig() }
+    single<KeyValueStore> { SharedPreferencesKeyValueStore(androidContext()) }
+    single { SettingsManager(get()) }
+    single<SnapshotStorage> { FileSnapshotStorage(File(androidContext().filesDir, "offline_snapshots")) }
+    single { LocalSnapshotCache(get()) }
+    single { OfflineSyncCoordinator() }
+    single { AccountManager(get(), get()) }
+    single<TokenProvider> { KurozoraTokenProvider(get()) }
+    single<ConnectivityObserver> { AndroidConnectivityObserver(androidContext()) }
+    single { OfflineActionQueue(get()) }
+    single { SanitizingMemoryBufferSink(capacity = 500) }
+    single<Platform> { AndroidPlatform() }
+
+    single {
+        provideKurozoraKit(
+            config = get(),
+            platform = get(),
+            tokenProvider = get(),
+            accountManager = get(),
+            connectivityObserver = get(),
+            memoryBufferSink = get(),
+        )
+    }
+
+    single { ItemBatchFetcher(get()) }
+    single { UserActionHandler(get(), get()) }
+    single { TopBannerState() }
+    single { DeepLinkBus() }
+    single { DeepLinkResolver(get()) }
+    single { FeedLinkPreviewResolver(get()) }
+    single<SongPreviewHttpClient> { HttpUrlConnectionSongPreviewClient() }
+    single { SongPreviewResolver(get()) }
+    single { SongLinkResolver.shared }
+    single<PlatformAudioEngine> { AndroidMediaPlayerEngine(androidContext()) }
+    single { SongAudioPlayerManager(get(), get()) }
+    single {
+        OnDeviceTranslationManager(
+            backend = MlKitOnDeviceTranslationBackend(),
+            fallbackBackend = HttpTranslationFallbackBackend(),
+        )
+    }
+
+    // All 25 Screen ViewModels
+    viewModel {
+        MainViewModel(
+            kurozoraKit = get(),
+            accountManager = get(),
+            connectivityObserver = get(),
+            offlineActionQueue = get(),
+            userActionHandler = get(),
+            topBannerState = get(),
+            appConfig = get(),
+            settingsManager = get(),
+            deepLinkBus = get(),
+            deepLinkResolver = get(),
+            songAudioPlayerManager = get(),
+            offlineSyncCoordinator = get(),
+            localSnapshotCache = get(),
+        )
+    }
+    viewModel {
+        ExploreViewModel(
+            kurozoraKit = get(),
+            itemBatchFetcher = get(),
+            accountManager = get(),
+            localSnapshotCache = get(),
+            offlineSyncCoordinator = get(),
+        )
+    }
+    viewModel { SearchViewModel(get(), get(), get(), settingsManager = get()) }
+    viewModel {
+        ScheduleViewModel(
+            kurozoraKit = get(),
+            accountManager = get(),
+            localSnapshotCache = get(),
+            offlineSyncCoordinator = get(),
+        )
+    }
+    viewModel { AirSeasonViewModel(get()) }
+    viewModel { ChartsViewModel(get(), get()) }
+    viewModel { ItemListViewModel(get(), get()) }
+    viewModel { TrailersViewModel(get(), get(), get()) }
+
+    viewModel { ShowDetailViewModel(get(), get(), get()) }
+    viewModel { LiteratureDetailViewModel(get(), get(), get()) }
+    viewModel { GameDetailViewModel(get(), get(), get()) }
+    viewModel { ParentsGuideViewModel(get()) }
+    viewModel { SeasonDetailViewModel(get(), get(), get(), userActionHandler = get()) }
+    viewModel { EpisodeDetailViewModel(get(), get(), userActionHandler = get()) }
+    viewModel { SongDetailViewModel(get(), get()) }
+    viewModel { CharacterDetailViewModel(get(), get()) }
+    viewModel { PersonDetailViewModel(get(), get()) }
+    viewModel { StudioDetailViewModel(get(), get()) }
+
+    viewModel { AuthViewModel(get(), get()) }
+    viewModel {
+        ProfileViewModel(
+            kurozoraKit = get(),
+            itemBatchFetcher = get(),
+            userActionHandler = get(),
+            accountManager = get(),
+            localSnapshotCache = get(),
+            offlineSyncCoordinator = get(),
+        )
+    }
+    viewModel { ProfileAchievementsViewModel(get(), get()) }
+    viewModel { ProfileFollowListViewModel(get(), get(), get()) }
+    viewModel { ProfileReviewsViewModel(get(), get(), get()) }
+    viewModel {
+        LibraryViewModel(
+            kurozoraKit = get(),
+            userActionHandler = get(),
+            accountManager = get(),
+            itemBatchFetcher = get(),
+            settingsManager = get(),
+            localSnapshotCache = get(),
+            offlineSyncCoordinator = get(),
+        )
+    }
+    viewModel {
+        FavoriteViewModel(
+            kurozoraKit = get(),
+            userActionHandler = get(),
+            accountManager = get(),
+            localSnapshotCache = get(),
+            offlineSyncCoordinator = get(),
+        )
+    }
+    viewModel {
+        ReminderViewModel(
+            kurozoraKit = get(),
+            userActionHandler = get(),
+            accountManager = get(),
+            localSnapshotCache = get(),
+            offlineSyncCoordinator = get(),
+        )
+    }
+    viewModel { FeedViewModel(get(), get()) }
+    viewModel { NotificationViewModel(get(), get()) }
+    viewModel {
+        SettingsViewModel(
+            kurozoraKit = get(),
+            accountManager = get(),
+            settingsManager = get(),
+            itemBatchFetcher = get(),
+            keyValueStore = get(),
+            offlineActionQueue = get(),
+            memoryBufferSink = get(),
+            offlineSyncCoordinator = get(),
+            connectivityObserver = get(),
+        )
+    }
+    viewModel { ActiveSessionsViewModel(get(), get()) }
+    viewModel { BlockedAccountsViewModel(get(), get()) }
+    viewModel { RecapItemViewModel(get(), get(), get()) }
+    viewModel { LeaderboardViewModel(get(), get()) }
+    viewModel { WelcomeViewModel(get()) }
+}

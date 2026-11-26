@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Monochrome Kurozora 'K' & Broadcast Star emblem for Android status bar -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5,3.5C4.17,3.5 3.5,4.17 3.5,5V19C3.5,19.83 4.17,20.5 5,20.5H6.5C7.33,20.5 8,19.83 8,19V14.1L13.7,19.95C14.28,20.54 15.23,20.55 15.82,19.97L16.75,19.04C17.34,18.45 17.34,17.5 16.76,16.91L11.55,11.65L16.6,6.85C17.2,6.28 17.22,5.33 16.65,4.73L15.72,3.76C15.14,3.16 14.19,3.14 13.59,3.72L8,9.05V5C8,4.17 7.33,3.5 6.5,3.5H5Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M19,5.5L19.85,7.65L22,8.5L19.85,9.35L19,11.5L18.15,9.35L16,8.5L18.15,7.65L19,5.5Z" />
+</vector>

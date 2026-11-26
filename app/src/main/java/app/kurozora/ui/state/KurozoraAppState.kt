@@ -1,0 +1,1627 @@
+package app.kurozora.ui.state
+
+import android.content.Context
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import app.kurozora.core.actions.UserActionHandler
+import app.kurozora.core.config.AppConfig
+import app.kurozora.core.i18n.AppLocaleManager
+import app.kurozora.core.media.AudioPlaybackState
+import app.kurozora.core.media.MusicPlaybackMode
+import app.kurozora.core.media.MusicPreviewSource
+import app.kurozora.core.media.MusicStreamingService
+import app.kurozora.core.media.SongAudioPlayerManager
+import app.kurozora.core.media.SyncedLyricsHelper
+import app.kurozora.core.notifications.EpisodeReminderScheduler
+import app.kurozora.core.offline.LocalSnapshotCache
+import app.kurozora.core.settings.AccountManager
+import app.kurozora.core.settings.AndroidAppIconManager
+import app.kurozora.core.settings.SettingsManager
+import app.kurozora.widget.WidgetSyncBridge
+import java.util.Locale
+import app.kurozora.core.util.toKitRecommendation
+import app.kurozora.core.util.toKitReportReason
+import app.kurozora.ui.components.ErrorMessageProvider
+import app.kurozora.ui.components.isRouteActive
+import app.kurozora.ui.components.cards.MediaCardViewMode
+import app.kurozora.ui.model.AppIconOption
+import app.kurozora.ui.model.UiCatalogData
+import app.kurozora.ui.theme.KurozoraColorTokens
+import app.kurozora.ui.theme.KurozoraThemes
+import app.kurozora.ui.theme.ThemeController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kurozorakit.core.KurozoraKit
+import kurozorakit.data.enums.KKLibrary
+import kurozorakit.data.enums.KKSearchScope
+import kurozorakit.data.enums.KKSearchType
+import kurozorakit.data.enums.ReadStatus
+import java.net.URLEncoder
+import kurozorakit.data.models.character.Character
+import kurozorakit.data.models.episode.Episode
+import kurozorakit.data.models.game.Game
+import kurozorakit.data.models.genre.Genre
+import kurozorakit.data.models.literature.Literature
+import kurozorakit.data.models.person.Person
+import kurozorakit.data.models.recap.Recap
+import kurozorakit.data.models.review.Review
+import kurozorakit.data.models.season.Season
+import kurozorakit.data.models.show.Show
+import kurozorakit.data.models.show.related.RelatedGame
+import kurozorakit.data.models.show.related.RelatedLiterature
+import kurozorakit.data.models.show.related.RelatedShow
+import kurozorakit.data.models.show.song.ShowSong
+import kurozorakit.data.models.song.Song
+import kurozorakit.data.models.song.lyric.SongLyric
+import kurozorakit.data.models.studio.Studio
+import kurozorakit.data.models.theme.Theme
+import kurozorakit.data.models.user.User
+import kurozorakit.data.models.user.UserResponse
+import kurozorakit.data.models.user.update.UserUpdate
+import kurozorakit.shared.KurozoraError
+import kurozorakit.shared.Result
+
+enum class NavigationDirection {
+    FORWARD,
+    BACK,
+    TAB_SWITCH,
+}
+
+data class AlertDialogPayload(
+    val title: String,
+    val message: String
+)
+
+data class SubscriptionSheetPayload(
+    val title: String,
+    val message: String,
+    val tipJarEnabled: Boolean = true
+)
+
+/**
+ * Central reactive UI state holder working directly with `kurozorakit.data.models.*` SDK types.
+ *
+ * Authentication is strictly backed by [AccountManager]:
+ * - On Live API v1, guests start with `isAuthenticated = false` and NEVER trigger `/v1/me/...` calls.
+ * - Signing in via [AuthScreen] stores the real bearer token in [AccountManager] and hydrates user state.
+ */
+@Stable
+class KurozoraAppState(
+    initialAuthenticated: Boolean = false,
+    private val kurozoraKit: KurozoraKit? = null,
+    private val userActionHandler: UserActionHandler? = null,
+    private val accountManager: AccountManager? = null,
+    val appConfig: AppConfig? = null,
+    private val scope: CoroutineScope? = null,
+    private val settingsManager: SettingsManager? = null,
+    private val songAudioPlayerManager: SongAudioPlayerManager? = null,
+    private val localSnapshotCache: LocalSnapshotCache? = null,
+) {
+
+    val isMockKitMode: Boolean
+        get() = appConfig?.useMockKit ?: (kurozoraKit?.mockState != null)
+
+    // Session state driven by AccountManager (never hardcoded fake user on live API!)
+    var isAuthenticated by mutableStateOf(initialAuthenticated)
+    var currentUser by mutableStateOf<User?>(accountManager?.currentUser?.value)
+    var currentUserId by mutableStateOf(accountManager?.activeAccount?.value?.id.orEmpty())
+    var currentUserHandle by mutableStateOf(
+        accountManager?.currentUser?.value?.attributes?.slug
+            ?: accountManager?.activeAccount?.value?.username.orEmpty()
+    )
+    var currentUserDisplayName by mutableStateOf(
+        accountManager?.currentUser?.value?.attributes?.username
+            ?: accountManager?.activeAccount?.value?.username
+            ?: "Guest"
+    )
+    var currentUserEmail by mutableStateOf(
+        accountManager?.currentUser?.value?.attributes?.email.orEmpty()
+    )
+    var currentUserBio by mutableStateOf(
+        accountManager?.currentUser?.value?.attributes?.biography.orEmpty()
+    )
+    var unreadNotificationsCount by mutableIntStateOf(0)
+
+    // Navigation & History Stack (ID-based routes for all SDK entities)
+    var currentRoute by mutableStateOf("/")
+        private set
+
+    var lastNavigationDirection by mutableStateOf(NavigationDirection.FORWARD)
+        private set
+
+    private val historyStack = mutableStateListOf("/")
+
+    // Responsive Shell State
+    var isMobileNavDrawerOpen by mutableStateOf(false)
+    var isSearchOverlayOpen by mutableStateOf(false)
+    var globalSearchQuery by mutableStateOf("")
+    var isUserDropdownOpen by mutableStateOf(false)
+    var isSignOutConfirmOpen by mutableStateOf(false)
+
+    // Desktop Sidebar Collapsible Accordions
+    var isSidebarLibraryExpanded by mutableStateOf(true)
+    var isSidebarFavoriteExpanded by mutableStateOf(true)
+    var isSidebarReminderExpanded by mutableStateOf(true)
+
+    // Dynamic Theme & App Icon State (restored synchronously from SettingsManager across cold restarts)
+    var activeSettingsScope by mutableStateOf(
+        settingsManager?.activeScope?.value ?: SettingsManager.GUEST_SCOPE
+    )
+    var currentTheme by mutableStateOf(
+        (settingsManager?.restoreSelectedTheme() ?: KurozoraThemes.KurozoraDefault).also {
+            ThemeController.setThemeByTokens(it)
+        }
+    )
+    var customThemeTokens by mutableStateOf(
+        settingsManager?.getCustomThemeTokens()
+            ?: KurozoraThemes.KurozoraDefault.copy(
+                id = "custom",
+                name = "Custom Theme",
+                description = "Live custom theme created in /theme-store/create"
+            )
+    )
+    var selectedAppIcon by mutableStateOf(
+        settingsManager?.getSelectedAppIconName()?.let { savedKey ->
+            UiCatalogData.appIcons.firstOrNull {
+                it.id.equals(savedKey, ignoreCase = true) || it.name.equals(savedKey, ignoreCase = true)
+            }
+        } ?: UiCatalogData.appIcons.first()
+    )
+    var pendingLauncherIconId by mutableStateOf(
+        AndroidAppIconManager.getPendingLauncherIconId()
+    )
+
+    // Optimistic SDK library/favorite/reminder/watch caches keyed by real SDK IDs
+    // Key format: "${kind.value}:$entityId"
+    val localLibrary = mutableStateMapOf<String, KKLibrary.Status>()
+    val remindedIds = mutableStateMapOf<String, Boolean>()
+    val favoritedIds = mutableStateMapOf<String, Boolean>()
+    val watchedEpisodes = mutableStateMapOf<String, Boolean>()
+
+    // Target-scoped user-submitted Reviews, Private Notes & Reported Reviews
+    // Key format: "${normalizedKind}:$targetId" (prevents Anime A's review leaking onto Anime B!)
+    val submittedReviewsByTarget = mutableStateMapOf<String, List<Review>>()
+    val privateNotesByTarget = mutableStateMapOf<String, String>()
+    val submittedReviews: List<Review>
+        get() = submittedReviewsByTarget.values.flatten()
+    val reportedReviewIds = mutableStateMapOf<String, String>()
+    val dismissedSpoilers = mutableStateMapOf<String, Boolean>()
+
+    // Local UI & Playback Preferences (reactive Compose state backed by SettingsManager)
+    var showSpoilersByDefault by mutableStateOf(
+        settingsManager?.getBooleanPref(SettingsManager.PREF_SHOW_SPOILERS, false) ?: false
+    )
+    var hapticsEnabled by mutableStateOf(
+        settingsManager?.getBooleanPref(SettingsManager.PREF_HAPTICS, true) ?: true
+    )
+    var imageCrossfadeEnabled by mutableStateOf(
+        settingsManager?.isImageCrossfadeEnabled() ?: true
+    )
+    var showUnreadNotificationBadge by mutableStateOf(
+        settingsManager?.isShowUnreadNotificationBadge() ?: true
+    )
+    var trailerAutoPlay by mutableStateOf(
+        settingsManager?.getBooleanPref(SettingsManager.PREF_TRAILER_AUTO_PLAY, true) ?: true
+    )
+    var warnTrailersOnCellular by mutableStateOf(
+        settingsManager?.getBooleanPref(SettingsManager.PREF_WARN_TRAILERS_ON_CELLULAR, true) ?: true
+    )
+    var translationWifiOnly by mutableStateOf(
+        settingsManager?.isTranslationWifiOnly() ?: false
+    )
+    var episodeReminderNotificationsEnabled by mutableStateOf(
+        settingsManager?.isEpisodeReminderNotificationsEnabled() ?: false
+    )
+    var episodeReminderLeadMinutes by mutableIntStateOf(
+        settingsManager?.getEpisodeReminderLeadMinutes() ?: SettingsManager.DEFAULT_EPISODE_REMINDER_LEAD_MINUTES
+    )
+    var appLanguageCode by mutableStateOf(
+        settingsManager?.getAppLanguageCode() ?: AppLocaleManager.SYSTEM_CODE
+    )
+    var defaultLibraryViewMode by mutableStateOf(
+        settingsManager?.getDefaultLibraryViewMode() ?: MediaCardViewMode.Compact
+    )
+    var defaultLibraryGridColumns by mutableIntStateOf(
+        settingsManager?.getDefaultLibraryGridColumns() ?: 3
+    )
+    var defaultBrowseViewMode by mutableStateOf(
+        settingsManager?.getDefaultBrowseViewMode()
+    )
+    var defaultBrowseGridColumns by mutableIntStateOf(
+        settingsManager?.getDefaultBrowseGridColumns() ?: 0
+    )
+
+    fun effectiveLanguageCode(systemLocale: Locale = AppLocaleManager.getSystemLocale()): String =
+        AppLocaleManager.resolveEffectiveLanguageCode(appLanguageCode, systemLocale)
+
+    fun updateAppLanguage(code: String, context: Context? = null) {
+        val normalized = AppLocaleManager.normalizeLanguageSetting(code)
+        appLanguageCode = normalized
+        settingsManager?.setAppLanguageCode(normalized)
+        if (context != null) {
+            AppLocaleManager.syncSystemAppLocales(context, normalized)
+        }
+    }
+
+    // Music Player & Synced Lyrics State (using SDK Song & SongLyric directly!)
+    var nowPlayingSong by mutableStateOf<Song?>(null)
+    var nowPlayingLyricsList by mutableStateOf<List<SongLyric>>(emptyList())
+    var selectedLyricsTrackIndex by mutableIntStateOf(0)
+    var nowPlayingLyrics by mutableStateOf<SongLyric?>(null)
+    var isLyricsLoading by mutableStateOf(false)
+    var isSongPlaying by mutableStateOf(false)
+    var isSongBuffering by mutableStateOf(false)
+    var playbackPositionMs by mutableLongStateOf(0L)
+    var playbackDurationMs by mutableLongStateOf(0L)
+    var previewSourceLabel by mutableStateOf<String?>(null)
+    var songPlaybackError by mutableStateOf<String?>(null)
+    private var hasManagedAudioSession: Boolean = false
+    var isPlayerContextMenuOpen by mutableStateOf(false)
+    var activePlayerSubmenu by mutableStateOf<String?>(null)
+    var isLyricsOverlayOpen by mutableStateOf(false)
+    var showLyricsRomaji by mutableStateOf(
+        settingsManager?.isLyricsShowRomajiByDefault() ?: true
+    )
+    var lyricsTranslationLanguage by mutableStateOf(
+        settingsManager?.getLyricsDefaultTranslation().orEmpty()
+    )
+    var isLyricsOptionsMenuOpen by mutableStateOf(false)
+
+    // Music Playback Services & Full-Song Video Mode State
+    var musicPlaybackMode by mutableStateOf(
+        settingsManager?.getMusicPlaybackMode() ?: MusicPlaybackMode.IN_APP_PREVIEW
+    )
+    var preferredMusicService by mutableStateOf(
+        settingsManager?.getPreferredMusicService() ?: MusicStreamingService.AUTO
+    )
+    var musicPreviewSource by mutableStateOf(
+        settingsManager?.getMusicPreviewSource() ?: MusicPreviewSource.AUTO
+    )
+    private var _isFullscreenVideoMode by mutableStateOf(false)
+    val isFullscreenVideoMode: Boolean
+        get() = _isFullscreenVideoMode
+    var youtubePlaybackPositionMs by mutableLongStateOf(0L)
+    var youtubePlaybackDurationMs by mutableLongStateOf(0L)
+    var isYoutubeVideoPlaying by mutableStateOf(false)
+    var externalSongLauncher: ((Song, MusicStreamingService) -> Unit)? = null
+
+    // Global Modals
+    var activeAlert by mutableStateOf<AlertDialogPayload?>(null)
+    var activeSubscriptionSheet by mutableStateOf<SubscriptionSheetPayload?>(null)
+    var isSearchTipsModalOpen by mutableStateOf(false)
+    var activeShareUrl by mutableStateOf<Pair<String, String>?>(null)
+
+    fun hasActiveSessionToken(): Boolean =
+        isMockKitMode || !accountManager?.activeAccount?.value?.token.isNullOrBlank()
+
+    /**
+     * Hydrates active user profile & unread notification count ONLY when authenticated with a valid token
+     * (or in Mock Mode). Never spams `/v1/me/...` for unauthenticated guests on live API, and never
+     * wipes a persisted session on transient network/offline errors (only clears on confirmed 401).
+     */
+    suspend fun syncAuthenticatedUserFromKit() {
+        val kit = kurozoraKit ?: return
+        if (!isAuthenticated || !hasActiveSessionToken()) return
+        val expectedAccountId = accountManager?.activeAccount?.value?.id ?: currentUserId
+
+        when (val profileResult = kit.user().getMyProfile()) {
+            is Result.Success -> {
+                val stillActiveId = accountManager?.activeAccount?.value?.id ?: currentUserId
+                if (!isAuthenticated || (expectedAccountId.isNotBlank() && stillActiveId != expectedAccountId)) {
+                    return
+                }
+                profileResult.data.data.firstOrNull()?.let { user ->
+                    applyAuthenticatedUser(user)
+                }
+            }
+            is Result.Error -> {
+                val stillActiveId = accountManager?.activeAccount?.value?.id ?: currentUserId
+                if (expectedAccountId.isNotBlank() && stillActiveId != expectedAccountId) {
+                    return
+                }
+                if (profileResult.error is KurozoraError.AuthenticationError) {
+                    clearLocalSessionState()
+                    accountManager?.logout()
+                    settingsManager?.setActiveScope(SettingsManager.GUEST_SCOPE)
+                    reloadPreferencesFromSettings()
+                }
+                // Preserve persisted session on transient offline/timeout/5xx errors.
+                return
+            }
+        }
+
+        val notifResult = kit.user().getMyNotifications()
+        if (notifResult is Result.Success) {
+            unreadNotificationsCount = notifResult.data.data.count {
+                it.attributes.readStatus != ReadStatus.read
+            }
+        }
+    }
+
+    /**
+     * Reloads all reactive Compose preference fields from the currently active [SettingsManager] scope,
+     * keeping [ThemeController], [WidgetSyncBridge], and (when [context] is provided) Android system
+     * locales and launcher icons in sync.
+     */
+    fun reloadPreferencesFromSettings(context: Context? = null) {
+        val sm = settingsManager
+        val restoredTheme = sm?.restoreSelectedTheme() ?: KurozoraThemes.KurozoraDefault
+        currentTheme = restoredTheme
+        ThemeController.setThemeByTokens(restoredTheme)
+        customThemeTokens = sm?.getCustomThemeTokens()
+            ?: KurozoraThemes.KurozoraDefault.copy(
+                id = "custom",
+                name = "Custom Theme",
+                description = "Your custom color palette",
+            )
+        selectedAppIcon = sm?.getSelectedAppIconName()?.let { savedKey ->
+            UiCatalogData.appIcons.firstOrNull {
+                it.id.equals(savedKey, ignoreCase = true) || it.name.equals(savedKey, ignoreCase = true)
+            }
+        } ?: UiCatalogData.appIcons.first()
+        showSpoilersByDefault = sm?.getBooleanPref(SettingsManager.PREF_SHOW_SPOILERS, false) ?: false
+        hapticsEnabled = sm?.getBooleanPref(SettingsManager.PREF_HAPTICS, true) ?: true
+        imageCrossfadeEnabled = sm?.isImageCrossfadeEnabled() ?: true
+        showUnreadNotificationBadge = sm?.isShowUnreadNotificationBadge() ?: true
+        trailerAutoPlay = sm?.getBooleanPref(SettingsManager.PREF_TRAILER_AUTO_PLAY, true) ?: true
+        warnTrailersOnCellular = sm?.getBooleanPref(SettingsManager.PREF_WARN_TRAILERS_ON_CELLULAR, true) ?: true
+        translationWifiOnly = sm?.isTranslationWifiOnly() ?: false
+        episodeReminderNotificationsEnabled = sm?.isEpisodeReminderNotificationsEnabled() ?: false
+        episodeReminderLeadMinutes = sm?.getEpisodeReminderLeadMinutes()
+            ?: SettingsManager.DEFAULT_EPISODE_REMINDER_LEAD_MINUTES
+        appLanguageCode = sm?.getAppLanguageCode() ?: AppLocaleManager.SYSTEM_CODE
+        defaultLibraryViewMode = sm?.getDefaultLibraryViewMode() ?: MediaCardViewMode.Compact
+        defaultLibraryGridColumns = sm?.getDefaultLibraryGridColumns() ?: 3
+        defaultBrowseViewMode = sm?.getDefaultBrowseViewMode()
+        defaultBrowseGridColumns = sm?.getDefaultBrowseGridColumns() ?: 0
+        showLyricsRomaji = sm?.isLyricsShowRomajiByDefault() ?: true
+        lyricsTranslationLanguage = sm?.getLyricsDefaultTranslation().orEmpty()
+        musicPlaybackMode = sm?.getMusicPlaybackMode() ?: MusicPlaybackMode.IN_APP_PREVIEW
+        preferredMusicService = sm?.getPreferredMusicService() ?: MusicStreamingService.AUTO
+        musicPreviewSource = sm?.getMusicPreviewSource() ?: MusicPreviewSource.AUTO
+        activeSettingsScope = sm?.activeScope?.value ?: SettingsManager.GUEST_SCOPE
+        WidgetSyncBridge.onThemeChanged(currentTheme, contextOverride = context)
+        if (context != null) {
+            AppLocaleManager.syncSystemAppLocales(context, appLanguageCode)
+            AndroidAppIconManager.scheduleLauncherIconChange(
+                targetSafeId = selectedAppIcon.id,
+                allSafeIds = UiCatalogData.appIcons.map { it.id },
+                context = context,
+            )
+            syncPendingLauncherIconState()
+        }
+    }
+
+    fun clearUserMutationCaches() {
+        unreadNotificationsCount = 0
+        localLibrary.clear()
+        favoritedIds.clear()
+        remindedIds.clear()
+        watchedEpisodes.clear()
+        submittedReviewsByTarget.clear()
+        privateNotesByTarget.clear()
+        reportedReviewIds.clear()
+    }
+
+    fun applyAuthenticatedUser(user: User, token: String? = null) {
+        val accountChanged = currentUserId != user.id
+        if (accountChanged) {
+            clearUserMutationCaches()
+        }
+        isAuthenticated = true
+        currentUser = user
+        currentUserId = user.id
+        currentUserHandle = user.attributes.slug.ifBlank { user.attributes.username }
+        currentUserDisplayName = user.attributes.username
+        if (!user.attributes.email.isNullOrBlank()) {
+            currentUserEmail = user.attributes.email.orEmpty()
+        }
+        currentUserBio = user.attributes.biography.orEmpty()
+        accountManager?.updateCurrentUser(user, token)
+        settingsManager?.setActiveScopeForAccount(user.id)
+        reloadPreferencesFromSettings()
+    }
+
+    internal fun clearLocalSessionState() {
+        isAuthenticated = false
+        currentUser = null
+        currentUserId = ""
+        currentUserHandle = ""
+        currentUserDisplayName = "Guest"
+        currentUserEmail = ""
+        currentUserBio = ""
+        clearUserMutationCaches()
+    }
+
+    fun requestSignOut() {
+        isSignOutConfirmOpen = true
+    }
+
+    fun dismissSignOutConfirm() {
+        isSignOutConfirmOpen = false
+    }
+
+    fun signOut() {
+        val activeAccount = accountManager?.activeAccount?.value
+        val activeToken = activeAccount?.token
+        val activeScopeId = activeAccount?.id?.takeIf { it.isNotBlank() } ?: currentUserId.takeIf { it.isNotBlank() }
+        clearLocalSessionState()
+        settingsManager?.setActiveScope(SettingsManager.GUEST_SCOPE)
+        reloadPreferencesFromSettings()
+        WidgetSyncBridge.onRemindersLoaded(emptyList(), isAuthenticated = false)
+        isUserDropdownOpen = false
+        isMobileNavDrawerOpen = false
+        isSignOutConfirmOpen = false
+        if (scope != null) {
+            scope.launch {
+                try {
+                    if (!activeToken.isNullOrBlank()) {
+                        kurozoraKit?.user()?.deleteAccessToken(activeToken)
+                    }
+                } finally {
+                    if (!activeScopeId.isNullOrBlank()) {
+                        localSnapshotCache?.clearScope(activeScopeId)
+                    }
+                    accountManager?.logout()
+                }
+            }
+        } else {
+            if (!activeScopeId.isNullOrBlank()) {
+                localSnapshotCache?.clearScopeSync(activeScopeId)
+            }
+            accountManager?.logout()
+        }
+        navigate("/")
+    }
+
+    fun requireAuth(actionLabel: String): Boolean {
+        if (isAuthenticated || isMockKitMode || kurozoraKit == null) return true
+        presentAlert(
+            title = "Sign In Required",
+            message = "Sign in with your Kurozora Account to $actionLabel."
+        )
+        navigate("/sign-in")
+        return false
+    }
+
+    /**
+     * Local-only profile sync used after a screen/ViewModel already executed the single
+     * `updateMyProfile(...)` SDK request (prevents duplicate network calls).
+     */
+    fun syncLocalProfileInfo(displayName: String, bio: String) {
+        val cleanName = displayName.trim()
+        val cleanBio = bio.trim()
+        if (cleanName.isNotBlank()) {
+            currentUserDisplayName = cleanName
+        }
+        currentUserBio = cleanBio
+    }
+
+    fun updateProfileInfo(displayName: String, bio: String) {
+        syncLocalProfileInfo(displayName, bio)
+        val cleanName = displayName.trim()
+        val cleanBio = bio.trim()
+        if (!hasActiveSessionToken()) return
+        scope?.launch {
+            kurozoraKit?.user()?.updateMyProfile(
+                UserUpdate(
+                    nickname = cleanName.ifBlank { null },
+                    biography = cleanBio,
+                )
+            )
+        }
+    }
+
+    fun getLibraryStatus(kind: KKLibrary.Kind, itemId: String, fallback: KKLibrary.Status? = null): KKLibrary.Status {
+        if (!isAuthenticated && !isMockKitMode && kurozoraKit != null) return KKLibrary.Status.NONE
+        return localLibrary["${kind.value}:$itemId"] ?: fallback ?: KKLibrary.Status.NONE
+    }
+
+    fun seedLibraryStatus(kind: KKLibrary.Kind, itemId: String, status: KKLibrary.Status?) {
+        if (status != null && status != KKLibrary.Status.NONE) {
+            localLibrary.putIfAbsent("${kind.value}:$itemId", status)
+        }
+    }
+
+    /**
+     * Local-only library cache sync used by screens whose ViewModel already performed the single SDK mutation
+     * (prevents duplicate network requests).
+     *
+     * Always stores [status] explicitly (including [KKLibrary.Status.NONE] as a tombstone) so removed
+     * entries never revert to stale `attributes.library?.status` payloads.
+     */
+    fun syncLocalLibraryStatus(kind: KKLibrary.Kind, itemId: String, status: KKLibrary.Status) {
+        localLibrary["${kind.value}:$itemId"] = status
+    }
+
+    fun setLibraryStatus(kind: KKLibrary.Kind, itemId: String, status: KKLibrary.Status) {
+        if (!requireAuth("update your library")) return
+        syncLocalLibraryStatus(kind, itemId, status)
+        if (!hasActiveSessionToken()) return
+        scope?.launch {
+            userActionHandler?.updateLibraryStatus(
+                itemId = itemId,
+                newStatus = status,
+                kind = kind,
+            )
+        }
+    }
+
+    fun isReminded(itemId: String, fallback: Boolean = false): Boolean {
+        if (!isAuthenticated && !isMockKitMode && kurozoraKit != null) return false
+        return remindedIds[itemId] ?: fallback
+    }
+
+    fun syncLocalReminder(itemId: String, reminded: Boolean) {
+        remindedIds[itemId] = reminded
+    }
+
+    fun toggleReminder(itemId: String, kind: KKLibrary.Kind = KKLibrary.Kind.SHOWS): Boolean {
+        if (!requireAuth("manage reminders")) return false
+        val next = !(remindedIds[itemId] == true)
+        remindedIds[itemId] = next
+        if (hasActiveSessionToken()) {
+            scope?.launch {
+                val res = userActionHandler?.updateReminder(itemId, kind, next)
+                if (res !is Result.Error) {
+                    EpisodeReminderScheduler.triggerImmediateSyncIfEnabledFromKoin()
+                }
+            }
+        }
+        return next
+    }
+
+    fun isFavorited(itemId: String, fallback: Boolean = false): Boolean {
+        if (!isAuthenticated && !isMockKitMode && kurozoraKit != null) return false
+        return favoritedIds[itemId] ?: fallback
+    }
+
+    fun syncLocalFavorite(itemId: String, favorited: Boolean) {
+        favoritedIds[itemId] = favorited
+    }
+
+    fun toggleFavorite(itemId: String, kind: KKLibrary.Kind = KKLibrary.Kind.SHOWS): Boolean {
+        if (!requireAuth("manage favorites")) return false
+        val next = !(favoritedIds[itemId] == true)
+        favoritedIds[itemId] = next
+        if (hasActiveSessionToken()) {
+            scope?.launch {
+                userActionHandler?.updateFavorite(itemId, kind, next)
+            }
+        }
+        return next
+    }
+
+    fun toggleEpisodeWatched(episodeId: String): Boolean {
+        if (!requireAuth("mark episodes as watched")) return false
+        val next = !(watchedEpisodes[episodeId] == true)
+        watchedEpisodes[episodeId] = next
+        if (hasActiveSessionToken()) {
+            scope?.launch {
+                userActionHandler?.toggleEpisodeWatched(episodeId, desiredWatched = next)
+            }
+        }
+        return next
+    }
+
+    fun reviewTargetKey(kind: KKLibrary.Kind, targetId: String): String =
+        "${kind.name.lowercase()}:$targetId"
+
+    fun reviewTargetKey(targetKind: String, targetId: String): String {
+        val normalized = when (targetKind.lowercase()) {
+            "anime", "show", "shows" -> KKLibrary.Kind.SHOWS.name.lowercase()
+            "manga", "literature", "literatures" -> KKLibrary.Kind.LITERATURES.name.lowercase()
+            "game", "games" -> KKLibrary.Kind.GAMES.name.lowercase()
+            else -> targetKind.lowercase()
+        }
+        return "$normalized:$targetId"
+    }
+
+    fun getSubmittedReviewsFor(kind: KKLibrary.Kind, targetId: String): List<Review> =
+        submittedReviewsByTarget[reviewTargetKey(kind, targetId)].orEmpty()
+
+    fun getSubmittedReviewsFor(targetKind: String, targetId: String): List<Review> =
+        submittedReviewsByTarget[reviewTargetKey(targetKind, targetId)].orEmpty()
+
+    fun getPrivateNoteFor(kind: KKLibrary.Kind, targetId: String): String =
+        privateNotesByTarget[reviewTargetKey(kind, targetId)].orEmpty()
+
+    fun getPrivateNoteFor(targetKind: String, targetId: String): String =
+        privateNotesByTarget[reviewTargetKey(targetKind, targetId)].orEmpty()
+
+    fun removeSubmittedReview(kind: KKLibrary.Kind, targetId: String, reviewId: String) {
+        val key = reviewTargetKey(kind, targetId)
+        val remaining = submittedReviewsByTarget[key].orEmpty().filterNot { it.id == reviewId }
+        if (remaining.isEmpty()) submittedReviewsByTarget.remove(key)
+        else submittedReviewsByTarget[key] = remaining
+    }
+
+    fun removeSubmittedReview(targetKind: String, targetId: String, reviewId: String) {
+        val key = reviewTargetKey(targetKind, targetId)
+        val remaining = submittedReviewsByTarget[key].orEmpty().filterNot { it.id == reviewId }
+        if (remaining.isEmpty()) submittedReviewsByTarget.remove(key)
+        else submittedReviewsByTarget[key] = remaining
+    }
+
+    suspend fun submitReviewAsync(
+        targetId: String,
+        targetKind: String,
+        score: Double,
+        reviewText: String,
+        recommendation: String,
+        hasSpoiler: Boolean,
+        privateNotes: String = "",
+    ): String? {
+        val recEnum = recommendation.toKitRecommendation()
+        val desc = reviewText.trim().ifBlank { null }
+        val key = reviewTargetKey(targetKind, targetId)
+
+        val kit = kurozoraKit
+        if (kit != null) {
+            if (!hasActiveSessionToken()) {
+                return "Please sign in to submit a review."
+            }
+            val apiResult = when (targetKind.lowercase()) {
+                "manga", "literature", "literatures" -> kit.literature().rateLiterature(targetId, score, desc, recEnum, hasSpoiler)
+                "game", "games" -> kit.game().rateGame(targetId, score, desc, recEnum, hasSpoiler)
+                "episode" -> kit.episode().rateEpisode(targetId, score, desc, recEnum, hasSpoiler)
+                "song" -> kit.song().rateSong(targetId, score, desc, recEnum, hasSpoiler)
+                "character" -> kit.character().rateCharacter(targetId, score, desc, recEnum, hasSpoiler)
+                "person" -> kit.people().ratePerson(targetId, score, desc, recEnum, hasSpoiler)
+                "studio" -> kit.studio().rateStudio(targetId, score, desc, recEnum, hasSpoiler)
+                else -> kit.show().rateShow(targetId, score, desc, recEnum, hasSpoiler)
+            }
+            if (apiResult is Result.Error) {
+                return ErrorMessageProvider.getMessage(apiResult.error)
+            }
+        }
+
+        val cleanNotes = privateNotes.trim()
+        if (cleanNotes.isNotBlank()) {
+            privateNotesByTarget[key] = cleanNotes
+        } else {
+            privateNotesByTarget.remove(key)
+        }
+
+        val existing = submittedReviewsByTarget[key].orEmpty()
+        val localReviewId = existing.firstOrNull()?.id ?: "rev-local-$key"
+        val localReview = Review(
+            id = localReviewId,
+            type = "reviews",
+            href = "",
+            attributes = Review.Attributes(
+                score = score,
+                description = desc ?: "Rated $score out of 5 stars.",
+                isSpoiler = hasSpoiler,
+                recommendation = recEnum,
+                helpfulCount = existing.firstOrNull()?.attributes?.helpfulCount ?: 0,
+                unhelpfulCount = existing.firstOrNull()?.attributes?.unhelpfulCount ?: 0,
+            ),
+            relationships = currentUser?.let {
+                Review.Relationships(users = UserResponse(listOf(it), next = null))
+            }
+        )
+        submittedReviewsByTarget[key] = listOf(localReview) + existing.filterNot { it.id == localReviewId }
+        return null
+    }
+
+    fun submitReview(
+        targetId: String,
+        targetKind: String,
+        score: Double,
+        reviewText: String,
+        recommendation: String,
+        hasSpoiler: Boolean,
+        privateNotes: String = "",
+    ) {
+        val kit = kurozoraKit
+        if (kit != null && scope != null) {
+            scope.launch {
+                val err = submitReviewAsync(targetId, targetKind, score, reviewText, recommendation, hasSpoiler, privateNotes)
+                if (err != null) {
+                    presentAlert("Review Failed", err)
+                }
+            }
+        } else {
+            // Pure local unit test mode without KurozoraKit
+            val recEnum = recommendation.toKitRecommendation()
+            val desc = reviewText.trim().ifBlank { null }
+            val key = reviewTargetKey(targetKind, targetId)
+            val existing = submittedReviewsByTarget[key].orEmpty()
+            val localReviewId = existing.firstOrNull()?.id ?: "rev-local-$key"
+            val localReview = Review(
+                id = localReviewId,
+                type = "reviews",
+                href = "",
+                attributes = Review.Attributes(
+                    score = score,
+                    description = desc ?: "Rated $score out of 5 stars.",
+                    isSpoiler = hasSpoiler,
+                    recommendation = recEnum,
+                    helpfulCount = 0,
+                    unhelpfulCount = 0,
+                ),
+                relationships = currentUser?.let {
+                    Review.Relationships(users = UserResponse(listOf(it), next = null))
+                }
+            )
+            submittedReviewsByTarget[key] = listOf(localReview) + existing.filterNot { it.id == localReviewId }
+            val cleanNotes = privateNotes.trim()
+            if (cleanNotes.isNotBlank()) privateNotesByTarget[key] = cleanNotes
+        }
+    }
+
+    suspend fun reportReviewAsync(
+        reviewId: String,
+        reason: String,
+        details: String? = null,
+    ): String? {
+        val cleanDetails = details?.trim()?.ifBlank { null }
+        val kit = kurozoraKit
+        if (kit != null) {
+            if (!hasActiveSessionToken()) {
+                return "Please sign in to report a review."
+            }
+            val result = kit.review().reportReview(
+                reviewId = reviewId,
+                reason = reason.toKitReportReason(),
+                details = cleanDetails,
+            )
+            if (result is Result.Error) {
+                return ErrorMessageProvider.getMessage(result.error)
+            }
+        }
+        reportedReviewIds[reviewId] = reason
+        presentAlert(
+            title = "Report Submitted",
+            message = "Thank you. Review #$reviewId has been reported ($reason)."
+        )
+        return null
+    }
+
+    fun reportReview(reviewId: String, reason: String, details: String? = null) {
+        val cleanDetails = details?.trim()?.ifBlank { null }
+        val kit = kurozoraKit
+        if (kit != null && scope != null) {
+            scope.launch {
+                val err = reportReviewAsync(reviewId, reason, cleanDetails)
+                if (err != null) {
+                    presentAlert("Report Failed", err)
+                }
+            }
+        } else {
+            reportedReviewIds[reviewId] = reason
+            presentAlert(
+                title = "Report Submitted",
+                message = "Thank you. Review #$reviewId has been reported ($reason)."
+            )
+        }
+    }
+
+    /**
+     * Fetches live search suggestions from KurozoraKit's `getSearchSuggestions` endpoint.
+     *
+     * Note: Kurozora's `/v1/search/suggestions` endpoint expects a single valid type (defaulting to
+     * [KKSearchType.shows]); passing all 9 types together yields an empty/validation response.
+     */
+    suspend fun fetchSearchSuggestions(
+        query: String,
+        scope: KKSearchScope = KKSearchScope.kurozora,
+        types: List<KKSearchType> = listOf(KKSearchType.shows),
+    ): List<String> {
+        val clean = query.trim()
+        if (clean.isEmpty()) return emptyList()
+        if (scope == KKSearchScope.library && (!isAuthenticated || !hasActiveSessionToken())) return emptyList()
+        val kit = kurozoraKit ?: return emptyList()
+        val primaryTypes = types.ifEmpty { listOf(KKSearchType.shows) }
+        val primary = when (val res = kit.search().getSearchSuggestions(scope, primaryTypes, clean)) {
+            is Result.Success -> res.data.data.filter { it.isNotBlank() }.distinct().take(10)
+            is Result.Error -> emptyList()
+        }
+        if (primary.isNotEmpty() || primaryTypes == listOf(KKSearchType.shows)) return primary
+        return when (val fallback = kit.search().getSearchSuggestions(scope, listOf(KKSearchType.shows), clean)) {
+            is Result.Success -> fallback.data.data.filter { it.isNotBlank() }.distinct().take(10)
+            is Result.Error -> emptyList()
+        }
+    }
+
+    /**
+     * Navigates to `/search?q=<encoded>` cleanly, closing the search overlay.
+     */
+    fun navigateToSearch(rawQuery: String) {
+        val clean = rawQuery.trim()
+        globalSearchQuery = clean
+        if (clean.isEmpty()) {
+            navigate("/search")
+        } else {
+            val encoded = runCatching { URLEncoder.encode(clean, "UTF-8") }.getOrDefault(clean)
+            navigate("/search?q=$encoded")
+        }
+    }
+
+    /**
+     * Polymorphic entity navigation directly from SDK models (matching `kurozora-android`'s `navigateToItemDetail`).
+     */
+    fun navigateToEntity(item: Any) {
+        when (item) {
+            is Show -> navigate("/anime/${item.id}")
+            is RelatedShow -> navigate("/anime/${item.show.id}")
+            is Literature -> navigate("/manga/${item.id}")
+            is RelatedLiterature -> navigate("/manga/${item.literature.id}")
+            is Game -> navigate("/games/${item.id}")
+            is RelatedGame -> navigate("/games/${item.game.id}")
+            is Character -> navigate("/characters/${item.id}")
+            is Person -> navigate("/people/${item.id}")
+            is Studio -> navigate("/studios/${item.id}")
+            is Season -> navigate("/seasons/${item.id}/episodes")
+            is Episode -> navigate("/episodes/${item.id}")
+            is Song -> navigate("/songs/${item.id}")
+            is ShowSong -> navigate("/songs/${item.song.id}")
+            is Genre -> navigate("/genres/${item.id}")
+            is Theme -> navigate("/themes/${item.id}")
+            is User -> navigate("/profile/${item.id}")
+            is Recap -> navigate("/recap")
+        }
+    }
+
+    private fun resolveTargetRoute(normalized: String): String? = when (normalized) {
+        "/me" -> {
+            if (isAuthenticated && currentUserId.isNotBlank()) {
+                "/profile/$currentUserId"
+            } else {
+                presentAuthGateAlert(normalized)
+                "/sign-in"
+            }
+        }
+        "/library" -> {
+            val defaultKind = settingsManager?.getDefaultLibraryKind() ?: KKLibrary.Kind.SHOWS
+            val kindSegment = when (defaultKind) {
+                KKLibrary.Kind.SHOWS -> "anime"
+                KKLibrary.Kind.LITERATURES -> "manga"
+                KKLibrary.Kind.GAMES -> "games"
+            }
+            val guestRoute = when (defaultKind) {
+                KKLibrary.Kind.SHOWS -> "/animelist"
+                KKLibrary.Kind.LITERATURES -> "/mangalist"
+                KKLibrary.Kind.GAMES -> "/gamelist"
+            }
+            if (isAuthenticated && currentUserId.isNotBlank()) "/profile/$currentUserId/$kindSegment" else guestRoute
+        }
+        "/animelist" -> {
+            if (isAuthenticated && currentUserId.isNotBlank()) "/profile/$currentUserId/anime" else "/animelist"
+        }
+        "/mangalist" -> {
+            if (isAuthenticated && currentUserId.isNotBlank()) "/profile/$currentUserId/manga" else "/mangalist"
+        }
+        "/gamelist" -> {
+            if (isAuthenticated && currentUserId.isNotBlank()) "/profile/$currentUserId/games" else "/gamelist"
+        }
+        "/profile/settings/sessions", "/settings/sessions", "/profile/settings/blocked", "/settings/blocked", "/notifications", "/recap", "/explore/recap", "/sign-up/child" -> {
+            if (isAuthenticated) {
+                normalized
+            } else {
+                presentAuthGateAlert(normalized)
+                "/sign-in"
+            }
+        }
+        else -> if (normalized.endsWith("/edit")) {
+            if (isAuthenticated) {
+                presentAlert(
+                    title = "Catalog Editor",
+                    message = "Editing catalog entries ($normalized) is handled via Kurozora's catalog contribution portal."
+                )
+                null
+            } else {
+                presentAuthGateAlert(normalized)
+                "/sign-in"
+            }
+        } else {
+            normalized
+        }
+    }
+
+    fun navigate(route: String) {
+        val normalized = normalizeRoute(route)
+        isMobileNavDrawerOpen = false
+        isSearchOverlayOpen = false
+        isUserDropdownOpen = false
+        isPlayerContextMenuOpen = false
+        activePlayerSubmenu = null
+
+        val resolvedRoute = resolveTargetRoute(normalized) ?: return
+
+        lastNavigationDirection = NavigationDirection.FORWARD
+        if (historyStack.lastOrNull() != resolvedRoute) {
+            historyStack.add(resolvedRoute)
+        }
+        currentRoute = resolvedRoute
+    }
+
+    /**
+     * Switches between top-level navigation destinations (BottomBar / NavigationRail):
+     * - No-op if [route] is already active for [currentRoute].
+     * - Sets [lastNavigationDirection] to [NavigationDirection.TAB_SWITCH].
+     * - Anchors the root back-stack to `"/"` so pressing Back from Schedule/Library/Feed/Search
+     *   returns cleanly to Explore `"/"`, while tapping Explore clears history back to root.
+     */
+    fun navigateTopLevel(route: String) {
+        val normalized = normalizeRoute(route)
+        if (isRouteActive(currentRoute, normalized, currentUserId)) {
+            isMobileNavDrawerOpen = false
+            isSearchOverlayOpen = false
+            isUserDropdownOpen = false
+            return
+        }
+        isMobileNavDrawerOpen = false
+        isSearchOverlayOpen = false
+        isUserDropdownOpen = false
+        isPlayerContextMenuOpen = false
+        activePlayerSubmenu = null
+
+        val resolvedRoute = resolveTargetRoute(normalized) ?: return
+
+        lastNavigationDirection = NavigationDirection.TAB_SWITCH
+        historyStack.clear()
+        historyStack.add("/")
+        if (resolvedRoute != "/") {
+            historyStack.add(resolvedRoute)
+        }
+        currentRoute = resolvedRoute
+    }
+
+    /**
+     * Replaces the current top entry on the history stack (used by redirect routes like `/random/{type}`
+     * so navigating Back skips the redirect screen).
+     */
+    fun navigateReplacingCurrent(route: String) {
+        if (historyStack.size > 1) {
+            historyStack.removeAt(historyStack.lastIndex)
+        }
+        navigate(route)
+    }
+
+    private fun presentAuthGateAlert(route: String) {
+        presentAlert(
+            title = "Sign In Required",
+            message = "Sign in with your Kurozora Account to access $route."
+        )
+    }
+
+    fun navigateBack(): Boolean {
+        if (isLyricsOverlayOpen) {
+            isLyricsOverlayOpen = false
+            _isFullscreenVideoMode = false
+            isYoutubeVideoPlaying = false
+            return true
+        }
+        if (isSearchOverlayOpen) {
+            isSearchOverlayOpen = false
+            return true
+        }
+        if (isMobileNavDrawerOpen) {
+            isMobileNavDrawerOpen = false
+            return true
+        }
+        if (historyStack.size > 1) {
+            historyStack.removeAt(historyStack.lastIndex)
+            lastNavigationDirection = NavigationDirection.BACK
+            currentRoute = historyStack.last()
+            return true
+        }
+        return false
+    }
+
+    fun canNavigateBack(): Boolean = historyStack.size > 1
+
+    private fun normalizeRoute(raw: String): String {
+        val stripped = raw.removePrefix("https://kurozora.app").trim()
+        return if (stripped.isEmpty()) "/" else if (!stripped.startsWith("/")) "/$stripped" else stripped
+    }
+
+    // Song playback helper using SDK Song & SongLyric directly
+    fun syncAudioPlaybackState(audioState: AudioPlaybackState) {
+        if (audioState.activeSong != null) {
+            hasManagedAudioSession = true
+            nowPlayingSong = audioState.activeSong
+            isSongBuffering = audioState.isLoading
+            isSongPlaying = audioState.isPlaying
+            playbackPositionMs = audioState.positionMs
+            playbackDurationMs = audioState.durationMs
+            previewSourceLabel = audioState.previewSourceLabel
+            songPlaybackError = audioState.errorMessage
+        } else if (hasManagedAudioSession) {
+            hasManagedAudioSession = false
+            nowPlayingSong = null
+            isSongBuffering = false
+            isSongPlaying = false
+            playbackPositionMs = 0L
+            playbackDurationMs = 0L
+            previewSourceLabel = null
+            songPlaybackError = null
+            isPlayerContextMenuOpen = false
+            activePlayerSubmenu = null
+            isLyricsOverlayOpen = false
+            isLyricsOptionsMenuOpen = false
+        }
+    }
+
+    fun selectLyricsTrack(index: Int) {
+        if (index in nowPlayingLyricsList.indices) {
+            selectedLyricsTrackIndex = index
+            nowPlayingLyrics = nowPlayingLyricsList[index]
+        }
+    }
+
+    fun openSyncedLyricsOverlay(song: Song, lyricsList: List<SongLyric> = emptyList()) {
+        if (nowPlayingSong?.id != song.id) {
+            if (songAudioPlayerManager != null && songAudioPlayerManager.state.value.activeSong != null) {
+                hasManagedAudioSession = false
+                songAudioPlayerManager.stop()
+            }
+            nowPlayingSong = song
+            playbackPositionMs = 0L
+            playbackDurationMs = lyricsList.firstOrNull()?.attributes?.durationMs?.toLong() ?: 0L
+            isSongPlaying = false
+            isSongBuffering = false
+            previewSourceLabel = null
+            songPlaybackError = null
+            nowPlayingLyricsList = emptyList()
+            selectedLyricsTrackIndex = 0
+            nowPlayingLyrics = null
+        }
+        if (lyricsList.isNotEmpty()) {
+            nowPlayingLyricsList = lyricsList
+            selectedLyricsTrackIndex = 0
+            nowPlayingLyrics = lyricsList.first()
+            isLyricsLoading = false
+        } else if (nowPlayingLyrics == null && kurozoraKit != null && scope != null) {
+            isLyricsLoading = true
+            scope.launch {
+                val res = kurozoraKit.song().getSongLyrics(song.id)
+                if (nowPlayingSong?.id == song.id) {
+                    val tracks = (res as? Result.Success)?.data?.data.orEmpty()
+                    nowPlayingLyricsList = tracks
+                    selectedLyricsTrackIndex = 0
+                    nowPlayingLyrics = tracks.firstOrNull()
+                    isLyricsLoading = false
+                }
+            }
+        }
+        isLyricsOverlayOpen = true
+    }
+
+    fun handleSongPlayAction(
+        song: Song,
+        lyrics: SongLyric? = null,
+        lyricsList: List<SongLyric> = emptyList(),
+        onOpenExternalSong: ((Song, MusicStreamingService) -> Unit)? = null,
+    ) {
+        playOrPauseSong(
+            song = song,
+            lyrics = lyrics,
+            lyricsList = lyricsList,
+            onOpenExternalSong = onOpenExternalSong,
+        )
+    }
+
+    fun playOrPauseSong(
+        song: Song,
+        lyrics: SongLyric? = null,
+        lyricsList: List<SongLyric> = emptyList(),
+        onOpenExternalSong: ((Song, MusicStreamingService) -> Unit)? = null,
+    ) {
+        when (musicPlaybackMode) {
+            MusicPlaybackMode.OPEN_PREFERRED_SERVICE -> {
+                val launcher = onOpenExternalSong ?: externalSongLauncher
+                if (launcher != null) {
+                    launcher(song, preferredMusicService)
+                    return
+                }
+            }
+            MusicPlaybackMode.IN_APP_YOUTUBE_VIDEO -> {
+                if (!song.attributes.youtubeID.isNullOrBlank()) {
+                    openSongInFullscreenVideoMode(song, lyrics, lyricsList)
+                    return
+                }
+            }
+            MusicPlaybackMode.IN_APP_PREVIEW -> Unit
+        }
+        playAudioPreviewDirect(song = song, lyrics = lyrics, lyricsList = lyricsList)
+    }
+
+    private fun openSongInFullscreenVideoMode(
+        song: Song,
+        lyrics: SongLyric? = null,
+        lyricsList: List<SongLyric> = emptyList(),
+    ) {
+        val resolvedList = when {
+            lyricsList.isNotEmpty() -> lyricsList
+            lyrics != null -> listOf(lyrics)
+            else -> emptyList()
+        }
+        if (songAudioPlayerManager != null && songAudioPlayerManager.state.value.activeSong != null) {
+            hasManagedAudioSession = false
+            songAudioPlayerManager.stop()
+        }
+        val isSameSong = nowPlayingSong?.id == song.id
+        if (!isSameSong) {
+            nowPlayingSong = song
+            nowPlayingLyricsList = resolvedList
+            selectedLyricsTrackIndex = 0
+            nowPlayingLyrics = resolvedList.firstOrNull()
+            isLyricsLoading = resolvedList.isEmpty() && kurozoraKit != null
+            playbackPositionMs = 0L
+            playbackDurationMs = resolvedList.firstOrNull()?.attributes?.durationMs?.toLong() ?: 0L
+            youtubePlaybackPositionMs = 0L
+            youtubePlaybackDurationMs = 0L
+            isYoutubeVideoPlaying = false
+            if (resolvedList.isEmpty() && kurozoraKit != null && scope != null) {
+                scope.launch {
+                    val res = kurozoraKit.song().getSongLyrics(song.id)
+                    if (nowPlayingSong?.id == song.id) {
+                        val tracks = (res as? Result.Success)?.data?.data.orEmpty()
+                        nowPlayingLyricsList = tracks
+                        selectedLyricsTrackIndex = 0
+                        nowPlayingLyrics = tracks.firstOrNull()
+                        isLyricsLoading = false
+                    }
+                }
+            }
+        } else if (resolvedList.isNotEmpty() && nowPlayingLyricsList.isEmpty()) {
+            nowPlayingLyricsList = resolvedList
+            selectedLyricsTrackIndex = 0
+            nowPlayingLyrics = resolvedList.first()
+            isLyricsLoading = false
+        }
+        isSongPlaying = false
+        isSongBuffering = false
+        previewSourceLabel = null
+        songPlaybackError = null
+        _isFullscreenVideoMode = true
+        isLyricsOverlayOpen = true
+    }
+
+    fun playAudioPreviewDirect(
+        song: Song,
+        lyrics: SongLyric? = null,
+        lyricsList: List<SongLyric> = emptyList(),
+    ) {
+        _isFullscreenVideoMode = false
+        isYoutubeVideoPlaying = false
+        val resolvedList = when {
+            lyricsList.isNotEmpty() -> lyricsList
+            lyrics != null -> listOf(lyrics)
+            else -> emptyList()
+        }
+        val isSameSong = nowPlayingSong?.id == song.id
+        if (isSameSong) {
+            if (resolvedList.isNotEmpty() && nowPlayingLyricsList.isEmpty()) {
+                nowPlayingLyricsList = resolvedList
+                selectedLyricsTrackIndex = 0
+                nowPlayingLyrics = resolvedList.first()
+            }
+        } else {
+            nowPlayingSong = song
+            nowPlayingLyricsList = resolvedList
+            selectedLyricsTrackIndex = 0
+            nowPlayingLyrics = resolvedList.firstOrNull()
+            isLyricsLoading = resolvedList.isEmpty() && kurozoraKit != null
+            playbackPositionMs = 0L
+            songPlaybackError = null
+            if (resolvedList.isEmpty() && kurozoraKit != null && scope != null) {
+                scope.launch {
+                    val res = kurozoraKit.song().getSongLyrics(song.id)
+                    if (nowPlayingSong?.id == song.id) {
+                        val tracks = (res as? Result.Success)?.data?.data.orEmpty()
+                        nowPlayingLyricsList = tracks
+                        selectedLyricsTrackIndex = 0
+                        nowPlayingLyrics = tracks.firstOrNull()
+                        isLyricsLoading = false
+                    }
+                }
+            }
+        }
+
+        if (songAudioPlayerManager != null) {
+            songAudioPlayerManager.playOrToggle(song, musicPreviewSource)
+        } else {
+            // Pure JVM unit-test fallback when no Android audio engine is attached
+            if (isSameSong) {
+                isSongPlaying = !isSongPlaying
+            } else {
+                isSongBuffering = false
+                isSongPlaying = true
+                playbackDurationMs = SyncedLyricsHelper.resolveEffectiveDurationMs(0L, nowPlayingLyrics)
+                previewSourceLabel = null
+                songPlaybackError = null
+            }
+        }
+    }
+
+    fun toggleCurrentSongPlayPause() {
+        val song = nowPlayingSong ?: return
+        if (songAudioPlayerManager != null) {
+            if (songAudioPlayerManager.state.value.activeSong?.id == song.id) {
+                songAudioPlayerManager.togglePlayPause()
+            } else {
+                songAudioPlayerManager.playOrToggle(song, musicPreviewSource)
+            }
+        } else {
+            isSongPlaying = !isSongPlaying
+        }
+    }
+
+    fun seekSongTo(positionMs: Long) {
+        if (nowPlayingSong == null) return
+        if (songAudioPlayerManager != null && songAudioPlayerManager.state.value.activeSong != null) {
+            songAudioPlayerManager.seekTo(positionMs)
+        } else {
+            val maxDuration = SyncedLyricsHelper.resolveEffectiveDurationMs(playbackDurationMs, nowPlayingLyrics)
+            playbackPositionMs = positionMs.coerceIn(0L, maxDuration)
+        }
+    }
+
+    fun stopSongPlayback() {
+        hasManagedAudioSession = false
+        songAudioPlayerManager?.stop()
+        nowPlayingSong = null
+        nowPlayingLyricsList = emptyList()
+        selectedLyricsTrackIndex = 0
+        nowPlayingLyrics = null
+        isLyricsLoading = false
+        isSongPlaying = false
+        isSongBuffering = false
+        playbackPositionMs = 0L
+        playbackDurationMs = 0L
+        previewSourceLabel = null
+        songPlaybackError = null
+        isPlayerContextMenuOpen = false
+        activePlayerSubmenu = null
+        isLyricsOverlayOpen = false
+        isLyricsOptionsMenuOpen = false
+        _isFullscreenVideoMode = false
+        youtubePlaybackPositionMs = 0L
+        youtubePlaybackDurationMs = 0L
+        isYoutubeVideoPlaying = false
+    }
+
+    // Theme & App Icon helpers (persisted via SettingsManager across cold restarts)
+    fun selectTheme(theme: KurozoraColorTokens, showPremiumPrompt: Boolean = true) {
+        if (theme.isPremium && showPremiumPrompt) {
+            presentSubscriptionSheet(
+                title = "Premium Theme: ${theme.name}",
+                message = "Unlock ${theme.name} and custom themes with Kurozora+ or a one-time Tip Jar purchase.",
+                tipJarEnabled = true
+            )
+        }
+        currentTheme = theme
+        ThemeController.setThemeByTokens(theme)
+        settingsManager?.saveSelectedTheme(theme)
+        WidgetSyncBridge.onThemeChanged(theme)
+    }
+
+    fun selectAppIcon(
+        icon: AppIconOption,
+        showPremiumPrompt: Boolean = true,
+        context: Context? = null,
+        applyImmediately: Boolean = false,
+    ) {
+        if (icon.isPremium && showPremiumPrompt) {
+            presentSubscriptionSheet(
+                title = "Premium App Icon: ${icon.name}",
+                message = "Premium app icons require a Kurozora+ subscription.",
+                tipJarEnabled = false
+            )
+        }
+        selectedAppIcon = icon
+        settingsManager?.setSelectedAppIconName(icon.id)
+        val allSafeIds = UiCatalogData.appIcons.map { it.id }
+        if (applyImmediately && context != null) {
+            AndroidAppIconManager.applyLauncherIcon(
+                context = context,
+                targetSafeId = icon.id,
+                allSafeIds = allSafeIds,
+            )
+            AndroidAppIconManager.clearPendingLauncherIcon()
+            pendingLauncherIconId = null
+        } else {
+            AndroidAppIconManager.scheduleLauncherIconChange(
+                targetSafeId = icon.id,
+                allSafeIds = allSafeIds,
+                context = context,
+            )
+            pendingLauncherIconId = AndroidAppIconManager.getPendingLauncherIconId()
+        }
+    }
+
+    fun applyPendingLauncherIconNow(context: Context): Boolean {
+        val applied = AndroidAppIconManager.applyPendingLauncherIcon(context)
+        pendingLauncherIconId = AndroidAppIconManager.getPendingLauncherIconId()
+        return applied
+    }
+
+    fun syncPendingLauncherIconState() {
+        pendingLauncherIconId = AndroidAppIconManager.getPendingLauncherIconId()
+    }
+
+    fun presentAlert(title: String, message: String) {
+        activeAlert = AlertDialogPayload(title, message)
+    }
+
+    fun presentSubscriptionSheet(title: String, message: String, tipJarEnabled: Boolean = true) {
+        activeSubscriptionSheet = SubscriptionSheetPayload(title, message, tipJarEnabled)
+    }
+
+    fun deriveCustomThemeTokens(
+        base: KurozoraColorTokens,
+        name: String = base.name,
+    ): KurozoraColorTokens {
+        val isLightSurface = base.bgPrimary.luminance() > 0.5f
+        val cleanName = name.trim().ifBlank { "Custom Theme" }
+        val tintLum = base.tint.luminance()
+        val whiteContrast = (1.05f) / (tintLum + 0.05f)
+        val darkInk = Color(0xFF1F2430)
+        val darkInkLum = darkInk.luminance()
+        val darkContrast = (maxOf(tintLum, darkInkLum) + 0.05f) / (minOf(tintLum, darkInkLum) + 0.05f)
+        val btnText = if (darkContrast > whiteContrast) darkInk else Color.White
+
+        fun blend(a: Color, b: Color, ratio: Float): Color {
+            val inv = 1f - ratio
+            return Color(
+                red = (a.red * inv + b.red * ratio).coerceIn(0f, 1f),
+                green = (a.green * inv + b.green * ratio).coerceIn(0f, 1f),
+                blue = (a.blue * inv + b.blue * ratio).coerceIn(0f, 1f),
+                alpha = 1f,
+            )
+        }
+
+        return base.copy(
+            id = "custom",
+            name = cleanName,
+            isLight = isLightSurface,
+            isPremium = false,
+            tintHover800 = blend(base.tint, Color.Black, 0.15f),
+            bgTinted = blend(base.bgPrimary, base.tint, if (isLightSurface) 0.10f else 0.12f),
+            bgBlur = base.bgPrimary.copy(alpha = if (isLightSurface) 0.85f else 0.78f),
+            navTint = if (isLightSurface) Color(0x0D000000) else Color(0x33000000),
+            btnTintedText = btnText,
+            borderPrimary = base.textSecondary.copy(alpha = if (isLightSurface) 0.22f else 0.16f),
+            primarySeparator = blend(base.bgSecondary, base.textPrimary, 0.32f),
+            secondarySeparator = blend(base.bgPrimary, base.textSecondary, 0.22f),
+        )
+    }
+
+    private fun applyAndPersistCustomTheme(tokens: KurozoraColorTokens) {
+        customThemeTokens = tokens
+        currentTheme = tokens
+        ThemeController.setThemeByTokens(tokens)
+        settingsManager?.saveCustomThemeTokens(tokens)
+        settingsManager?.saveSelectedTheme(tokens)
+        WidgetSyncBridge.onThemeChanged(tokens)
+    }
+
+    fun updateCustomThemeColor(role: String, color: Color) {
+        val updated = when (role) {
+            "bgPrimary" -> customThemeTokens.copy(bgPrimary = color)
+            "bgSecondary" -> customThemeTokens.copy(bgSecondary = color)
+            "bgTertiary" -> customThemeTokens.copy(bgTertiary = color)
+            "tint" -> customThemeTokens.copy(tint = color)
+            "textPrimary" -> customThemeTokens.copy(textPrimary = color)
+            "textSecondary" -> customThemeTokens.copy(textSecondary = color)
+            else -> customThemeTokens
+        }
+        applyAndPersistCustomTheme(deriveCustomThemeTokens(updated, name = updated.name))
+    }
+
+    fun updateCustomThemeName(name: String) {
+        val cleanName = name.trim().ifBlank { "Custom Theme" }
+        val updated = customThemeTokens.copy(id = "custom", name = cleanName)
+        customThemeTokens = updated
+        settingsManager?.saveCustomThemeTokens(updated)
+        if (currentTheme.id == "custom") {
+            currentTheme = updated
+            ThemeController.setThemeByTokens(updated)
+            settingsManager?.saveSelectedTheme(updated)
+            WidgetSyncBridge.onThemeChanged(updated)
+        }
+    }
+
+    fun applyCustomThemeBase(template: KurozoraColorTokens) {
+        val cloned = template.copy(
+            id = "custom",
+            name = customThemeTokens.name.ifBlank { template.name },
+            description = "Live custom theme created in /theme-store/create",
+            isPremium = false,
+        )
+        applyAndPersistCustomTheme(deriveCustomThemeTokens(cloned, name = cloned.name))
+    }
+
+    fun setCustomThemeLightMode(isLight: Boolean) {
+        val basePalette = if (isLight) KurozoraThemes.DayLight else KurozoraThemes.KurozoraDefault
+        val switched = customThemeTokens.copy(
+            id = "custom",
+            isLight = isLight,
+            bgPrimary = basePalette.bgPrimary,
+            bgSecondary = basePalette.bgSecondary,
+            bgTertiary = basePalette.bgTertiary,
+            textPrimary = basePalette.textPrimary,
+            textSecondary = basePalette.textSecondary,
+        )
+        applyAndPersistCustomTheme(deriveCustomThemeTokens(switched, name = switched.name))
+    }
+
+    fun resetCustomTheme() {
+        val defaultCustom = KurozoraThemes.KurozoraDefault.copy(
+            id = "custom",
+            name = "Custom Theme",
+            description = "Live custom theme created in /theme-store/create",
+        )
+        customThemeTokens = defaultCustom
+        settingsManager?.saveCustomThemeTokens(defaultCustom)
+        selectTheme(KurozoraThemes.KurozoraDefault, showPremiumPrompt = false)
+    }
+
+    fun exportCustomThemeKzJson(): String {
+        val tokens = customThemeTokens
+        fun Color.toHexRgb(): String {
+            val r = (red * 255f).toInt().coerceIn(0, 255)
+            val g = (green * 255f).toInt().coerceIn(0, 255)
+            val b = (blue * 255f).toInt().coerceIn(0, 255)
+            return String.format(Locale.US, "#%02X%02X%02X", r, g, b)
+        }
+        val payload = buildJsonObject {
+            put("name", tokens.name.ifBlank { "Custom Theme" })
+            put("globalBackgroundColor", tokens.bgPrimary.toHexRgb())
+            put("tableViewCellBackgroundColor", tokens.bgSecondary.toHexRgb())
+            put("bgTertiary", tokens.bgTertiary.toHexRgb())
+            put("uiTintColor", tokens.tint.toHexRgb())
+            put("globalTextColor", tokens.textPrimary.toHexRgb())
+            put("subTextColor", tokens.textSecondary.toHexRgb())
+            put("isLight", tokens.isLight)
+        }
+        return Json { prettyPrint = true }.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), payload)
+    }
+
+    // Reactive Local Preference Setters (update live Compose state AND persist via SettingsManager)
+
+    fun updateShowSpoilersByDefault(enabled: Boolean) {
+        showSpoilersByDefault = enabled
+        settingsManager?.setBooleanPref(SettingsManager.PREF_SHOW_SPOILERS, enabled)
+    }
+
+    fun updateHapticsEnabled(enabled: Boolean) {
+        hapticsEnabled = enabled
+        settingsManager?.setBooleanPref(SettingsManager.PREF_HAPTICS, enabled)
+    }
+
+    fun updateImageCrossfadeEnabled(enabled: Boolean) {
+        imageCrossfadeEnabled = enabled
+        settingsManager?.setImageCrossfadeEnabled(enabled)
+    }
+
+    fun updateShowUnreadNotificationBadge(enabled: Boolean) {
+        showUnreadNotificationBadge = enabled
+        settingsManager?.setShowUnreadNotificationBadge(enabled)
+    }
+
+    fun updateTrailerAutoPlay(enabled: Boolean) {
+        trailerAutoPlay = enabled
+        settingsManager?.setBooleanPref(SettingsManager.PREF_TRAILER_AUTO_PLAY, enabled)
+    }
+
+    fun updateWarnTrailersOnCellular(enabled: Boolean) {
+        warnTrailersOnCellular = enabled
+        settingsManager?.setBooleanPref(SettingsManager.PREF_WARN_TRAILERS_ON_CELLULAR, enabled)
+    }
+
+    fun updateTranslationWifiOnly(enabled: Boolean) {
+        translationWifiOnly = enabled
+        settingsManager?.setTranslationWifiOnly(enabled)
+    }
+
+    fun updateEpisodeReminderNotificationsEnabled(enabled: Boolean) {
+        episodeReminderNotificationsEnabled = enabled
+        settingsManager?.setEpisodeReminderNotificationsEnabled(enabled)
+    }
+
+    fun updateEpisodeReminderLeadMinutes(minutes: Int) {
+        val normalized = if (minutes in SettingsManager.ALLOWED_EPISODE_REMINDER_LEAD_MINUTES) {
+            minutes
+        } else {
+            SettingsManager.DEFAULT_EPISODE_REMINDER_LEAD_MINUTES
+        }
+        episodeReminderLeadMinutes = normalized
+        settingsManager?.setEpisodeReminderLeadMinutes(normalized)
+    }
+
+    fun updateLyricsDefaults(showRomaji: Boolean, translationLanguage: String) {
+        val cleanLang = translationLanguage.trim()
+        showLyricsRomaji = showRomaji
+        lyricsTranslationLanguage = cleanLang
+        settingsManager?.setLyricsShowRomajiByDefault(showRomaji)
+        settingsManager?.setLyricsDefaultTranslation(cleanLang)
+    }
+
+    fun updateMusicPlaybackMode(mode: MusicPlaybackMode) {
+        musicPlaybackMode = mode
+        settingsManager?.setMusicPlaybackMode(mode)
+    }
+
+    fun updatePreferredMusicService(service: MusicStreamingService) {
+        preferredMusicService = service
+        settingsManager?.setPreferredMusicService(service)
+    }
+
+    fun updateMusicPreviewSource(source: MusicPreviewSource) {
+        musicPreviewSource = source
+        settingsManager?.setMusicPreviewSource(source)
+    }
+
+    fun updateDefaultLibraryViewMode(mode: MediaCardViewMode) {
+        defaultLibraryViewMode = mode
+        settingsManager?.setDefaultLibraryViewMode(mode)
+    }
+
+    fun updateDefaultLibraryGridColumns(columns: Int) {
+        val clamped = columns.coerceIn(2, 5)
+        defaultLibraryGridColumns = clamped
+        settingsManager?.setDefaultLibraryGridColumns(clamped)
+    }
+
+    fun updateDefaultBrowseViewMode(mode: MediaCardViewMode?) {
+        defaultBrowseViewMode = mode
+        settingsManager?.setDefaultBrowseViewMode(mode)
+    }
+
+    fun updateDefaultBrowseGridColumns(columns: Int) {
+        val normalized = if (columns <= 0) 0 else columns.coerceIn(2, 5)
+        defaultBrowseGridColumns = normalized
+        settingsManager?.setDefaultBrowseGridColumns(normalized)
+    }
+
+    fun setFullscreenVideoMode(enabled: Boolean) {
+        if (enabled) {
+            if (songAudioPlayerManager != null && songAudioPlayerManager.state.value.activeSong != null) {
+                hasManagedAudioSession = false
+                songAudioPlayerManager.stop()
+            }
+            isSongPlaying = false
+            isSongBuffering = false
+            songPlaybackError = null
+        } else {
+            isYoutubeVideoPlaying = false
+        }
+        _isFullscreenVideoMode = enabled
+    }
+
+    fun updateYoutubePlaybackState(
+        positionMs: Long,
+        durationMs: Long,
+        isPlaying: Boolean,
+    ) {
+        youtubePlaybackPositionMs = positionMs.coerceAtLeast(0L)
+        if (durationMs > 0L) {
+            youtubePlaybackDurationMs = durationMs
+        }
+        isYoutubeVideoPlaying = isPlaying
+    }
+
+    fun resetLocalPreferences(context: Context? = null) {
+        settingsManager?.resetLocalPreferences()
+        reloadPreferencesFromSettings(context = context)
+        if (context != null) {
+            EpisodeReminderScheduler.cancelAllEpisodeReminders(context)
+        }
+    }
+}

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:name="app.kurozora.KurozoraApplication"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Kurozora"
+        android:localeConfig="@xml/locales_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|locale|layoutDirection"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="kurozora" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="kurozora.app" />
+                <data android:host="www.kurozora.app" />
+                <data android:pathPrefix="/anime" />
+                <data android:pathPrefix="/manga" />
+                <data android:pathPrefix="/games" />
+                <data android:pathPrefix="/episodes" />
+                <data android:pathPrefix="/seasons" />
+                <data android:pathPrefix="/songs" />
+                <data android:pathPrefix="/characters" />
+                <data android:pathPrefix="/people" />
+                <data android:pathPrefix="/studios" />
+                <data android:pathPrefix="/profile" />
+                <data android:pathPrefix="/explore" />
+                <data android:pathPrefix="/schedule" />
+                <data android:pathPrefix="/charts" />
+                <data android:pathPrefix="/feed" />
+                <data android:pathPrefix="/search" />
+                <data android:pathPrefix="/library" />
+                <data android:pathPrefix="/animelist" />
+                <data android:pathPrefix="/mangalist" />
+                <data android:pathPrefix="/gamelist" />
+                <data android:pathPrefix="/favorites" />
+                <data android:pathPrefix="/reminders" />
+                <data android:pathPrefix="/leaderboard" />
+                <data android:pathPrefix="/trailers" />
+                <data android:pathPrefix="/genres" />
+                <data android:pathPrefix="/themes" />
+                <data android:pathPrefix="/recap" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name="app.kurozora.widget.KurozoraScheduleWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_schedule_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/kurozora_schedule_widget_info" />
+        </receiver>
+<!-- GENERATED_APP_ICON_ALIASES -->
+    </application>
+
+</manifest>

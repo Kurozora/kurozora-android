@@ -1,0 +1,1044 @@
+package app.kurozora.ui.screens.feed
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import java.util.Locale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import app.kurozora.di.kurozoraViewModel
+import app.kurozora.ui.R
+import app.kurozora.ui.components.ErrorState
+import app.kurozora.ui.components.InfiniteListScrollHandler
+import app.kurozora.ui.components.KurozoraGlobalFooter
+import app.kurozora.ui.components.KurozoraPullToRefreshBox
+import app.kurozora.ui.components.PaginationFooter
+import app.kurozora.ui.components.ShimmerCard
+import app.kurozora.ui.components.cards.FeedMessageCard
+import app.kurozora.ui.components.rememberKurozoraHaptics
+import app.kurozora.ui.screens.detail.ReportReviewModal
+import app.kurozora.ui.state.KurozoraAppState
+import app.kurozora.ui.theme.KurozoraDimens
+import app.kurozora.ui.theme.LocalKurozoraColors
+import kurozorakit.data.models.feed.message.FeedMessage
+
+private val FeedReportReasons = listOf(
+    "Spam or advertising",
+    "Unmarked spoilers",
+    "Hate, harassment or threats",
+    "Inappropriate content",
+    "Piracy or unauthorized links",
+    "Self-harm",
+    "Something else",
+)
+
+/**
+ * `FeedScreen` (`/feed`) rendering live Explore & Home feeds with cursor pagination,
+ * full Post/Reply/Quote/Reshare/Edit/Delete/Heart/Pin/Report mutations, and Replies thread sheet.
+ */
+@Composable
+fun FeedScreen(
+    appState: KurozoraAppState,
+    initialMessageId: String? = null,
+    viewModel: FeedViewModel = kurozoraViewModel()
+) {
+    val colors = LocalKurozoraColors.current
+    val haptics = rememberKurozoraHaptics()
+    val state by viewModel.state.collectAsState()
+    val listState = rememberLazyListState()
+    val activePaged = state.activePaged
+    val maxChars = FeedMessage.maxCharacterLimit
+    val remainingChars = maxChars - state.composer.content.length
+
+    LaunchedEffect(Unit) {
+        if (state.explorePaged.items.isEmpty()) {
+            viewModel.loadExploreFeed()
+        }
+    }
+
+    LaunchedEffect(initialMessageId) {
+        if (!initialMessageId.isNullOrBlank()) {
+            viewModel.openMessageById(initialMessageId)
+        }
+    }
+
+    LaunchedEffect(appState.isAuthenticated, state.activeTab) {
+        if (state.activeTab == FeedTab.HOME && appState.isAuthenticated && state.isHomeRequiresAuth) {
+            viewModel.loadHomeFeed()
+        }
+    }
+
+    InfiniteListScrollHandler(
+        listState = listState,
+        hasMore = activePaged.hasMore,
+        isLoadingMore = activePaged.isLoadingMore,
+        isInitialLoading = activePaged.isLoading,
+        onLoadMore = { viewModel.loadMore() }
+    )
+
+    KurozoraPullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = { viewModel.refreshActiveFeed() },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize()
+        ) {
+        // Header + Explore/Home Tabs
+        item(key = "feed_header", contentType = "feed_header") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.feed_title),
+                    color = colors.textPrimary,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(KurozoraDimens.ShapeLg)
+                        .background(colors.bgSecondary)
+                        .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeLg)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    FeedTab.entries.forEach { tab ->
+                        val isSelected = state.activeTab == tab
+                        val tabLabel = when (tab) {
+                            FeedTab.EXPLORE -> stringResource(R.string.feed_tab_explore)
+                            FeedTab.HOME -> stringResource(R.string.feed_tab_home)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(KurozoraDimens.ShapeMd)
+                                .background(if (isSelected) colors.tint else Color.Transparent)
+                                .clickable { viewModel.selectTab(tab) }
+                                .padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = tabLabel,
+                                color = if (isSelected) colors.btnTintedText else colors.textSecondary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                // Inline feedback banners
+                state.actionBanner?.let { banner ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(KurozoraDimens.ShapeMd)
+                            .background(colors.successGreen.copy(alpha = 0.14f))
+                            .border(1.dp, colors.successGreen.copy(alpha = 0.45f), KurozoraDimens.ShapeMd)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(banner, color = colors.successGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Dismiss",
+                            tint = colors.successGreen,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clickable { viewModel.clearBanners() }
+                        )
+                    }
+                }
+
+                state.actionError?.let { err ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(KurozoraDimens.ShapeMd)
+                            .background(colors.dangerRed.copy(alpha = 0.14f))
+                            .border(1.dp, colors.dangerRed.copy(alpha = 0.45f), KurozoraDimens.ShapeMd)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(err, color = colors.dangerRed, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Dismiss",
+                            tint = colors.dangerRed,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clickable { viewModel.clearBanners() }
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(color = colors.borderPrimary)
+        }
+
+        // Inline Composer (when authenticated)
+        if (appState.isAuthenticated) {
+            item(key = "feed_composer", contentType = "feed_composer") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    state.composer.targetMessage?.let { target ->
+                        val targetHandle = target.relationships.users.data.firstOrNull()?.attributes?.slug ?: "user"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = when (state.composer.mode) {
+                                    ComposerMode.REPLY -> "Replying to @$targetHandle"
+                                    ComposerMode.QUOTE -> "Quoting @$targetHandle"
+                                    ComposerMode.EDIT -> "Editing your post"
+                                    ComposerMode.NEW_MESSAGE -> "New Post"
+                                },
+                                color = colors.tint,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Cancel",
+                                color = colors.textSecondary,
+                                fontSize = 12.sp,
+                                modifier = Modifier.clickable { viewModel.closeComposer() }
+                            )
+                        }
+                    }
+
+                    state.composer.errorMessage?.let { err ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(KurozoraDimens.ShapeMd)
+                                .background(colors.dangerRed.copy(alpha = 0.14f))
+                                .border(1.dp, colors.dangerRed.copy(alpha = 0.45f), KurozoraDimens.ShapeMd)
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Text(err, color = colors.dangerRed, fontSize = 12.sp)
+                        }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(colors.tint),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = appState.currentUserDisplayName.take(1).uppercase(),
+                                color = colors.btnTintedText,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 72.dp)
+                                .clip(KurozoraDimens.ShapeLg)
+                                .background(colors.bgSecondary)
+                                .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeLg)
+                                .padding(12.dp)
+                        ) {
+                            if (state.composer.content.isEmpty()) {
+                                val placeholder = when (state.composer.mode) {
+                                    ComposerMode.REPLY -> "Write your reply…"
+                                    ComposerMode.QUOTE -> "Add your comment to quote…"
+                                    ComposerMode.EDIT -> "Edit your post…"
+                                    ComposerMode.NEW_MESSAGE -> stringResource(R.string.feed_compose_placeholder)
+                                }
+                                Text(placeholder, color = colors.textSecondary, fontSize = 14.sp)
+                            }
+                            BasicTextField(
+                                value = state.composer.content,
+                                onValueChange = { viewModel.updateComposerContent(it) },
+                                textStyle = TextStyle(color = colors.textPrimary, fontSize = 14.sp, lineHeight = 20.sp),
+                                cursorBrush = SolidColor(colors.tint),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ComposerFlagToggle(
+                                label = "NSFW",
+                                checked = state.composer.isNSFW,
+                                activeColor = colors.dangerRed,
+                                onClick = { viewModel.toggleComposerNSFW() }
+                            )
+                            ComposerFlagToggle(
+                                label = "Spoiler",
+                                checked = state.composer.isSpoiler,
+                                activeColor = colors.tint,
+                                onClick = { viewModel.toggleComposerSpoiler() }
+                            )
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "$remainingChars",
+                                color = if (remainingChars < 20) colors.dangerRed else colors.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            val canPost = state.composer.content.isNotBlank() && !state.composer.isPosting
+                            val activeLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+                            val buttonLabel = when {
+                                state.composer.isPosting && state.composer.mode == ComposerMode.EDIT -> "SAVING…"
+                                state.composer.isPosting -> "POSTING…"
+                                state.composer.mode == ComposerMode.EDIT -> stringResource(R.string.action_save).uppercase(activeLocale)
+                                state.composer.mode == ComposerMode.REPLY -> stringResource(R.string.action_reply).uppercase(activeLocale)
+                                state.composer.mode == ComposerMode.QUOTE -> stringResource(R.string.action_quote).uppercase(activeLocale)
+                                else -> stringResource(R.string.action_post).uppercase(activeLocale)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(KurozoraDimens.ShapeMd)
+                                    .background(if (canPost) colors.tint else colors.bgSecondary)
+                                    .clickable(enabled = canPost) {
+                                        haptics.confirm()
+                                        viewModel.postMessage()
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = buttonLabel,
+                                    color = if (canPost) colors.btnTintedText else colors.textSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(color = colors.borderPrimary)
+            }
+        }
+
+        // Feed Body
+        when {
+            state.activeTab == FeedTab.HOME && (!appState.isAuthenticated || state.isHomeRequiresAuth) -> {
+                item(key = "home_guest_guard", contentType = "guest_guard") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp)
+                            .clip(KurozoraDimens.ShapeXl)
+                            .background(colors.bgSecondary)
+                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
+                            .padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = colors.tint,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Text(
+                            text = "Sign in for your Home Feed",
+                            color = colors.textPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "Follow community members to see their latest posts, replies, and updates here.",
+                            color = colors.textSecondary,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(KurozoraDimens.ShapeMd)
+                                .background(colors.tint)
+                                .clickable { appState.navigate("/sign-in") }
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                        ) {
+                            Text("SIGN IN", color = colors.btnTintedText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            activePaged.isLoading && activePaged.items.isEmpty() -> {
+                item(key = "feed_loading", contentType = "shimmer") {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        repeat(3) { ShimmerCard() }
+                    }
+                }
+            }
+            activePaged.error != null && activePaged.items.isEmpty() -> {
+                item(key = "feed_error", contentType = "error") {
+                    ErrorState(
+                        message = activePaged.error.orEmpty(),
+                        onRetry = { viewModel.refreshActiveFeed() }
+                    )
+                }
+            }
+            activePaged.items.isEmpty() -> {
+                item(key = "feed_empty", contentType = "empty") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp)
+                            .clip(KurozoraDimens.ShapeLg)
+                            .background(colors.bgSecondary)
+                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeLg)
+                            .padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (state.activeTab == FeedTab.HOME) "Your Home feed is quiet" else "No feed posts yet",
+                            color = colors.textPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (state.activeTab == FeedTab.HOME) {
+                                "Follow other users or switch to Explore to discover community posts."
+                            } else {
+                                "Be the first to share an update with the Kurozora community!"
+                            },
+                            color = colors.textSecondary,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+            else -> {
+                itemsIndexed(
+                    items = activePaged.items,
+                    key = { index, msg -> "${state.activeTab.name}_${msg.id}_$index" },
+                    contentType = { _, _ -> "feed_message" },
+                ) { _, msg ->
+                    val author = msg.relationships.users.data.firstOrNull()
+                    val authorName = author?.attributes?.username?.takeIf { it.isNotBlank() } ?: "Kurozora Member"
+                    val isOwn = appState.isAuthenticated &&
+                        appState.currentUserId.isNotBlank() &&
+                        author?.id == appState.currentUserId
+
+                    FeedMessageCard(
+                        message = msg,
+                        isOwnMessage = isOwn,
+                        showSpoilersByDefault = appState.showSpoilersByDefault,
+                        onOpenThread = { viewModel.openRepliesSheet(msg) },
+                        onAuthorClick = { userId -> appState.navigate("/profile/$userId") },
+                        onHeartClick = {
+                            if (appState.isAuthenticated) viewModel.toggleHeart(msg.id)
+                            else appState.requireAuth("heart posts")
+                        },
+                        onReshareClick = {
+                            if (appState.isAuthenticated) viewModel.reshareMessage(msg.id)
+                            else appState.requireAuth("re-share posts")
+                        },
+                        onQuoteClick = {
+                            if (appState.isAuthenticated) viewModel.openComposer(ComposerMode.QUOTE, msg)
+                            else appState.requireAuth("quote posts")
+                        },
+                        onReplyClick = {
+                            viewModel.openRepliesSheet(msg)
+                        },
+                        onEditClick = if (isOwn) {
+                            { viewModel.openComposer(ComposerMode.EDIT, msg) }
+                        } else null,
+                        onPinClick = if (isOwn) {
+                            { viewModel.togglePin(msg.id) }
+                        } else null,
+                        onDeleteClick = if (isOwn) {
+                            { viewModel.requestDeleteMessage(msg) }
+                        } else null,
+                        onShareClick = {
+                            appState.activeShareUrl = "$authorName’s Post" to "https://kurozora.app/feed/${msg.id}"
+                        },
+                        onReportClick = {
+                            if (appState.isAuthenticated) viewModel.openReportDialog(msg)
+                            else appState.requireAuth("report feed messages")
+                        }
+                    )
+                }
+
+                item(key = "feed_pagination_footer", contentType = "pagination_footer") {
+                    PaginationFooter(
+                        isLoadingMore = activePaged.isLoadingMore,
+                        loadMoreError = activePaged.loadMoreError,
+                        hasMore = activePaged.hasMore,
+                        onRetry = { viewModel.loadMore() },
+                        showEndReached = activePaged.items.isNotEmpty()
+                    )
+                }
+            }
+        }
+
+        item(key = "feed_footer", contentType = "global_footer") {
+            KurozoraGlobalFooter(
+                onNavigate = { appState.navigate(it) },
+                onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+            )
+            Spacer(modifier = Modifier.height(80.dp))
+        }
+        }
+    }
+
+    val closeThread: () -> Unit = {
+        viewModel.closeRepliesSheet()
+        if (!initialMessageId.isNullOrBlank() && appState.canNavigateBack()) {
+            appState.navigateBack()
+        }
+    }
+
+    // Replies Thread Modal (edge-to-edge full screen on compact mobile; centered modal on tablet/desktop)
+    state.activeThreadMessage?.let { parent ->
+        FeedRepliesThreadModal(
+            parent = parent,
+            state = state,
+            appState = appState,
+            viewModel = viewModel,
+            onClose = closeThread,
+        )
+    }
+
+    // Report Feed Message Modal
+    state.reportingMessage?.let { target ->
+        val authorName = target.relationships.users.data.firstOrNull()?.attributes?.username ?: "User"
+        ReportReviewModal(
+            authorDisplayName = authorName,
+            title = "Report Feed Message",
+            reasons = FeedReportReasons,
+            onDismiss = { viewModel.dismissReportDialog() },
+            onSubmit = { reason, details ->
+                viewModel.submitReport(target.id, reason, details)
+            }
+        )
+    }
+
+    // Delete Confirmation Dialog
+    state.deletingMessage?.let {
+        Dialog(onDismissRequest = { if (!state.isDeleting) viewModel.dismissDeleteMessage() }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(KurozoraDimens.ShapeXl)
+                    .background(colors.bgPrimary)
+                    .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Delete Post?", color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "This action cannot be undone. Are you sure you want to delete this post?",
+                    color = colors.textSecondary,
+                    fontSize = 13.sp
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Box(
+                        modifier = Modifier
+                            .clip(KurozoraDimens.ShapeMd)
+                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
+                            .clickable(enabled = !state.isDeleting) { viewModel.dismissDeleteMessage() }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text("CANCEL", color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(KurozoraDimens.ShapeMd)
+                            .background(if (state.isDeleting) colors.dangerRed.copy(alpha = 0.55f) else colors.dangerRed)
+                            .clickable(enabled = !state.isDeleting) {
+                                haptics.reject()
+                                viewModel.confirmDeleteMessage()
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = if (state.isDeleting) "DELETING…" else "DELETE",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComposerFlagToggle(
+    label: String,
+    checked: Boolean,
+    activeColor: Color,
+    onClick: () -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    Box(
+        modifier = Modifier
+            .clip(KurozoraDimens.ShapeMd)
+            .background(if (checked) activeColor.copy(alpha = 0.16f) else colors.bgSecondary)
+            .border(1.dp, if (checked) activeColor else colors.borderPrimary, KurozoraDimens.ShapeMd)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Text(
+            text = if (checked) "✓ $label" else label,
+            color = if (checked) activeColor else colors.textSecondary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun FeedRepliesThreadModal(
+    parent: FeedMessage,
+    state: FeedState,
+    appState: KurozoraAppState,
+    viewModel: FeedViewModel,
+    onClose: () -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    val isMobileFullScreen = LocalConfiguration.current.screenWidthDp < 840
+    val repliesListState = rememberLazyListState()
+    val repliesPaged = state.repliesPaged
+    val maxChars = FeedMessage.maxCharacterLimit
+    val remaining = maxChars - state.replyDraft.length
+
+    InfiniteListScrollHandler(
+        listState = repliesListState,
+        hasMore = repliesPaged.hasMore,
+        isLoadingMore = repliesPaged.isLoadingMore,
+        isInitialLoading = repliesPaged.isLoading,
+        onLoadMore = { viewModel.loadMoreReplies() }
+    )
+
+    val dialogProperties = if (isMobileFullScreen) {
+        DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    } else {
+        DialogProperties(usePlatformDefaultWidth = false)
+    }
+    val containerModifier = if (isMobileFullScreen) {
+        Modifier
+            .fillMaxSize()
+            .background(colors.bgPrimary)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+    } else {
+        Modifier
+            .padding(14.dp)
+            .widthIn(max = 680.dp)
+            .fillMaxWidth()
+            .fillMaxHeight(0.86f)
+            .clip(KurozoraDimens.ShapeXl)
+            .background(colors.bgPrimary)
+            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
+    }
+
+    Dialog(
+        onDismissRequest = onClose,
+        properties = dialogProperties
+    ) {
+        Column(modifier = containerModifier) {
+            if (isMobileFullScreen) {
+                // Full-screen native Top Bar on mobile (< 840dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.bgSecondary)
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onClose),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Text(
+                        text = "${stringResource(R.string.feed_replies)} (${parent.attributes.metrics.replyCount})",
+                        color = colors.textPrimary,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            } else {
+                // Centered floating modal Sheet Header on tablet/desktop (>= 840dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.bgSecondary)
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${stringResource(R.string.feed_replies)} (${parent.attributes.metrics.replyCount})",
+                        color = colors.textPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close Replies",
+                        tint = colors.textSecondary,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clickable(onClick = onClose)
+                    )
+                }
+            }
+            HorizontalDivider(color = colors.borderPrimary)
+
+            // Single-level LazyColumn with parent post + paginated replies
+            LazyColumn(
+                state = repliesListState,
+                modifier = Modifier.weight(1f)
+            ) {
+                item(key = "thread_parent_${parent.id}", contentType = "thread_parent") {
+                    val parentAuthor = parent.relationships.users.data.firstOrNull()
+                    val isOwnParent = appState.isAuthenticated &&
+                        appState.currentUserId.isNotBlank() &&
+                        parentAuthor?.id == appState.currentUserId
+                    FeedMessageCard(
+                        message = parent,
+                        isOwnMessage = isOwnParent,
+                        showSpoilersByDefault = appState.showSpoilersByDefault,
+                        onAuthorClick = { uid ->
+                            viewModel.closeRepliesSheet()
+                            appState.navigate("/profile/$uid")
+                        },
+                        onHeartClick = {
+                            if (appState.isAuthenticated) viewModel.toggleHeart(parent.id)
+                            else appState.requireAuth("heart posts")
+                        },
+                        onReshareClick = {
+                            if (appState.isAuthenticated) viewModel.reshareMessage(parent.id)
+                            else appState.requireAuth("re-share posts")
+                        },
+                        onQuoteClick = {
+                            viewModel.closeRepliesSheet()
+                            if (appState.isAuthenticated) viewModel.openComposer(ComposerMode.QUOTE, parent)
+                            else appState.requireAuth("quote posts")
+                        },
+                        onReplyClick = {},
+                        onEditClick = if (isOwnParent) {
+                            {
+                                viewModel.closeRepliesSheet()
+                                viewModel.openComposer(ComposerMode.EDIT, parent)
+                            }
+                        } else null,
+                        onPinClick = if (isOwnParent) {
+                            { viewModel.togglePin(parent.id) }
+                        } else null,
+                        onDeleteClick = if (isOwnParent) {
+                            { viewModel.requestDeleteMessage(parent) }
+                        } else null,
+                        onShareClick = {
+                            val name = parentAuthor?.attributes?.username ?: "User"
+                            appState.activeShareUrl = "$name’s Post" to "https://kurozora.app/feed/${parent.id}"
+                        },
+                        onReportClick = {
+                            if (appState.isAuthenticated) viewModel.openReportDialog(parent)
+                            else appState.requireAuth("report feed messages")
+                        },
+                    )
+                }
+
+                when {
+                    repliesPaged.isLoading && repliesPaged.items.isEmpty() -> {
+                        item(key = "replies_loading", contentType = "shimmer") {
+                            Box(modifier = Modifier.padding(16.dp)) { ShimmerCard() }
+                        }
+                    }
+                    repliesPaged.error != null && repliesPaged.items.isEmpty() -> {
+                        item(key = "replies_error", contentType = "error") {
+                            ErrorState(
+                                message = repliesPaged.error.orEmpty(),
+                                onRetry = { viewModel.openRepliesSheet(parent) }
+                            )
+                        }
+                    }
+                    repliesPaged.items.isEmpty() -> {
+                        item(key = "replies_empty", contentType = "empty") {
+                            Text(
+                                text = "No replies yet. Be the first to reply!",
+                                color = colors.textSecondary,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp)
+                            )
+                        }
+                    }
+                    else -> {
+                        itemsIndexed(
+                            items = repliesPaged.items,
+                            key = { idx, reply -> "reply_${reply.id}_$idx" },
+                            contentType = { _, _ -> "feed_reply" },
+                        ) { _, reply ->
+                            val replyAuthor = reply.relationships.users.data.firstOrNull()
+                            val isOwnReply = appState.isAuthenticated &&
+                                appState.currentUserId.isNotBlank() &&
+                                replyAuthor?.id == appState.currentUserId
+                            FeedMessageCard(
+                                message = reply,
+                                isOwnMessage = isOwnReply,
+                                showSpoilersByDefault = appState.showSpoilersByDefault,
+                                showParentEmbed = false,
+                                modifier = Modifier.padding(start = 12.dp),
+                                onOpenThread = { viewModel.openRepliesSheet(reply) },
+                                onAuthorClick = { uid ->
+                                    viewModel.closeRepliesSheet()
+                                    appState.navigate("/profile/$uid")
+                                },
+                                onHeartClick = {
+                                    if (appState.isAuthenticated) viewModel.toggleHeart(reply.id)
+                                    else appState.requireAuth("heart replies")
+                                },
+                                onReshareClick = {
+                                    if (appState.isAuthenticated) viewModel.reshareMessage(reply.id)
+                                    else appState.requireAuth("re-share replies")
+                                },
+                                onQuoteClick = {
+                                    viewModel.closeRepliesSheet()
+                                    if (appState.isAuthenticated) viewModel.openComposer(ComposerMode.QUOTE, reply)
+                                    else appState.requireAuth("quote replies")
+                                },
+                                onReplyClick = { viewModel.openRepliesSheet(reply) },
+                                onEditClick = if (isOwnReply) {
+                                    {
+                                        viewModel.closeRepliesSheet()
+                                        viewModel.openComposer(ComposerMode.EDIT, reply)
+                                    }
+                                } else null,
+                                onDeleteClick = if (isOwnReply) {
+                                    { viewModel.requestDeleteMessage(reply) }
+                                } else null,
+                                onShareClick = {
+                                    val name = replyAuthor?.attributes?.username ?: "User"
+                                    appState.activeShareUrl = "$name’s Reply" to "https://kurozora.app/feed/${reply.id}"
+                                },
+                                onReportClick = {
+                                    if (appState.isAuthenticated) viewModel.openReportDialog(reply)
+                                    else appState.requireAuth("report feed messages")
+                                }
+                            )
+                        }
+
+                        item(key = "replies_pagination_footer", contentType = "pagination_footer") {
+                            PaginationFooter(
+                                isLoadingMore = repliesPaged.isLoadingMore,
+                                loadMoreError = repliesPaged.loadMoreError,
+                                hasMore = repliesPaged.hasMore,
+                                onRetry = { viewModel.loadMoreReplies() },
+                                showEndReached = false
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Inline Reply Composer Bar
+            HorizontalDivider(color = colors.borderPrimary)
+            if (appState.isAuthenticated) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.bgSecondary)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    state.replyError?.let { err ->
+                        Text(err, color = colors.dangerRed, fontSize = 12.sp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(KurozoraDimens.ShapeMd)
+                            .background(colors.bgPrimary)
+                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        if (state.replyDraft.isEmpty()) {
+                            Text("Write a reply…", color = colors.textSecondary, fontSize = 13.sp)
+                        }
+                        BasicTextField(
+                            value = state.replyDraft,
+                            onValueChange = { viewModel.updateReplyDraft(it) },
+                            textStyle = TextStyle(color = colors.textPrimary, fontSize = 13.sp),
+                            cursorBrush = SolidColor(colors.tint),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ComposerFlagToggle(
+                                label = "NSFW",
+                                checked = state.replyIsNSFW,
+                                activeColor = colors.dangerRed,
+                                onClick = { viewModel.toggleReplyNSFW() }
+                            )
+                            ComposerFlagToggle(
+                                label = "Spoiler",
+                                checked = state.replyIsSpoiler,
+                                activeColor = colors.tint,
+                                onClick = { viewModel.toggleReplySpoiler() }
+                            )
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "$remaining",
+                                color = if (remaining < 20) colors.dangerRed else colors.textSecondary,
+                                fontSize = 11.sp
+                            )
+                            val canReply = state.replyDraft.isNotBlank() && !state.isPostingReply
+                            val replyHaptics = rememberKurozoraHaptics()
+                            Box(
+                                modifier = Modifier
+                                    .clip(KurozoraDimens.ShapeMd)
+                                    .background(if (canReply) colors.tint else colors.bgPrimary)
+                                    .clickable(enabled = canReply) {
+                                        replyHaptics.confirm()
+                                        viewModel.postInlineReply()
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                            ) {
+                                val replyActiveLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+                                Text(
+                                    text = if (state.isPostingReply) "REPLYING…" else stringResource(R.string.action_reply).uppercase(replyActiveLocale),
+                                    color = if (canReply) colors.btnTintedText else colors.textSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.bgSecondary)
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Sign in to join the conversation", color = colors.textSecondary, fontSize = 13.sp)
+                    Box(
+                        modifier = Modifier
+                            .clip(KurozoraDimens.ShapeMd)
+                            .background(colors.tint)
+                            .clickable {
+                                viewModel.closeRepliesSheet()
+                                appState.navigate("/sign-in")
+                            }
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text("SIGN IN", color = colors.btnTintedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
