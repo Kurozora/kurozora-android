@@ -6,7 +6,12 @@
     <sup><em>Your one-stop shop for everything anime on Android!</em></sup>
 </p>
 
-# Kurozora [![Kotlin](https://img.shields.io/badge/Kotlin-2.2-white.svg?style=flat&logo=Kotlin)](https://kotlinlang.org) [![Android Platform](https://img.shields.io/badge/Android-8.0%2B-white.svg?style=flat&logo=Android)](https://developer.android.com) [![Kurozora Discord Server](https://img.shields.io/discord/449250093623934977?style=flat&label=&logo=Discord&logoColor=white&color=7289DA)](https://discord.gg/f3QFzGqsah) [![License](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat)](LICENSE)
+# Kurozora
+
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?style=flat&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Android Platform](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat&logo=android&logoColor=black)](https://developer.android.com)
+[![Discord](https://img.shields.io/discord/449250093623934977?style=flat&label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/f3QFzGqsah)
+[![License](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat)](LICENSE)
 
 [Kurozora](https://kurozora.app) is your one-stop shop for everything anime!
 The native Kurozora Android client gives you full access to Kurozora's catalog of anime, manga, games, episodes, songs, characters, people, studios, social feed, Re:CAP, and personal tracking library. It is designed to be:
