@@ -509,8 +509,7 @@ fun SeasonDetailScreen(
         ) {
             Column {
                 KurozoraGlobalFooter(
-                    onNavigate = { appState.navigate(it) },
-                    onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                    onNavigate = { appState.navigate(it) }
                 )
                 Spacer(modifier = Modifier.height(80.dp))
             }

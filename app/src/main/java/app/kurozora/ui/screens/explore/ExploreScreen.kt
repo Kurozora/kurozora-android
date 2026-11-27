@@ -612,8 +612,7 @@ fun ExploreScreen(
         item(key = "global-footer", contentType = "global_footer") {
             Spacer(modifier = Modifier.height(24.dp))
             KurozoraGlobalFooter(
-                onNavigate = { appState.navigate(it) },
-                onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                onNavigate = { appState.navigate(it) }
             )
         }
         }

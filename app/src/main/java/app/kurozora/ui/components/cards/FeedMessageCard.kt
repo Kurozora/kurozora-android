@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -98,6 +99,7 @@ fun FeedMessageCard(
     onEditClick: (() -> Unit)? = null,
     onPinClick: (() -> Unit)? = null,
     onDeleteClick: (() -> Unit)? = null,
+    onBlockUser: ((userId: String, username: String) -> Unit)? = null,
     showDivider: Boolean = true,
     showSpoilersByDefault: Boolean = false,
     showParentEmbed: Boolean = true,
@@ -352,6 +354,23 @@ fun FeedMessageCard(
                             },
                             onClick = { showMoreMenu = false; onReportClick() },
                         )
+                        if (onBlockUser != null && authorId.isNotBlank()) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.profile_block_user), color = Color(0xFFF87171), fontSize = 13.sp) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Block,
+                                        contentDescription = null,
+                                        tint = Color(0xFFF87171),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onBlockUser(authorId, authorDisplayName)
+                                },
+                            )
+                        }
                     }
                 }
             }

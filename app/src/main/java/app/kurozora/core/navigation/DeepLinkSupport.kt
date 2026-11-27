@@ -118,6 +118,66 @@ object KurozoraDeepLinkParser {
             clean == "/profile/settings" || clean.startsWith("/profile/settings/")
     }
 
+    private val TRUSTED_INTERNAL_EXACT_PATHS = setOf(
+        "/",
+        "/schedule",
+        "/reminders",
+        "/charts",
+        "/explore",
+        "/search",
+        "/feed",
+        "/notifications",
+        "/leaderboard",
+    )
+
+    private val TRUSTED_INTERNAL_PREFIXES = listOf(
+        "/anime/",
+        "/manga/",
+        "/games/",
+        "/episodes/",
+        "/seasons/",
+        "/songs/",
+        "/characters/",
+        "/people/",
+        "/studios/",
+        "/feed/",
+        "/profile/",
+        "/explore/",
+        "/charts/",
+    )
+
+    /**
+     * Validates an intent-supplied internal route (`EXTRA_DEEP_LINK_ROUTE`) before forwarding it
+     * to [DeepLinkBus]. Rejects control chars, path traversal, scheme prefixes, web-only portals,
+     * and sensitive routes (`/settings`, `/profile/settings`, `/sign-up/child`, `/sign-in`, `/me`,
+     * `.../edit`) so untrusted external apps cannot hijack privileged in-app destinations.
+     */
+    fun isTrustedInternalRoute(route: String): Boolean {
+        if (route.any { it.code <= 0x1F || it.code == 0x7F }) return false
+        val trimmed = route.trim()
+        if (trimmed.isEmpty() || !trimmed.startsWith("/") || trimmed.startsWith("//")) return false
+        if (trimmed.contains("://") || trimmed.contains('\\')) return false
+
+        val parsed = parse("https://kurozora.app$trimmed") ?: return false
+        val cleanPath = parsed.path.lowercase().trimEnd('/').ifEmpty { "/" }
+        if (cleanPath.split('/').any { it == ".." || it == "." }) return false
+        if (isWebOnlyPortalPath(cleanPath)) return false
+
+        if (cleanPath == "/settings" || cleanPath.startsWith("/settings/") ||
+            cleanPath == "/sign-in" || cleanPath.startsWith("/sign-in/") ||
+            cleanPath == "/sign-up" || cleanPath.startsWith("/sign-up/") ||
+            cleanPath == "/reset-password" || cleanPath.startsWith("/reset-password/") ||
+            cleanPath == "/me" || cleanPath.startsWith("/me/") ||
+            cleanPath == "/profile/me" || cleanPath.startsWith("/profile/me/") ||
+            cleanPath.endsWith("/edit")
+        ) {
+            return false
+        }
+
+        return cleanPath in TRUSTED_INTERNAL_EXACT_PATHS ||
+            TRUSTED_INTERNAL_PREFIXES.any { cleanPath.startsWith(it) }
+    }
+
     fun parse(rawUrl: String?): ParsedDeepLink? {
         val trimmed = rawUrl?.trim().orEmpty()
         if (trimmed.isBlank()) return null

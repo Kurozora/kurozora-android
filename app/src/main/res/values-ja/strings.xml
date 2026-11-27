@@ -1059,4 +1059,21 @@
     <string name="settings_browse_display_group">表示のデフォルト</string>
     <string name="settings_browse_default_view_mode">閲覧時のデフォルトカード表示</string>
     <string name="settings_browse_grid_columns">閲覧時のデフォルトグリッド列数</string>
+    <!-- Content Safety, UGC Moderation & Diagnostics -->
+    <string name="auth_signup_legal_notice">アカウントを作成することで、%1$sおよび%2$sに同意したものとみなされます。</string>
+    <string name="child_web_info_title">管理対象・ファミリーアカウント</string>
+    <string name="child_web_info_desc">ご家族のプライバシー保護のため、お子様用および管理対象アカウントの作成・管理は本アプリ内ではなく Kurozora Web から直接行います。</string>
+    <string name="block_user_dialog_title">%1$s をブロックしますか？</string>
+    <string name="block_user_dialog_desc">%1$s の投稿やレビューは表示されなくなります。ブロックは設定 &gt; ブロック済みアカウントからいつでも解除できます。</string>
+    <string name="block_user_success">%1$s をブロックしました。コンテンツを非表示にしました。</string>
+    <string name="profile_report_user">ユーザーを通報</string>
+    <string name="profile_report_user_title">%1$s を通報</string>
+    <string name="profile_report_user_email_opened">Kurozora サポートへ通報を送信するため、メールアプリを開きました。</string>
+    <string name="profile_report_user_email_failed">メールアプリが見つかりませんでした。対象ユーザーのハンドルと理由を記載し、support@kurozora.app までご連絡ください。</string>
+    <string name="report_reason_impersonation">なりすまし・偽アカウント</string>
+    <string name="feed_report_post_title">投稿を通報</string>
+    <string name="feed_report_submitted">通報を送信しました。Kurozora の安全維持にご協力いただきありがとうございます。</string>
+    <string name="settings_crash_reporting">クラッシュレポート</string>
+    <string name="settings_crash_reporting_sub">不具合修正のため、個人情報を含まない匿名のクラッシュ診断情報を送信します</string>
+    <string name="settings_file_too_large">選択したファイルが大きすぎます（最大 %1$d MB）。</string>
 </resources>

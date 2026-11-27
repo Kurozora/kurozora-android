@@ -20,10 +20,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.util.Locale
 
 private val URL_REGEX = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
@@ -35,9 +31,6 @@ private const val MIN_TRANSLATABLE_LETTERS = 4
 private const val MAX_LANGUAGE_ID_CACHE_ENTRIES = 500
 private const val MAX_TRANSLATION_CACHE_ENTRIES = 300
 private const val MLKIT_MODEL_DOWNLOAD_TIMEOUT_MS = 45_000L
-private const val FALLBACK_CONNECT_TIMEOUT_MS = 6_000
-private const val FALLBACK_READ_TIMEOUT_MS = 8_000
-private const val FALLBACK_MAX_TEXT_CHARS = 4_000
 
 /**
  * Strips URLs, `@mentions`, `#hashtags`, and emoji/symbol glyphs from [raw], collapses whitespace,
@@ -323,7 +316,7 @@ interface TranslationFallbackBackend {
 }
 
 /**
- * Pure JVM-testable parser for the public Google Translate `gtx` JSON response array:
+ * Pure JVM-testable parser for nested JSON translation segment arrays:
  * `[[["translated segment 1","original 1",...], ["translated segment 2","original 2",...]], ...]`.
  */
 fun parseGoogleTranslateGtxResponse(rawJson: String): String? {
@@ -341,62 +334,11 @@ fun parseGoogleTranslateGtxResponse(rawJson: String): String? {
 }
 
 /**
- * Resilient HTTPS fallback backend used ONLY when on-device ML Kit cannot download or execute a
- * language model on the user's device. Never called when ML Kit succeeds.
- */
-class HttpTranslationFallbackBackend : TranslationFallbackBackend {
-    override suspend fun translate(
-        text: String,
-        sourceLang: String,
-        targetLang: String,
-    ): Result<String> = withContext(Dispatchers.IO) {
-        val normalizedSrc = normalizeMlKitLanguageTag(sourceLang)
-            ?: return@withContext Result.failure(IllegalArgumentException("Invalid source language: $sourceLang"))
-        val normalizedDst = normalizeMlKitLanguageTag(targetLang)
-            ?: return@withContext Result.failure(IllegalArgumentException("Invalid target language: $targetLang"))
-        val boundedText = text.take(FALLBACK_MAX_TEXT_CHARS)
-        if (boundedText.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Text is blank"))
-        }
-
-        val encodedQuery = URLEncoder.encode(boundedText, Charsets.UTF_8.name())
-        val endpoint = "https://translate.googleapis.com/translate_a/single" +
-            "?client=gtx&sl=$normalizedSrc&tl=$normalizedDst&dt=t&q=$encodedQuery"
-
-        var connection: HttpURLConnection? = null
-        try {
-            connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = FALLBACK_CONNECT_TIMEOUT_MS
-                readTimeout = FALLBACK_READ_TIMEOUT_MS
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "Kurozora-Android")
-            }
-            val code = connection.responseCode
-            if (code !in 200..299) {
-                return@withContext Result.failure(IOException("Fallback translation HTTP $code"))
-            }
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val translated = parseGoogleTranslateGtxResponse(body)
-                ?: return@withContext Result.failure(IOException("Unexpected fallback translation payload"))
-            Result.success(translated)
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            Result.failure(t)
-        } finally {
-            runCatching { connection?.disconnect() }
-        }
-    }
-}
-
-/**
  * Thread-safe, LRU-cached coordinator for on-device language detection, translation, and
  * downloaded ML Kit model management.
  *
- * Uses [backend] (Google ML Kit on-device) first for offline privacy and speed. If the primary
- * on-device backend fails (e.g. broken OS `DownloadManager`), automatically falls back to
- * [fallbackBackend] when provided.
+ * Uses [backend] (Google ML Kit on-device) for offline privacy and speed. An optional injectable
+ * [fallbackBackend] is supported for tests; production uses pure on-device ML Kit (`null`).
  */
 class OnDeviceTranslationManager(
     private val backend: OnDeviceTranslationBackend = MlKitOnDeviceTranslationBackend(),

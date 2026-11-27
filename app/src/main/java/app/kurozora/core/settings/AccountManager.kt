@@ -54,9 +54,9 @@ class AccountManager(
             val restored = json.decodeFromString<User>(userJson)
             _currentUser.value = restored
             User.current = restored
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Preserve the valid bearer token so /v1/me can re-hydrate the User on startup.
-            KurozoraLogger.warning("[AccountManager]", "Could not deserialize cached User JSON; will re-hydrate from /v1/me: ${e.message}")
+            KurozoraLogger.warning("[AccountManager]", "Could not deserialize cached User JSON; will re-hydrate from /v1/me")
             _currentUser.value = null
             User.current = null
         }
@@ -76,9 +76,11 @@ class AccountManager(
         restoreUserCurrent()
     }
 
-    fun removeAccount(id: String) {
+    fun removeAccount(id: String, clearSnapshots: Boolean = true) {
         settingsManager.removeAccount(id)
-        localSnapshotCache?.clearScopeSync(id)
+        if (clearSnapshots) {
+            localSnapshotCache?.clearScopeSync(id)
+        }
         if (_activeAccount.value?.id == id) {
             _activeAccount.value = null
             _currentUser.value = null
@@ -91,13 +93,13 @@ class AccountManager(
         return settingsManager.getAccountScopedSettings(id)
     }
 
-    fun logout() {
+    fun logout(clearSnapshots: Boolean = true) {
         val previousId = _activeAccount.value?.id
         settingsManager.setActiveAccountId(null)
         _activeAccount.value = null
         _currentUser.value = null
         User.current = null
-        if (!previousId.isNullOrBlank()) {
+        if (clearSnapshots && !previousId.isNullOrBlank()) {
             localSnapshotCache?.clearScopeSync(previousId)
         }
     }

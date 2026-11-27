@@ -4,11 +4,15 @@ import android.app.Activity
 import android.app.Application
 import android.os.Build
 import android.os.Bundle
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import app.kurozora.core.diagnostics.KurozoraSentry
 import app.kurozora.core.notifications.EpisodeNotificationChannel
 import app.kurozora.core.notifications.EpisodeReminderScheduler
 import app.kurozora.core.settings.AndroidAppIconManager
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.di.appModule
+import app.kurozora.ui.model.UiCatalogData
+import app.kurozora.widget.KurozoraScheduleWidget
 import app.kurozora.widget.WidgetSyncBridge
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -47,7 +51,9 @@ class KurozoraApplication : Application(), SingletonImageLoader.Factory {
                 override fun onActivityStarted(activity: Activity) {
                     startedActivities++
                 }
-                override fun onActivityResumed(activity: Activity) = Unit
+                override fun onActivityResumed(activity: Activity) {
+                    AndroidAppIconManager.consumeSuppressionOnResume()
+                }
                 override fun onActivityPaused(activity: Activity) = Unit
                 override fun onActivityStopped(activity: Activity) {
                     startedActivities = (startedActivities - 1).coerceAtLeast(0)
@@ -63,15 +69,27 @@ class KurozoraApplication : Application(), SingletonImageLoader.Factory {
             androidContext(this@KurozoraApplication)
             modules(appModule)
         }
+        val settingsManager = getKoin().get<SettingsManager>()
+        KurozoraSentry.initializeIfEnabled(this, settingsManager)
+        AndroidAppIconManager.attachPersistence(
+            settingsManager = settingsManager,
+            allSafeIds = UiCatalogData.appIcons.map { it.id },
+        )
         EpisodeNotificationChannel.ensureCreated(this)
         // Warm up KurozoraKit singleton and schedule background workers off the main thread.
         appScope.launch {
             getKoin().get<KurozoraKit>()
-            val settingsManager = getKoin().get<SettingsManager>()
             if (settingsManager.isEpisodeReminderNotificationsEnabled()) {
                 EpisodeReminderScheduler.syncPeriodicSchedule(this@KurozoraApplication, enabled = true)
             }
-            WidgetSyncBridge.schedulePeriodicWidgetRefresh(this@KurozoraApplication)
+            val hasPinnedWidgets = runCatching {
+                GlanceAppWidgetManager(this@KurozoraApplication)
+                    .getGlanceIds(KurozoraScheduleWidget::class.java)
+                    .isNotEmpty()
+            }.getOrDefault(false)
+            if (hasPinnedWidgets) {
+                WidgetSyncBridge.schedulePeriodicWidgetRefresh(this@KurozoraApplication)
+            }
         }
     }
 

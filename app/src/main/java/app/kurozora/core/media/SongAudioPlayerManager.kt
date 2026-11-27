@@ -10,8 +10,10 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kurozorakit.data.models.song.Song
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
@@ -61,21 +64,32 @@ interface PlatformAudioEngine {
 
 /**
  * Native Android [MediaPlayer] engine (minSdk 26+) using:
+ * - Single-threaded IO dispatcher (`Dispatchers.IO.limitedParallelism(1)`) for all blocking
+ *   [MediaPlayer] IPC calls (`stop`, `reset`, `release`, `setDataSource`, `prepareAsync`,
+ *   `start`, `pause`, `seekTo`, `setVolume`, `currentPosition`) so the Main thread never stalls
  * - [AudioAttributes] (`USAGE_MEDIA` / `CONTENT_TYPE_MUSIC`)
  * - [AudioFocusRequest] (`AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`)
  * - `ACTION_AUDIO_BECOMING_NOISY` broadcast receiver to pause immediately when headphones unplug
  * - Full `reset()` + `release()`, focus abandonment, and receiver unregistration on stop/error/switch
  *   to prevent `MediaServer` audio-track leaks.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AndroidMediaPlayerEngine(
     context: Context,
+    mediaDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
 ) : PlatformAudioEngine {
 
     private val appContext: Context = context.applicationContext
     private val audioManager: AudioManager? =
         appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
-    private val lock = Any()
+    private val engineScope = CoroutineScope(SupervisorJob() + mediaDispatcher)
+    private val sessionToken = AtomicLong(0L)
+    private val cachedPositionMs = AtomicLong(0L)
+    private val cachedDurationMs = AtomicLong(0L)
+    private val cachedPlaying = AtomicBoolean(false)
+    private val positionRefreshInFlight = AtomicBoolean(false)
+
     private var mediaPlayer: MediaPlayer? = null
     private var isPrepared: Boolean = false
     private var externalPauseCallback: (() -> Unit)? = null
@@ -90,48 +104,52 @@ class AndroidMediaPlayerEngine(
     private val becomingNoisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
-                val callback = synchronized(lock) {
+                engineScope.launch {
                     val player = mediaPlayer
                     if (isPrepared && player != null && runCatching { player.isPlaying }.getOrDefault(false)) {
                         runCatching { player.pause() }
-                        unregisterNoisyReceiverLocked()
-                        externalPauseCallback
-                    } else {
-                        null
+                        cachedPlaying.set(false)
+                        cachedPositionMs.set(
+                            runCatching { player.currentPosition.toLong().coerceAtLeast(0L) }
+                                .getOrDefault(cachedPositionMs.get())
+                        )
+                        unregisterNoisyReceiverOnEngine()
+                        externalPauseCallback?.invoke()
                     }
                 }
-                callback?.invoke()
             }
         }
     }
 
     private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
-        when (focusChange) {
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                synchronized(lock) {
+        engineScope.launch {
+            when (focusChange) {
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
                     runCatching { mediaPlayer?.setVolume(0.25f, 0.25f) }
                 }
-            }
-            AudioManager.AUDIOFOCUS_GAIN -> {
-                synchronized(lock) {
+                AudioManager.AUDIOFOCUS_GAIN -> {
                     runCatching { mediaPlayer?.setVolume(1.0f, 1.0f) }
                 }
-            }
-            AudioManager.AUDIOFOCUS_LOSS,
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                val callback = synchronized(lock) {
+                AudioManager.AUDIOFOCUS_LOSS,
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                     val player = mediaPlayer
                     val wasPlaying = isPrepared && player != null && runCatching { player.isPlaying }.getOrDefault(false)
                     if (wasPlaying) {
                         runCatching { player?.pause() }
-                        unregisterNoisyReceiverLocked()
+                        cachedPlaying.set(false)
+                        cachedPositionMs.set(
+                            runCatching { player?.currentPosition?.toLong()?.coerceAtLeast(0L) }
+                                .getOrNull() ?: cachedPositionMs.get()
+                        )
+                        unregisterNoisyReceiverOnEngine()
                     }
                     if (focusChange == AudioManager.AUDIOFOCUS_LOSS) {
-                        abandonAudioFocusLocked()
+                        abandonAudioFocusOnEngine()
                     }
-                    if (wasPlaying) externalPauseCallback else null
+                    if (wasPlaying) {
+                        externalPauseCallback?.invoke()
+                    }
                 }
-                callback?.invoke()
             }
         }
     }
@@ -143,140 +161,179 @@ class AndroidMediaPlayerEngine(
         onError: (message: String) -> Unit,
         onExternalPause: () -> Unit,
     ) {
-        val player = synchronized(lock) {
-            releaseInternalLocked()
-            externalPauseCallback = onExternalPause
-            MediaPlayer().also { mp ->
-                mediaPlayer = mp
-            }
-        }
+        val token = sessionToken.incrementAndGet()
+        cachedPlaying.set(false)
+        cachedPositionMs.set(0L)
+        cachedDurationMs.set(0L)
 
-        try {
-            player.setAudioAttributes(audioAttributes)
-            player.setOnPreparedListener { mp ->
-                val preparedDuration = synchronized(lock) {
-                    if (mediaPlayer !== mp) return@setOnPreparedListener
-                    isPrepared = true
-                    requestAudioFocusLocked()
-                    registerNoisyReceiverLocked()
-                    runCatching { mp.setVolume(1.0f, 1.0f) }
-                    runCatching { mp.start() }
-                    runCatching { mp.duration.toLong().coerceAtLeast(0L) }.getOrDefault(0L)
-                }
-                onPrepared(preparedDuration)
-            }
-            player.setOnCompletionListener { mp ->
-                val shouldNotify = synchronized(lock) {
-                    if (mediaPlayer !== mp) {
-                        false
-                    } else {
-                        unregisterNoisyReceiverLocked()
-                        abandonAudioFocusLocked()
-                        true
+        engineScope.launch {
+            if (sessionToken.get() != token) return@launch
+            releaseInternalOnEngine()
+            externalPauseCallback = onExternalPause
+            val player = MediaPlayer()
+            mediaPlayer = player
+
+            try {
+                player.setAudioAttributes(audioAttributes)
+                player.setOnPreparedListener { mp ->
+                    engineScope.launch {
+                        if (sessionToken.get() != token || mediaPlayer !== mp) return@launch
+                        isPrepared = true
+                        requestAudioFocusOnEngine()
+                        registerNoisyReceiverOnEngine()
+                        runCatching { mp.setVolume(1.0f, 1.0f) }
+                        runCatching { mp.start() }
+                        val preparedDuration = runCatching { mp.duration.toLong().coerceAtLeast(0L) }.getOrDefault(0L)
+                        cachedDurationMs.set(preparedDuration)
+                        cachedPositionMs.set(0L)
+                        cachedPlaying.set(true)
+                        onPrepared(preparedDuration)
                     }
                 }
-                if (shouldNotify) {
-                    onCompletion()
-                }
-            }
-            player.setOnErrorListener { mp, what, extra ->
-                val shouldNotify = synchronized(lock) {
-                    if (mediaPlayer !== mp) {
-                        false
-                    } else {
-                        releaseInternalLocked()
-                        true
+                player.setOnCompletionListener { mp ->
+                    engineScope.launch {
+                        if (sessionToken.get() != token || mediaPlayer !== mp) return@launch
+                        cachedPlaying.set(false)
+                        cachedPositionMs.set(0L)
+                        unregisterNoisyReceiverOnEngine()
+                        abandonAudioFocusOnEngine()
+                        onCompletion()
                     }
                 }
-                if (shouldNotify) {
-                    onError("Unable to play audio preview (error $what/$extra).")
+                player.setOnErrorListener { mp, what, extra ->
+                    engineScope.launch {
+                        if (sessionToken.get() != token || mediaPlayer !== mp) return@launch
+                        releaseInternalOnEngine()
+                        onError("Unable to play audio preview (error $what/$extra).")
+                    }
+                    true
                 }
-                true
-            }
-            player.setDataSource(url)
-            player.prepareAsync()
-        } catch (t: Throwable) {
-            synchronized(lock) {
+                player.setDataSource(url)
+                player.prepareAsync()
+            } catch (t: Throwable) {
                 if (mediaPlayer === player) {
-                    releaseInternalLocked()
+                    releaseInternalOnEngine()
                 } else {
                     runCatching { player.reset() }
                     runCatching { player.release() }
                 }
+                if (sessionToken.get() == token) {
+                    onError(t.message?.takeIf { it.isNotBlank() } ?: "Unable to start audio preview.")
+                }
             }
-            onError(t.message?.takeIf { it.isNotBlank() } ?: "Unable to start audio preview.")
         }
     }
 
     override fun pause() {
-        synchronized(lock) {
-            val player = mediaPlayer ?: return
+        val token = sessionToken.get()
+        cachedPlaying.set(false)
+        engineScope.launch {
+            if (sessionToken.get() != token) return@launch
+            val player = mediaPlayer ?: return@launch
             if (isPrepared && runCatching { player.isPlaying }.getOrDefault(false)) {
                 runCatching { player.pause() }
-                unregisterNoisyReceiverLocked()
+                cachedPositionMs.set(
+                    runCatching { player.currentPosition.toLong().coerceAtLeast(0L) }
+                        .getOrDefault(cachedPositionMs.get())
+                )
+                unregisterNoisyReceiverOnEngine()
             }
         }
     }
 
     override fun resume() {
-        synchronized(lock) {
-            val player = mediaPlayer ?: return
-            if (!isPrepared) return
+        val token = sessionToken.get()
+        cachedPlaying.set(true)
+        engineScope.launch {
+            if (sessionToken.get() != token) return@launch
+            val player = mediaPlayer ?: return@launch
+            if (!isPrepared) return@launch
             if (!runCatching { player.isPlaying }.getOrDefault(false)) {
                 val duration = runCatching { player.duration }.getOrDefault(0)
                 val pos = runCatching { player.currentPosition }.getOrDefault(0)
                 if (duration > 0 && pos >= duration - 150) {
                     runCatching { player.seekTo(0) }
+                    cachedPositionMs.set(0L)
                 }
-                requestAudioFocusLocked()
-                registerNoisyReceiverLocked()
+                requestAudioFocusOnEngine()
+                registerNoisyReceiverOnEngine()
                 runCatching { player.setVolume(1.0f, 1.0f) }
                 runCatching { player.start() }
+                cachedPlaying.set(true)
             }
         }
     }
 
     override fun seekTo(positionMs: Long) {
-        synchronized(lock) {
-            val player = mediaPlayer ?: return
-            if (!isPrepared) return
+        val token = sessionToken.get()
+        val safeTarget = positionMs.coerceAtLeast(0L)
+        cachedPositionMs.set(safeTarget)
+        engineScope.launch {
+            if (sessionToken.get() != token) return@launch
+            val player = mediaPlayer ?: return@launch
+            if (!isPrepared) return@launch
             val duration = runCatching { player.duration.toLong().coerceAtLeast(0L) }.getOrDefault(0L)
-            val clamped = if (duration > 0L) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L)
+            if (duration > 0L) {
+                cachedDurationMs.set(duration)
+            }
+            val clamped = if (duration > 0L) safeTarget.coerceIn(0L, duration) else safeTarget
             runCatching { player.seekTo(clamped.toInt()) }
+            cachedPositionMs.set(clamped)
         }
     }
 
     override fun stop() {
-        synchronized(lock) {
-            releaseInternalLocked()
+        sessionToken.incrementAndGet()
+        cachedPlaying.set(false)
+        cachedPositionMs.set(0L)
+        cachedDurationMs.set(0L)
+        engineScope.launch {
+            releaseInternalOnEngine()
         }
     }
 
-    override fun currentPositionMs(): Long = synchronized(lock) {
-        val player = mediaPlayer ?: return@synchronized 0L
-        if (!isPrepared) return@synchronized 0L
-        runCatching { player.currentPosition.toLong().coerceAtLeast(0L) }.getOrDefault(0L)
+    override fun currentPositionMs(): Long {
+        schedulePositionRefreshIfNeeded()
+        return cachedPositionMs.get()
     }
 
-    override fun durationMs(): Long = synchronized(lock) {
-        val player = mediaPlayer ?: return@synchronized 0L
-        if (!isPrepared) return@synchronized 0L
-        runCatching { player.duration.toLong().coerceAtLeast(0L) }.getOrDefault(0L)
+    override fun durationMs(): Long = cachedDurationMs.get()
+
+    override fun isPlaying(): Boolean = cachedPlaying.get()
+
+    private fun schedulePositionRefreshIfNeeded() {
+        if (!cachedPlaying.get()) return
+        if (!positionRefreshInFlight.compareAndSet(false, true)) return
+        val token = sessionToken.get()
+        engineScope.launch {
+            try {
+                if (sessionToken.get() != token) return@launch
+                val player = mediaPlayer ?: return@launch
+                if (!isPrepared) return@launch
+                val pos = runCatching { player.currentPosition.toLong().coerceAtLeast(0L) }.getOrNull()
+                if (pos != null) {
+                    cachedPositionMs.set(pos)
+                }
+                val dur = runCatching { player.duration.toLong().coerceAtLeast(0L) }.getOrNull()
+                if (dur != null && dur > 0L) {
+                    cachedDurationMs.set(dur)
+                }
+            } finally {
+                positionRefreshInFlight.set(false)
+            }
+        }
     }
 
-    override fun isPlaying(): Boolean = synchronized(lock) {
-        val player = mediaPlayer ?: return@synchronized false
-        if (!isPrepared) return@synchronized false
-        runCatching { player.isPlaying }.getOrDefault(false)
-    }
-
-    private fun releaseInternalLocked() {
-        unregisterNoisyReceiverLocked()
-        abandonAudioFocusLocked()
+    private fun releaseInternalOnEngine() {
+        unregisterNoisyReceiverOnEngine()
+        abandonAudioFocusOnEngine()
         val player = mediaPlayer
         mediaPlayer = null
         isPrepared = false
         externalPauseCallback = null
+        cachedPlaying.set(false)
+        cachedPositionMs.set(0L)
+        cachedDurationMs.set(0L)
         if (player != null) {
             runCatching {
                 if (player.isPlaying) {
@@ -288,7 +345,7 @@ class AndroidMediaPlayerEngine(
         }
     }
 
-    private fun requestAudioFocusLocked() {
+    private fun requestAudioFocusOnEngine() {
         val am = audioManager ?: return
         if (focusRequest == null) {
             focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -301,14 +358,14 @@ class AndroidMediaPlayerEngine(
         }
     }
 
-    private fun abandonAudioFocusLocked() {
+    private fun abandonAudioFocusOnEngine() {
         val am = audioManager ?: return
         focusRequest?.let { req ->
             runCatching { am.abandonAudioFocusRequest(req) }
         }
     }
 
-    private fun registerNoisyReceiverLocked() {
+    private fun registerNoisyReceiverOnEngine() {
         if (noisyReceiverRegistered) return
         val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
         runCatching {
@@ -322,7 +379,7 @@ class AndroidMediaPlayerEngine(
         }
     }
 
-    private fun unregisterNoisyReceiverLocked() {
+    private fun unregisterNoisyReceiverOnEngine() {
         if (!noisyReceiverRegistered) return
         runCatching { appContext.unregisterReceiver(becomingNoisyReceiver) }
         noisyReceiverRegistered = false

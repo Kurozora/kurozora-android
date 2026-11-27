@@ -33,6 +33,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -126,6 +128,7 @@ class MainViewModel(
         settingsManager = settingsManager,
         songAudioPlayerManager = songAudioPlayerManager,
         localSnapshotCache = localSnapshotCache,
+        offlineActionQueue = offlineActionQueue,
     )
 
     val syncCompletedEvents: SharedFlow<Int>
@@ -383,6 +386,29 @@ fun MainScreen(
     val activeStatusBarItem by viewModel.topBannerState.activeItem.collectAsState()
     val pendingDeepLink by viewModel.deepLinkBus.pending.collectAsState()
 
+    // Persist active route & back-stack across Android Process Death while keeping external deep links dominant.
+    var savedNavHistory by rememberSaveable(
+        stateSaver = listSaver(
+            save = { it },
+            restore = { it },
+        )
+    ) {
+        mutableStateOf(appState.navigationHistorySnapshot())
+    }
+    remember(appState) {
+        val restoredLast = savedNavHistory.lastOrNull()
+        if (appState.currentRoute == "/" && !restoredLast.isNullOrBlank() &&
+            (restoredLast != "/" || savedNavHistory.size > 1)
+        ) {
+            appState.restoreNavigationState(restoredLast, savedNavHistory)
+        }
+        true
+    }
+    val currentNavHistory = appState.navigationHistorySnapshot()
+    LaunchedEffect(appState.currentRoute, currentNavHistory) {
+        savedNavHistory = currentNavHistory
+    }
+
     LaunchedEffect(pendingDeepLink?.requestId) {
         val request = pendingDeepLink ?: return@LaunchedEffect
         viewModel.handleDeepLink(request)
@@ -446,7 +472,7 @@ fun MainScreen(
         }
     }
     val baseConfiguration = LocalConfiguration.current
-    val systemLocale = remember { AppLocaleManager.getSystemLocale() }
+    val systemLocale = remember(baseConfiguration) { AppLocaleManager.getSystemLocale() }
     val effectiveLang = appState.effectiveLanguageCode(systemLocale)
     val translationTargetLang = AppLocaleManager.resolveTranslationTargetLanguageCode(
         settingCode = appState.appLanguageCode,

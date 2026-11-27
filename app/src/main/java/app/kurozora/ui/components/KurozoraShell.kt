@@ -102,6 +102,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -424,6 +425,7 @@ fun KurozoraAdaptiveShell(
 
         // Global Sign Out Confirmation Dialog
         if (appState.isSignOutConfirmOpen) {
+            val signOutContext = LocalContext.current
             AlertDialog(
                 onDismissRequest = { appState.dismissSignOutConfirm() },
                 containerColor = colors.bgSecondary,
@@ -455,7 +457,7 @@ fun KurozoraAdaptiveShell(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { appState.signOut() }) {
+                    TextButton(onClick = { appState.signOut(context = signOutContext) }) {
                         Text(
                             text = stringResource(R.string.nav_sign_out),
                             color = colors.dangerRed,
@@ -1839,6 +1841,7 @@ fun FloatingMusicPlayerBar(
 ) {
     val colors = LocalKurozoraColors.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val clipboardManager = LocalClipboardManager.current
     val coroutineScope = rememberCoroutineScope()
     val attrs = song.attributes
@@ -2195,7 +2198,7 @@ fun FloatingMusicPlayerBar(
                                         appState.isPlayerContextMenuOpen = false
                                         appState.activePlayerSubmenu = null
                                         clipboardManager.setText(AnnotatedString(attrs.title))
-                                        appState.presentAlert(context.getString(R.string.player_copy_title), context.getString(R.string.song_copied_banner, attrs.title))
+                                        appState.presentAlert(resources.getString(R.string.player_copy_title), resources.getString(R.string.song_copied_banner, attrs.title))
                                     }
                                 )
                                 DropdownMenuItem(
@@ -2205,7 +2208,7 @@ fun FloatingMusicPlayerBar(
                                         appState.activePlayerSubmenu = null
                                         val url = "https://kurozora.app/songs/${song.id}"
                                         clipboardManager.setText(AnnotatedString(url))
-                                        appState.presentAlert(context.getString(R.string.player_copy_link), context.getString(R.string.song_copied_banner, url))
+                                        appState.presentAlert(resources.getString(R.string.player_copy_link), resources.getString(R.string.song_copied_banner, url))
                                     }
                                 )
                             }
@@ -3589,9 +3592,13 @@ fun SocialShareModal(
 @Composable
 fun KurozoraGlobalFooter(
     onNavigate: (String) -> Unit = {},
-    onExternalLink: (String, String) -> Unit = { _, _ -> },
+    onExternalLink: ((String, String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val resolvedExternalLink = remember(onExternalLink, context) {
+        onExternalLink ?: { _, url -> ExternalLinkUtils.openExternalUrl(context, url) }
+    }
     val colors = LocalKurozoraColors.current
     val currentYear = remember { runCatching { java.time.LocalDate.now().year }.getOrDefault(2026) }
     Box(
@@ -3608,6 +3615,9 @@ fun KurozoraGlobalFooter(
             textAlign = TextAlign.Center
         )
     }
+    // Keep reference for callers / future clickable footer links without dead stub lambdas.
+    @Suppress("UNUSED_EXPRESSION")
+    resolvedExternalLink
 }
 
 internal fun isRouteActive(

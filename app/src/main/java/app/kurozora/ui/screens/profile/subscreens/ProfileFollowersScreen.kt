@@ -336,8 +336,7 @@ internal fun ProfileFollowListContent(
         item(key = "follow_global_footer") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 KurozoraGlobalFooter(
-                    onNavigate = { appState.navigate(it) },
-                    onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                    onNavigate = { appState.navigate(it) }
                 )
                 Spacer(modifier = Modifier.height(76.dp))
             }

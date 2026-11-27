@@ -109,6 +109,7 @@ import app.kurozora.ui.components.cards.StudioCard
 import app.kurozora.ui.components.cards.ThemeCard
 import app.kurozora.ui.components.cards.UserCard
 import app.kurozora.ui.screens.search.filters.SearchFilterBottomSheet
+import app.kurozora.ui.screens.search.filters.canShowNsfwFilter
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
@@ -139,6 +140,10 @@ fun SearchScreen(
     val state by viewModel.state.collectAsState()
     val keyboardController = LocalSoftwareKeyboardController.current
     val isAuthed = appState.isAuthenticated && appState.hasActiveSessionToken()
+    val allowNsfwFilter = canShowNsfwFilter(
+        isAuthenticated = isAuthed,
+        selectedTvRating = appState.preferredTvRating,
+    )
 
     LaunchedEffect(catalogType, title, subtitle, initialQuery) {
         viewModel.configureCatalog(
@@ -152,6 +157,10 @@ fun SearchScreen(
 
     LaunchedEffect(isAuthed) {
         viewModel.setAuthenticated(isAuthed)
+    }
+
+    LaunchedEffect(allowNsfwFilter) {
+        viewModel.setAllowNsfwFilter(allowNsfwFilter)
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -582,6 +591,7 @@ fun SearchScreen(
             onApply = { viewModel.applyFilters() },
             onDismiss = { viewModel.dismissFilterSheet() },
             onSelectEntityType = { viewModel.selectEntityTypeFromFilterSheet(it) },
+            allowNsfwFilter = allowNsfwFilter,
         )
     }
 }
@@ -913,8 +923,7 @@ private fun SearchEmptyDiscoveryContent(
 
         item(key = "empty-discovery-footer", contentType = "global_footer") {
             KurozoraGlobalFooter(
-                onNavigate = { appState.navigate(it) },
-                onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                onNavigate = { appState.navigate(it) }
             )
         }
     }
@@ -1074,8 +1083,7 @@ private fun AllOverviewResultsList(
 
         item(key = "overview-footer", contentType = "global_footer") {
             KurozoraGlobalFooter(
-                onNavigate = { appState.navigate(it) },
-                onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                onNavigate = { appState.navigate(it) }
             )
         }
     }
@@ -1283,8 +1291,7 @@ private fun SingleTypePaginatedResults(
 
             item(key = "global-footer-${type.name}", contentType = "global_footer") {
                 KurozoraGlobalFooter(
-                    onNavigate = { appState.navigate(it) },
-                    onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                    onNavigate = { appState.navigate(it) }
                 )
             }
         }
@@ -1423,8 +1430,7 @@ private fun SingleTypePaginatedResults(
                     contentType = "global_footer",
                 ) {
                     KurozoraGlobalFooter(
-                        onNavigate = { appState.navigate(it) },
-                        onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                        onNavigate = { appState.navigate(it) }
                     )
                 }
             }
@@ -1664,8 +1670,7 @@ private fun StaticTaxonomyGrid(
             contentType = "global_footer",
         ) {
             KurozoraGlobalFooter(
-                onNavigate = { appState.navigate(it) },
-                onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                onNavigate = { appState.navigate(it) }
             )
         }
     }

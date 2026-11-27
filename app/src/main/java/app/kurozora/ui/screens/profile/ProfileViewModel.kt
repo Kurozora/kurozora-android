@@ -26,6 +26,7 @@ import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.BlockStatus
 import kurozorakit.data.enums.FollowStatus
 import kurozorakit.data.enums.KKLibrary
+import kurozorakit.data.enums.ReportReason
 import kurozorakit.data.models.game.Game
 import kurozorakit.data.models.literature.Literature
 import kurozorakit.data.models.show.Show
@@ -865,6 +866,40 @@ class ProfileViewModel(
                     }
                 }
             }
+        }
+    }
+
+    suspend fun reportFeedMessage(
+        messageId: String,
+        reason: ReportReason,
+        details: String?,
+    ): String? {
+        if (!hasSession()) return "Please sign in to report a feed message."
+        return when (
+            val res = kurozoraKit.feed().reportFeedMessage(
+                messageId = messageId,
+                reason = reason,
+                details = details?.trim()?.ifBlank { null },
+            )
+        ) {
+            is Result.Success -> null
+            is Result.Error -> ErrorMessageProvider.getMessage(res.error)
+        }
+    }
+
+    fun removeFeedMessagesByAuthor(authorId: String) {
+        val cleanId = authorId.trim()
+        if (cleanId.isBlank()) return
+        _state.update { cur ->
+            val filtered = cur.feedMessagesPage.items.filterNot { msg ->
+                msg.relationships.users.data.firstOrNull()?.id == cleanId
+            }
+            val matchesOwner = cur.user?.id == cleanId
+            cur.copy(
+                feedMessagesPage = cur.feedMessagesPage.copy(items = filtered),
+                user = if (matchesOwner) cur.user?.withBlockState(true) else cur.user,
+                isBlocked = if (matchesOwner) true else cur.isBlocked,
+            )
         }
     }
 

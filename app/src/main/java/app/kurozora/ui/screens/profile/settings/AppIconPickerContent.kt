@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +67,7 @@ fun AppIconsScreen(
     viewModel: SettingsViewModel = kurozoraViewModel()
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val colors = LocalKurozoraColors.current
     val haptics = rememberKurozoraHaptics()
     val state by viewModel.state.collectAsState()
@@ -203,7 +205,7 @@ fun AppIconsScreen(
                                             showPremiumPrompt = false,
                                             context = context
                                         )
-                                        confirmationMessage = context.getString(R.string.app_icons_updated, icon.name)
+                                        confirmationMessage = resources.getString(R.string.app_icons_updated, icon.name)
                                     }
                                     .padding(horizontal = 8.dp, vertical = 12.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -284,7 +286,7 @@ fun AppIconsScreen(
                     onClick = {
                         showApplyNowDialog = false
                         appState.applyPendingLauncherIconNow(context)
-                        confirmationMessage = context.getString(R.string.app_icons_updated, appState.selectedAppIcon.name)
+                        confirmationMessage = resources.getString(R.string.app_icons_updated, appState.selectedAppIcon.name)
                     },
                 ) {
                     Text(

@@ -1068,4 +1068,21 @@
     <string name="settings_browse_display_group">Valores de visualización</string>
     <string name="settings_browse_default_view_mode">Vista predeterminada al explorar</string>
     <string name="settings_browse_grid_columns">Columnas predeterminadas al explorar</string>
+    <!-- Content Safety, UGC Moderation & Diagnostics -->
+    <string name="auth_signup_legal_notice">Al crear una cuenta, aceptas nuestros %1$s y nuestra %2$s.</string>
+    <string name="child_web_info_title">Cuentas familiares y gestionadas</string>
+    <string name="child_web_info_desc">Para proteger la privacidad familiar, las cuentas infantiles y gestionadas se crean y administran directamente en Kurozora Web en lugar de esta aplicación.</string>
+    <string name="block_user_dialog_title">¿Bloquear a %1$s?</string>
+    <string name="block_user_dialog_desc">Ya no verás publicaciones ni reseñas de %1$s. Puedes desbloquearlo en cualquier momento en Ajustes &gt; Cuentas bloqueadas.</string>
+    <string name="block_user_success">Bloqueaste a %1$s. Su contenido se ha ocultado.</string>
+    <string name="profile_report_user">Reportar usuario</string>
+    <string name="profile_report_user_title">Reportar a %1$s</string>
+    <string name="profile_report_user_email_opened">Se abrió tu aplicación de correo para enviar el reporte al soporte de Kurozora.</string>
+    <string name="profile_report_user_email_failed">No se encontró una aplicación de correo. Envía tu reporte a support@kurozora.app con el nombre de usuario y el motivo.</string>
+    <string name="report_reason_impersonation">Suplantación o cuenta falsa</string>
+    <string name="feed_report_post_title">Reportar publicación</string>
+    <string name="feed_report_submitted">Reporte enviado. Gracias por ayudar a mantener segura a Kurozora.</string>
+    <string name="settings_crash_reporting">Informes de errores</string>
+    <string name="settings_crash_reporting_sub">Envía diagnósticos de fallos anónimos sin datos personales para ayudar a corregir errores</string>
+    <string name="settings_file_too_large">El archivo seleccionado es demasiado grande (máximo %1$d MB).</string>
 </resources>

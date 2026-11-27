@@ -1,8 +1,10 @@
 package app.kurozora.ui.screens.profile.settings
 
+import android.app.Application
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.kurozora.core.diagnostics.KurozoraSentry
 import app.kurozora.core.i18n.AppLocaleManager
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.logging.SanitizingMemoryBufferSink
@@ -12,7 +14,9 @@ import app.kurozora.core.offline.OfflineActionQueue
 import app.kurozora.core.offline.OfflineSyncCoordinator
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.KeyValueStore
+import app.kurozora.core.settings.SessionCleanupUtils
 import app.kurozora.core.settings.SettingsManager
+import app.kurozora.ui.BuildConfig
 import app.kurozora.ui.components.ErrorMessageProvider
 import app.kurozora.ui.components.cards.MediaCardViewMode
 import app.kurozora.ui.model.UiCatalogData
@@ -121,7 +125,7 @@ class SettingsViewModel(
             activeAccountId = accountManager?.activeAccount?.value?.id,
             selectedLanguage = settingsManager?.getPreferredLanguage() ?: "English (United States)",
             selectedTimezone = settingsManager?.getPreferredTimezone() ?: "UTC (+00:00)",
-            selectedTvRating = settingsManager?.getPreferredTvRating() ?: "R18+ (Allow All Titles)",
+            selectedTvRating = settingsManager?.getPreferredTvRating() ?: SettingsManager.DEFAULT_TV_RATING,
             selectedRatingStyle = settingsManager?.getRatingStyle() ?: "Standard",
             soundEffectsEnabled = settingsManager?.getBooleanPref(SettingsManager.PREF_SOUND_EFFECTS, true) ?: true,
             hapticsEnabled = settingsManager?.getBooleanPref(SettingsManager.PREF_HAPTICS, true) ?: true,
@@ -139,8 +143,9 @@ class SettingsViewModel(
             pendingOfflineActionsCount = offlineActionQueue?.pendingCount?.value ?: offlineActionQueue?.load()?.size ?: 0,
             isSyncingOfflineQueue = offlineSyncCoordinator?.isSyncing?.value ?: false,
             isOnline = (connectivityObserver?.status?.value ?: ConnectivityStatus.Online) == ConnectivityStatus.Online,
-            sdkLogLevel = memoryBufferSink?.getMinLogLevel() ?: LogLevel.INFO,
+            sdkLogLevel = memoryBufferSink?.getMinLogLevel() ?: if (BuildConfig.DEBUG) LogLevel.INFO else LogLevel.WARN,
             debugLogCount = memoryBufferSink?.snapshot()?.size ?: 0,
+            crashReportingEnabled = settingsManager?.isCrashReportingEnabled() ?: true,
         )
     )
     val state: StateFlow<SettingsState> = _state.asStateFlow()
@@ -200,6 +205,7 @@ class SettingsViewModel(
                 pendingOfflineActionsCount = offlineActionQueue?.load()?.size ?: 0,
                 sdkLogLevel = memoryBufferSink?.getMinLogLevel() ?: it.sdkLogLevel,
                 debugLogCount = memoryBufferSink?.snapshot()?.size ?: 0,
+                crashReportingEnabled = settingsManager?.isCrashReportingEnabled() ?: it.crashReportingEnabled,
             )
         }
     }
@@ -285,6 +291,7 @@ class SettingsViewModel(
                         val tvLabel = TvRatingOptions.firstOrNull { (_, raw) ->
                             raw == attrs.preferredTVRating
                         }?.first ?: _state.value.selectedTvRating
+                        settingsManager?.setPreferredTvRating(tvLabel)
 
                         if (accountManager?.activeAccount?.value?.id == user.id) {
                             accountManager.updateCurrentUser(user)
@@ -612,7 +619,7 @@ class SettingsViewModel(
             setStatusBanner("TV rating preference saved locally ($tvRating).", isError = false)
             return
         }
-        val rawValue = TvRatingOptions.firstOrNull { it.first == tvRating }?.second ?: TVRating.R_18.rawValue
+        val rawValue = TvRatingOptions.firstOrNull { it.first == tvRating }?.second ?: TVRating.PG_12.rawValue
         viewModelScope.launch {
             _state.update { it.copy(isSavingPreferences = true) }
             when (val res = kurozoraKit.user().updateMyProfile(UserUpdate(preferredTVRating = rawValue))) {
@@ -1146,11 +1153,16 @@ class SettingsViewModel(
     }
 
     fun setSdkLogLevel(level: LogLevel) {
-        memoryBufferSink?.setMinLogLevel(level)
-        KurozoraLogger.setMinLogLevel(level)
+        val safeLevel = if (!BuildConfig.DEBUG && level.value < LogLevel.WARN.value) {
+            LogLevel.WARN
+        } else {
+            level
+        }
+        memoryBufferSink?.setMinLogLevel(safeLevel)
+        KurozoraLogger.setMinLogLevel(safeLevel)
         _state.update {
             it.copy(
-                sdkLogLevel = level,
+                sdkLogLevel = safeLevel,
                 debugLogCount = memoryBufferSink?.snapshot()?.size ?: it.debugLogCount,
             )
         }
@@ -1325,18 +1337,43 @@ class SettingsViewModel(
         onRemovedActive: () -> Unit = {},
     ) {
         val manager = accountManager ?: return
+        val targetAccount = manager.getAllAccounts().firstOrNull { it.id == accountId }
         val wasActive = manager.activeAccount.value?.id == accountId
-        manager.removeAccount(accountId)
-        _state.update {
-            it.copy(
-                savedAccounts = manager.getAllAccounts(),
-                activeAccountId = manager.activeAccount.value?.id,
-                statusBannerMessage = "Saved account removed from this device.",
-                statusBannerIsError = false,
-            )
+        val tokenId = targetAccount?.token?.let { SessionCleanupUtils.extractAccessTokenId(it) }
+
+        fun applyLocalRemoval() {
+            manager.removeAccount(accountId)
+            _state.update {
+                it.copy(
+                    savedAccounts = manager.getAllAccounts(),
+                    activeAccountId = manager.activeAccount.value?.id,
+                    statusBannerMessage = "Saved account removed from this device.",
+                    statusBannerIsError = false,
+                )
+            }
+            if (wasActive) {
+                onRemovedActive()
+            }
         }
-        if (wasActive) {
-            onRemovedActive()
+
+        if (wasActive && !tokenId.isNullOrBlank()) {
+            // Revoke the active session token on the server while TokenProvider still supplies it.
+            viewModelScope.launch {
+                try {
+                    kurozoraKit.user().deleteAccessToken(tokenId)
+                } catch (_: Throwable) {
+                    // Best-effort server token revocation before local account removal.
+                } finally {
+                    applyLocalRemoval()
+                }
+            }
+        } else {
+            if (!tokenId.isNullOrBlank()) {
+                viewModelScope.launch {
+                    runCatching { kurozoraKit.user().deleteAccessToken(tokenId) }
+                }
+            }
+            applyLocalRemoval()
         }
     }
 
@@ -1377,12 +1414,22 @@ class SettingsViewModel(
         _state.update { it.copy(defaultSearchScope = scope) }
     }
 
+    fun setCrashReportingEnabled(enabled: Boolean, application: Application? = null) {
+        val sm = settingsManager
+        if (application != null && sm != null) {
+            KurozoraSentry.setEnabled(application, sm, enabled)
+        } else {
+            sm?.setCrashReportingEnabled(enabled)
+        }
+        _state.update { it.copy(crashReportingEnabled = enabled) }
+    }
+
     fun syncPreferencesFromSettings() {
         _state.update {
             it.copy(
                 selectedLanguage = settingsManager?.getPreferredLanguage() ?: "English (United States)",
                 selectedTimezone = settingsManager?.getPreferredTimezone() ?: "UTC (+00:00)",
-                selectedTvRating = settingsManager?.getPreferredTvRating() ?: "R18+ (Allow All Titles)",
+                selectedTvRating = settingsManager?.getPreferredTvRating() ?: SettingsManager.DEFAULT_TV_RATING,
                 selectedRatingStyle = settingsManager?.getRatingStyle() ?: "Standard",
                 soundEffectsEnabled = settingsManager?.getBooleanPref(SettingsManager.PREF_SOUND_EFFECTS, true) ?: true,
                 hapticsEnabled = settingsManager?.getBooleanPref(SettingsManager.PREF_HAPTICS, true) ?: true,

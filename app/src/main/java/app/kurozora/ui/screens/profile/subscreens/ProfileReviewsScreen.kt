@@ -36,15 +36,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.util.toKitReportReason
 import app.kurozora.di.kurozoraViewModel
+import app.kurozora.ui.R
 import app.kurozora.ui.components.ErrorState
 import app.kurozora.ui.components.InfiniteGridScrollHandler
 import app.kurozora.ui.components.KurozoraGlobalFooter
 import app.kurozora.ui.components.ListMediaShimmerCard
+import app.kurozora.ui.components.LocalTopBannerState
 import app.kurozora.ui.components.PaginationFooter
 import app.kurozora.ui.components.reviewGridColumns
 import app.kurozora.ui.components.cards.AnimeCard
@@ -57,6 +60,7 @@ import app.kurozora.ui.components.cards.PersonCard
 import app.kurozora.ui.components.cards.ReviewCard
 import app.kurozora.ui.components.cards.SongCard
 import app.kurozora.ui.components.cards.StudioCard
+import app.kurozora.ui.screens.detail.BlockUserConfirmationDialog
 import app.kurozora.ui.screens.detail.ReportReviewModal
 import app.kurozora.ui.screens.profile.FannedPosterEmptyState
 import app.kurozora.ui.state.KurozoraAppState
@@ -87,11 +91,15 @@ fun ProfileReviewsScreen(
     }
 
     val colors = LocalKurozoraColors.current
+    val resources = LocalResources.current
+    val topBannerState = LocalTopBannerState.current
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
     val gridState = rememberLazyGridState()
     val page = state.reviewsPage
     var reportingReview by remember(userId) { mutableStateOf<Review?>(null) }
+    var pendingBlockTarget by remember(userId) { mutableStateOf<Pair<String, String>?>(null) }
+    var isBlockingUser by remember(userId) { mutableStateOf(false) }
 
     InfiniteGridScrollHandler(
         gridState = gridState,
@@ -110,7 +118,10 @@ fun ProfileReviewsScreen(
         }
     }
 
-    val visibleReviews = state.filteredReviews
+    val visibleReviews = state.filteredReviews.filterNot { rev ->
+        val authorId = rev.relationships?.users?.data?.firstOrNull()?.id.orEmpty()
+        authorId.isNotBlank() && appState.blockedUserIds[authorId] == true
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val columns = reviewGridColumns(maxWidth.value)
@@ -271,6 +282,11 @@ fun ProfileReviewsScreen(
                                     }
                                 }
                             } else null,
+                            onBlockUser = if (!isOwnReview && appState.isAuthenticated) {
+                                { targetUserId, targetUsername ->
+                                    pendingBlockTarget = targetUserId to targetUsername
+                                }
+                            } else null,
                         )
                     }
                 }
@@ -295,8 +311,7 @@ fun ProfileReviewsScreen(
             ) {
                 Column {
                     KurozoraGlobalFooter(
-                        onNavigate = { appState.navigate(it) },
-                        onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                        onNavigate = { appState.navigate(it) }
                     )
                     Spacer(modifier = Modifier.height(76.dp))
                 }
@@ -326,6 +341,29 @@ fun ProfileReviewsScreen(
             }
         )
     }
+
+    pendingBlockTarget?.let { (targetUserId, targetUsername) ->
+        BlockUserConfirmationDialog(
+            username = targetUsername,
+            isBlocking = isBlockingUser,
+            onDismiss = { pendingBlockTarget = null },
+            onConfirm = {
+                isBlockingUser = true
+                scope.launch {
+                    val err = appState.blockUser(targetUserId)
+                    isBlockingUser = false
+                    pendingBlockTarget = null
+                    if (err == null) {
+                        topBannerState?.showSuccess(
+                            resources.getString(R.string.block_user_success, targetUsername)
+                        )
+                    } else {
+                        topBannerState?.showError(err)
+                    }
+                }
+            },
+        )
+    }
 }
 
 /**
@@ -344,6 +382,7 @@ private fun EntityFirstReviewCard(
     onVoteUnhelpful: () -> Unit,
     onReportClick: () -> Unit,
     onDeleteClick: (() -> Unit)?,
+    onBlockUser: ((userId: String, username: String) -> Unit)? = null,
 ) {
     val colors = LocalKurozoraColors.current
     val targetRef = review.targetEntityRef()
@@ -373,6 +412,7 @@ private fun EntityFirstReviewCard(
             onVoteUnhelpful = onVoteUnhelpful,
             onReportClick = onReportClick,
             onDeleteClick = onDeleteClick,
+            onBlockUser = onBlockUser,
             modifier = Modifier.fillMaxWidth()
         )
         return
@@ -522,6 +562,7 @@ private fun EntityFirstReviewCard(
             onVoteUnhelpful = onVoteUnhelpful,
             onReportClick = onReportClick,
             onDeleteClick = onDeleteClick,
+            onBlockUser = onBlockUser,
             modifier = Modifier.fillMaxWidth()
         )
     }

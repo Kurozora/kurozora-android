@@ -93,7 +93,7 @@ fun WelcomeScreen(
                         "Track manga & light novels" to "3D book-cover library with reading progress and publication schedules.",
                         "Track games" to "First-class Japanese visual novel, JRPG, and game database integrated alongside anime & manga.",
                         "Synced song lyrics & Romaji" to "Word-by-word karaoke lyrics with one-tap Romaji pronunciation and translations.",
-                        "Listen along with Apple Music" to "Stream 30-second previews or full tracks via Apple MusicKit right inside the app.",
+                        "Listen along with music previews & links" to "Play 30-second audio previews and synced lyrics right inside the app, or jump straight to your preferred music streaming app.",
                         "100% Open-Source & Ad-Free" to "No intrusive ads or data selling—source code publicly available on GitHub."
                     )
                     comparisonFeatures.forEachIndexed { idx, (feat, desc) ->

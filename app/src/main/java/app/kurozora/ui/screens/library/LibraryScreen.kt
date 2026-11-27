@@ -661,8 +661,7 @@ fun LibraryScreen(
             contentType = "global_footer",
         ) {
             KurozoraGlobalFooter(
-                onNavigate = { appState.navigate(it) },
-                onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                onNavigate = { appState.navigate(it) }
             )
         }
             }

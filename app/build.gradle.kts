@@ -1,3 +1,4 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
 plugins {
@@ -14,11 +15,51 @@ val localProps = Properties().apply {
     }
 }
 
-val kurozoraApiKey: String = localProps.getProperty("KUROZORA_API_KEY")?.trim().orEmpty()
-val kurozoraUseMock: Boolean = localProps.getProperty("KUROZORA_USE_MOCK")
+val kurozoraApiKey: String = System.getenv("KUROZORA_API_KEY")
+    ?.trim()
+    ?.takeIf { it.isNotBlank() }
+    ?: localProps.getProperty("KUROZORA_API_KEY", "").trim()
+
+val kurozoraApiAppId: String = System.getenv("KUROZORA_API_APP_ID")
+    ?.trim()
+    ?.takeIf { it.isNotBlank() }
+    ?: localProps.getProperty("KUROZORA_API_APP_ID", "").trim()
+
+val kurozoraUseMock: Boolean = System.getenv("KUROZORA_USE_MOCK")
     ?.trim()
     ?.toBooleanStrictOrNull()
+    ?: localProps.getProperty("KUROZORA_USE_MOCK")
+        ?.trim()
+        ?.toBooleanStrictOrNull()
     ?: kurozoraApiKey.isBlank()
+
+val sentryDsn: String = System.getenv("SENTRY_DSN")
+    ?.trim()
+    ?.takeIf { it.isNotBlank() }
+    ?: localProps.getProperty("SENTRY_DSN", "").trim()
+
+val releaseStorePath: String = System.getenv("KUROZORA_KEYSTORE_PATH")?.trim()?.takeIf { it.isNotBlank() }
+    ?: System.getenv("KUROZORA_STORE_FILE")?.trim()?.takeIf { it.isNotBlank() }
+    ?: localProps.getProperty("KUROZORA_KEYSTORE_PATH")?.trim()?.takeIf { it.isNotBlank() }
+    ?: localProps.getProperty("KUROZORA_STORE_FILE", "").trim()
+
+val releaseStorePassword: String = System.getenv("KUROZORA_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: System.getenv("KUROZORA_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: localProps.getProperty("KUROZORA_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: localProps.getProperty("KUROZORA_STORE_PASSWORD", "")
+
+val releaseKeyAlias: String = System.getenv("KUROZORA_KEY_ALIAS")?.trim()?.takeIf { it.isNotBlank() }
+    ?: localProps.getProperty("KUROZORA_KEY_ALIAS", "").trim()
+
+val releaseKeyPassword: String = System.getenv("KUROZORA_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: localProps.getProperty("KUROZORA_KEY_PASSWORD", "")
+
+val releaseKeystoreFile: File? = releaseStorePath
+    .takeIf { it.isNotBlank() }
+    ?.let { path ->
+        val candidate = File(path)
+        if (candidate.isAbsolute) candidate else rootProject.file(path)
+    }
 
 configurations.all {
     resolutionStrategy {
@@ -32,7 +73,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.kurozora.ui"
+        applicationId = "app.kurozora.android"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -44,7 +85,20 @@ android {
         }
 
         buildConfigField("String", "KUROZORA_API_KEY", "\"${kurozoraApiKey.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "KUROZORA_API_APP_ID", "\"${kurozoraApiAppId.replace("\"", "\\\"")}\"")
         buildConfigField("boolean", "USE_MOCK_KIT", kurozoraUseMock.toString())
+        buildConfigField("String", "SENTRY_DSN", "\"${sentryDsn.replace("\"", "\\\"")}\"")
+    }
+
+    signingConfigs {
+        create("release") {
+            if (releaseKeystoreFile != null && releaseKeystoreFile.exists()) {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -55,16 +109,35 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
+            val releaseSigning = signingConfigs.getByName("release")
+            if (releaseSigning.storeFile != null && releaseSigning.storeFile!!.exists()) {
+                signingConfig = releaseSigning
+            }
+        }
+    }
+
+    androidResources {
+        localeFilters += listOf("en", "tr", "ja", "es", "de", "fr", "ar")
+    }
+
+    bundle {
+        language {
+            enableSplit = false
+        }
+        density {
+            enableSplit = true
+        }
+        abi {
+            enableSplit = true
         }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
     }
 
     buildFeatures {
@@ -78,6 +151,12 @@ android {
             excludes += "/META-INF/INDEX.LIST"
             excludes += "/META-INF/io.netty.versions.properties"
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
@@ -135,6 +214,9 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.11.2")
     implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.glance:glance-material3:1.2.0")
+
+    // Crash Reporting (initialized conditionally when SENTRY_DSN is configured and user opted in)
+    implementation("io.sentry:sentry-android:8.12.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
@@ -282,6 +364,7 @@ tasks.register("generateAppIconAliases") {
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@drawable/ic_launcher_fg_$safeId" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
 </adaptive-icon>
 """
                 )
@@ -317,6 +400,27 @@ tasks.register("generateAppIconAliases") {
         destManifest.parentFile.mkdirs()
         destManifest.writeText(template.replace(placeholder, aliasBlock.trimEnd()))
     }
+}
+
+tasks.register("verifyReleaseConfig") {
+    description = "Fails release builds if KUROZORA_API_KEY is missing or KUROZORA_USE_MOCK is enabled."
+    group = "verification"
+    doLast {
+        if (kurozoraApiKey.isBlank()) {
+            throw GradleException(
+                "Release builds require a non-blank KUROZORA_API_KEY (set via env var KUROZORA_API_KEY or local.properties)."
+            )
+        }
+        if (kurozoraUseMock) {
+            throw GradleException(
+                "Release builds cannot enable KUROZORA_USE_MOCK=true. Set KUROZORA_USE_MOCK=false for production builds."
+            )
+        }
+    }
+}
+
+tasks.matching { it.name.contains("Release") && it.name.startsWith("pre") }.configureEach {
+    dependsOn("verifyReleaseConfig")
 }
 
 tasks.matching { it.name == "preBuild" }.configureEach {

@@ -487,21 +487,44 @@ class SearchViewModel(
         }
     }
 
+    private var allowNsfwFilter: Boolean = false
+
+    fun setAllowNsfwFilter(allowed: Boolean) {
+        allowNsfwFilter = allowed
+        if (!allowed) {
+            val before = _state.value
+            val sanitizedDraft = before.draftFilters.sanitizedForNsfwAccess(false)
+            val sanitizedApplied = before.appliedFilters.sanitizedForNsfwAccess(false)
+            if (sanitizedDraft != before.draftFilters || sanitizedApplied != before.appliedFilters) {
+                _state.update {
+                    it.copy(
+                        draftFilters = sanitizedDraft,
+                        appliedFilters = sanitizedApplied,
+                    )
+                }
+                if (sanitizedApplied != before.appliedFilters && !before.requiresAuthForLibraryScope) {
+                    scheduleSearch(immediate = true)
+                }
+            }
+        }
+    }
+
     /**
      * Synchronously mutates the active draft filter state (NEVER asynchronously via coroutine launch!).
      */
     fun updateDraftFilters(transform: (SearchFilterSet) -> SearchFilterSet) {
         _state.update { current ->
-            current.copy(draftFilters = transform(current.draftFilters))
+            current.copy(draftFilters = transform(current.draftFilters).sanitizedForNsfwAccess(allowNsfwFilter))
         }
     }
 
     fun applyFilters() {
         val current = _state.value
-        val nextApplied = current.draftFilters
+        val nextApplied = current.draftFilters.sanitizedForNsfwAccess(allowNsfwFilter)
         cancelPendingWork()
         _state.update {
             it.copy(
+                draftFilters = nextApplied,
                 appliedFilters = nextApplied,
                 isFilterSheetOpen = false,
                 errorMessage = null,
@@ -778,7 +801,9 @@ class SearchViewModel(
 
         val activeType = current.activeSearchType
         val forLibrary = current.scope == KKSearchScope.library
-        val activeFilter = current.appliedFilters.toSdkFilter(activeType, forLibrary)
+        val activeFilter = current.appliedFilters
+            .sanitizedForNsfwAccess(allowNsfwFilter)
+            .toSdkFilter(activeType, forLibrary)
 
         // 2. Empty Global Search (no query and no active filter) -> show discovery / recent searches
         if (current.isGlobalSearchMode && q.isBlank() && activeFilter == null) {

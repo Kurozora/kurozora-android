@@ -1068,4 +1068,22 @@
     <string name="settings_browse_display_group">Display Defaults</string>
     <string name="settings_browse_default_view_mode">Default Browse Card View</string>
     <string name="settings_browse_grid_columns">Default Browse Grid Columns</string>
+
+    <!-- Content Safety, UGC Moderation & Diagnostics -->
+    <string name="auth_signup_legal_notice">By creating an account, you agree to our %1$s and %2$s.</string>
+    <string name="child_web_info_title">Managed &amp; Family Accounts</string>
+    <string name="child_web_info_desc">To protect family privacy, child and managed accounts are created and managed directly on Kurozora Web rather than inside this app.</string>
+    <string name="block_user_dialog_title">Block %1$s?</string>
+    <string name="block_user_dialog_desc">You will no longer see posts or reviews from %1$s. You can unblock them anytime in Settings &gt; Blocked Accounts.</string>
+    <string name="block_user_success">Blocked %1$s. Their content has been hidden.</string>
+    <string name="profile_report_user">Report User</string>
+    <string name="profile_report_user_title">Report %1$s</string>
+    <string name="profile_report_user_email_opened">Opened your email app to submit the report to Kurozora Support.</string>
+    <string name="profile_report_user_email_failed">No email app found. Please send your report to support@kurozora.app with the user’s handle and reason.</string>
+    <string name="report_reason_impersonation">Impersonation or fake account</string>
+    <string name="feed_report_post_title">Report Post</string>
+    <string name="feed_report_submitted">Report submitted. Thank you for helping keep Kurozora safe.</string>
+    <string name="settings_crash_reporting">Crash Reporting</string>
+    <string name="settings_crash_reporting_sub">Send anonymous crash diagnostics without personal data to help fix bugs</string>
+    <string name="settings_file_too_large">Selected file is too large (maximum %1$d MB).</string>
 </resources>

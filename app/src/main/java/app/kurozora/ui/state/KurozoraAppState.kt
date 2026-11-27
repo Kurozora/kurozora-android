@@ -25,9 +25,13 @@ import app.kurozora.core.media.SongAudioPlayerManager
 import app.kurozora.core.media.SyncedLyricsHelper
 import app.kurozora.core.notifications.EpisodeReminderScheduler
 import app.kurozora.core.offline.LocalSnapshotCache
+import app.kurozora.core.offline.OfflineActionQueue
+import app.kurozora.core.offline.isQueuedOffline
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.AndroidAppIconManager
+import app.kurozora.core.settings.SessionCleanupUtils
 import app.kurozora.core.settings.SettingsManager
+import app.kurozora.ui.screens.search.SearchViewModel
 import app.kurozora.widget.WidgetSyncBridge
 import java.util.Locale
 import app.kurozora.core.util.toKitRecommendation
@@ -43,6 +47,7 @@ import app.kurozora.ui.theme.ThemeController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kurozorakit.core.KurozoraKit
+import kurozorakit.data.enums.BlockStatus
 import kurozorakit.data.enums.KKLibrary
 import kurozorakit.data.enums.KKSearchScope
 import kurozorakit.data.enums.KKSearchType
@@ -107,6 +112,7 @@ class KurozoraAppState(
     private val settingsManager: SettingsManager? = null,
     private val songAudioPlayerManager: SongAudioPlayerManager? = null,
     private val localSnapshotCache: LocalSnapshotCache? = null,
+    private val offlineActionQueue: OfflineActionQueue? = null,
 ) {
 
     val isMockKitMode: Boolean
@@ -132,6 +138,15 @@ class KurozoraAppState(
         accountManager?.currentUser?.value?.attributes?.biography.orEmpty()
     )
     var unreadNotificationsCount by mutableIntStateOf(0)
+
+    val isCurrentUserSubscribed: Boolean
+        get() = currentUser?.attributes?.isSubscribed == true
+
+    val isCurrentUserPro: Boolean
+        get() = currentUser?.attributes?.isPro == true
+
+    val hasPremiumEntitlement: Boolean
+        get() = isCurrentUserSubscribed || isCurrentUserPro
 
     // Navigation & History Stack (ID-based routes for all SDK entities)
     var currentRoute by mutableStateOf("/")
@@ -179,7 +194,7 @@ class KurozoraAppState(
         } ?: UiCatalogData.appIcons.first()
     )
     var pendingLauncherIconId by mutableStateOf(
-        AndroidAppIconManager.getPendingLauncherIconId()
+        AndroidAppIconManager.getPendingLauncherIconId(settingsManager)
     )
 
     // Optimistic SDK library/favorite/reminder/watch caches keyed by real SDK IDs
@@ -197,6 +212,7 @@ class KurozoraAppState(
         get() = submittedReviewsByTarget.values.flatten()
     val reportedReviewIds = mutableStateMapOf<String, String>()
     val dismissedSpoilers = mutableStateMapOf<String, Boolean>()
+    val blockedUserIds = mutableStateMapOf<String, Boolean>()
 
     // Local UI & Playback Preferences (reactive Compose state backed by SettingsManager)
     var showSpoilersByDefault by mutableStateOf(
@@ -241,6 +257,43 @@ class KurozoraAppState(
     var defaultBrowseGridColumns by mutableIntStateOf(
         settingsManager?.getDefaultBrowseGridColumns() ?: 0
     )
+    var preferredTvRating by mutableStateOf(
+        settingsManager?.getPreferredTvRating() ?: SettingsManager.DEFAULT_TV_RATING
+    )
+
+    fun updatePreferredTvRating(tvRating: String) {
+        val clean = tvRating.trim().ifEmpty { SettingsManager.DEFAULT_TV_RATING }
+        preferredTvRating = clean
+        settingsManager?.setPreferredTvRating(clean)
+    }
+
+    suspend fun blockUser(userId: String): String? {
+        val cleanId = userId.trim()
+        if (cleanId.isBlank()) return "Invalid user ID."
+        if (!isAuthenticated) return "Please sign in to block users."
+        val res = userActionHandler?.toggleBlock(cleanId)
+            ?: kurozoraKit?.auth()?.updateBlockStatus(cleanId)
+            ?: return "Unable to block user right now."
+        return when (res) {
+            is Result.Success -> {
+                val nowBlocked = res.data.data.blockStatus == BlockStatus.BLOCKED
+                if (nowBlocked) {
+                    blockedUserIds[cleanId] = true
+                } else {
+                    blockedUserIds.remove(cleanId)
+                }
+                null
+            }
+            is Result.Error -> {
+                if (userActionHandler != null && res.isQueuedOffline()) {
+                    blockedUserIds[cleanId] = true
+                    null
+                } else {
+                    ErrorMessageProvider.getMessage(res.error)
+                }
+            }
+        }
+    }
 
     fun effectiveLanguageCode(systemLocale: Locale = AppLocaleManager.getSystemLocale()): String =
         AppLocaleManager.resolveEffectiveLanguageCode(appLanguageCode, systemLocale)
@@ -385,6 +438,7 @@ class KurozoraAppState(
         defaultLibraryGridColumns = sm?.getDefaultLibraryGridColumns() ?: 3
         defaultBrowseViewMode = sm?.getDefaultBrowseViewMode()
         defaultBrowseGridColumns = sm?.getDefaultBrowseGridColumns() ?: 0
+        preferredTvRating = sm?.getPreferredTvRating() ?: SettingsManager.DEFAULT_TV_RATING
         showLyricsRomaji = sm?.isLyricsShowRomajiByDefault() ?: true
         lyricsTranslationLanguage = sm?.getLyricsDefaultTranslation().orEmpty()
         musicPlaybackMode = sm?.getMusicPlaybackMode() ?: MusicPlaybackMode.IN_APP_PREVIEW
@@ -412,6 +466,7 @@ class KurozoraAppState(
         submittedReviewsByTarget.clear()
         privateNotesByTarget.clear()
         reportedReviewIds.clear()
+        blockedUserIds.clear()
     }
 
     fun applyAuthenticatedUser(user: User, token: String? = null) {
@@ -452,37 +507,99 @@ class KurozoraAppState(
         isSignOutConfirmOpen = false
     }
 
-    fun signOut() {
+    fun signOut(
+        context: Context? = null,
+        removeAccountFromDevice: Boolean = false,
+    ) {
         val activeAccount = accountManager?.activeAccount?.value
         val activeToken = activeAccount?.token
-        val activeScopeId = activeAccount?.id?.takeIf { it.isNotBlank() } ?: currentUserId.takeIf { it.isNotBlank() }
+        val activeAccountId = activeAccount?.id?.takeIf { it.isNotBlank() }
+            ?: currentUserId.takeIf { it.isNotBlank() }
+
         clearLocalSessionState()
         settingsManager?.setActiveScope(SettingsManager.GUEST_SCOPE)
-        reloadPreferencesFromSettings()
-        WidgetSyncBridge.onRemindersLoaded(emptyList(), isAuthenticated = false)
+        reloadPreferencesFromSettings(context = context)
+        WidgetSyncBridge.onRemindersLoaded(
+            shows = emptyList(),
+            isAuthenticated = false,
+            contextOverride = context,
+        )
+        if (removeAccountFromDevice) {
+            settingsManager?.removeRootKey(SearchViewModel.RECENT_SEARCHES_KEY)
+        }
+        if (context != null) {
+            EpisodeReminderScheduler.cancelAllEpisodeReminders(context)
+            SessionCleanupUtils.clearWebViewSessionData()
+        }
         isUserDropdownOpen = false
         isMobileNavDrawerOpen = false
         isSignOutConfirmOpen = false
+
+        fun finalizeLocalCleanup(clearSnapshotsSync: Boolean) {
+            if (removeAccountFromDevice && !activeAccountId.isNullOrBlank()) {
+                accountManager?.removeAccount(activeAccountId, clearSnapshots = clearSnapshotsSync)
+            } else {
+                accountManager?.logout(clearSnapshots = clearSnapshotsSync)
+            }
+            offlineActionQueue?.refreshPendingCount()
+        }
+
         if (scope != null) {
             scope.launch {
                 try {
-                    if (!activeToken.isNullOrBlank()) {
-                        kurozoraKit?.user()?.deleteAccessToken(activeToken)
+                    val tokenId = activeToken?.let { SessionCleanupUtils.extractAccessTokenId(it) }
+                    if (!tokenId.isNullOrBlank()) {
+                        kurozoraKit?.user()?.deleteAccessToken(tokenId)
                     }
+                } catch (_: Throwable) {
+                    // Best-effort server token revocation; always proceed with local cleanup.
                 } finally {
-                    if (!activeScopeId.isNullOrBlank()) {
-                        localSnapshotCache?.clearScope(activeScopeId)
+                    if (!activeAccountId.isNullOrBlank()) {
+                        localSnapshotCache?.clearScope(activeAccountId)
                     }
-                    accountManager?.logout()
+                    // Snapshots were already cleared asynchronously on Dispatchers.IO above;
+                    // avoid running a duplicate synchronous clearScopeSync on the Main thread.
+                    finalizeLocalCleanup(clearSnapshotsSync = false)
                 }
             }
         } else {
-            if (!activeScopeId.isNullOrBlank()) {
-                localSnapshotCache?.clearScopeSync(activeScopeId)
+            if (!activeAccountId.isNullOrBlank()) {
+                localSnapshotCache?.clearScopeSync(activeAccountId)
             }
-            accountManager?.logout()
+            finalizeLocalCleanup(clearSnapshotsSync = false)
         }
         navigate("/")
+    }
+
+    fun completeAccountDeletion(
+        deletedAccountId: String?,
+        context: Context? = null,
+    ) {
+        val targetId = deletedAccountId?.trim()?.takeIf { it.isNotEmpty() }
+            ?: accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
+            ?: currentUserId.takeIf { it.isNotBlank() }
+        val activeIdBeforeSignOut = accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
+            ?: currentUserId.takeIf { it.isNotBlank() }
+
+        signOut(context = context, removeAccountFromDevice = true)
+
+        // Ensure the deleted account is removed even if activeAccount was already cleared
+        // prior to calling completeAccountDeletion.
+        if (!targetId.isNullOrBlank() && targetId != activeIdBeforeSignOut) {
+            if (scope != null) {
+                accountManager?.removeAccount(targetId, clearSnapshots = false)
+                scope.launch { localSnapshotCache?.clearScope(targetId) }
+            } else {
+                accountManager?.removeAccount(targetId, clearSnapshots = true)
+            }
+            offlineActionQueue?.refreshPendingCount()
+        } else if (!targetId.isNullOrBlank() && scope == null) {
+            // Already removed synchronously inside signOut; double-check if still present.
+            if (accountManager?.getAllAccounts()?.any { it.id == targetId } == true) {
+                accountManager.removeAccount(targetId, clearSnapshots = true)
+                offlineActionQueue?.refreshPendingCount()
+            }
+        }
     }
 
     fun requireAuth(actionLabel: String): Boolean {
@@ -1024,6 +1141,36 @@ class KurozoraAppState(
 
     fun canNavigateBack(): Boolean = historyStack.size > 1
 
+    fun navigationHistorySnapshot(): List<String> = historyStack.toList()
+
+    /**
+     * Restores the active route and back-stack after Android Process Death while preserving
+     * `"/"` as the root anchor and stripping consecutive duplicate entries.
+     */
+    fun restoreNavigationState(route: String, history: List<String>) {
+        val normalizedRoute = normalizeRoute(route)
+        val cleanedHistory = history
+            .map { normalizeRoute(it) }
+            .filter { it.isNotBlank() }
+            .toMutableList()
+        if (cleanedHistory.isEmpty() || cleanedHistory.first() != "/") {
+            cleanedHistory.add(0, "/")
+        }
+        if (cleanedHistory.last() != normalizedRoute) {
+            cleanedHistory.add(normalizedRoute)
+        }
+        val deduped = mutableListOf<String>()
+        for (entry in cleanedHistory) {
+            if (deduped.lastOrNull() != entry) {
+                deduped.add(entry)
+            }
+        }
+        historyStack.clear()
+        historyStack.addAll(deduped)
+        currentRoute = deduped.last()
+        lastNavigationDirection = NavigationDirection.FORWARD
+    }
+
     private fun normalizeRoute(raw: String): String {
         val stripped = raw.removePrefix("https://kurozora.app").trim()
         return if (stripped.isEmpty()) "/" else if (!stripped.startsWith("/")) "/$stripped" else stripped
@@ -1298,7 +1445,7 @@ class KurozoraAppState(
 
     // Theme & App Icon helpers (persisted via SettingsManager across cold restarts)
     fun selectTheme(theme: KurozoraColorTokens, showPremiumPrompt: Boolean = true) {
-        if (theme.isPremium && showPremiumPrompt) {
+        if (theme.isPremium && showPremiumPrompt && !isCurrentUserSubscribed && !isCurrentUserPro) {
             presentSubscriptionSheet(
                 title = "Premium Theme: ${theme.name}",
                 message = "Unlock ${theme.name} and custom themes with Kurozora+ or a one-time Tip Jar purchase.",
@@ -1317,7 +1464,7 @@ class KurozoraAppState(
         context: Context? = null,
         applyImmediately: Boolean = false,
     ) {
-        if (icon.isPremium && showPremiumPrompt) {
+        if (icon.isPremium && showPremiumPrompt && !isCurrentUserSubscribed && !isCurrentUserPro) {
             presentSubscriptionSheet(
                 title = "Premium App Icon: ${icon.name}",
                 message = "Premium app icons require a Kurozora+ subscription.",
@@ -1333,26 +1480,30 @@ class KurozoraAppState(
                 targetSafeId = icon.id,
                 allSafeIds = allSafeIds,
             )
-            AndroidAppIconManager.clearPendingLauncherIcon()
+            AndroidAppIconManager.clearPendingLauncherIcon(settingsManager)
             pendingLauncherIconId = null
         } else {
             AndroidAppIconManager.scheduleLauncherIconChange(
                 targetSafeId = icon.id,
                 allSafeIds = allSafeIds,
                 context = context,
+                settingsManager = settingsManager,
             )
-            pendingLauncherIconId = AndroidAppIconManager.getPendingLauncherIconId()
+            pendingLauncherIconId = AndroidAppIconManager.getPendingLauncherIconId(settingsManager)
         }
     }
 
     fun applyPendingLauncherIconNow(context: Context): Boolean {
-        val applied = AndroidAppIconManager.applyPendingLauncherIcon(context)
-        pendingLauncherIconId = AndroidAppIconManager.getPendingLauncherIconId()
+        val applied = AndroidAppIconManager.applyPendingLauncherIcon(
+            context = context,
+            ignoreSuppression = true,
+        )
+        pendingLauncherIconId = AndroidAppIconManager.getPendingLauncherIconId(settingsManager)
         return applied
     }
 
     fun syncPendingLauncherIconState() {
-        pendingLauncherIconId = AndroidAppIconManager.getPendingLauncherIconId()
+        pendingLauncherIconId = AndroidAppIconManager.getPendingLauncherIconId(settingsManager)
     }
 
     fun presentAlert(title: String, message: String) {

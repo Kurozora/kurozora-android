@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,6 +39,8 @@ import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.core.util.formatNumber
 import app.kurozora.ui.components.SectionHeaderRow
 import app.kurozora.ui.components.cards.RatingsAndReviewsCard
+import app.kurozora.ui.R
+import app.kurozora.ui.components.LocalTopBannerState
 import app.kurozora.ui.components.cards.ReviewCard
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
@@ -75,12 +78,16 @@ fun SecondaryDetailReviewsSection(
     givenReview: String? = null,
 ) {
     val colors = LocalKurozoraColors.current
+    val resources = LocalResources.current
+    val topBannerState = LocalTopBannerState.current
     val scope = rememberCoroutineScope()
     val positivePercent = if (score > 0.0) ((score / 5.0) * 100.0).roundToInt().coerceIn(0, 100) else 0
 
     var isWriteReviewOpen by remember(targetKind, targetId) { mutableStateOf(false) }
     var editingReview by remember(targetKind, targetId) { mutableStateOf<Review?>(null) }
     var reportingReview by remember(targetKind, targetId) { mutableStateOf<Review?>(null) }
+    var pendingBlockTarget by remember(targetKind, targetId) { mutableStateOf<Pair<String, String>?>(null) }
+    var isBlockingUser by remember(targetKind, targetId) { mutableStateOf(false) }
     var localSubmittedRating by remember(targetKind, targetId, givenRating) { mutableStateOf<Double?>(null) }
     var localSubmittedReviewText by remember(targetKind, targetId, givenReview) { mutableStateOf<String?>(null) }
     var localClearedOwnRating by remember(targetKind, targetId, givenRating) { mutableStateOf(false) }
@@ -96,6 +103,9 @@ fun SecondaryDetailReviewsSection(
                 if (seen.add(rev.id)) add(rev)
             }
         }
+    }.filterNot { rev ->
+        val authorId = rev.relationships?.users?.data?.firstOrNull()?.id.orEmpty()
+        authorId.isNotBlank() && appState.blockedUserIds[authorId] == true
     }
 
     fun isOwn(rev: Review): Boolean {
@@ -239,7 +249,10 @@ fun SecondaryDetailReviewsSection(
                                     appState.presentAlert("Sign In Required", "Sign in with your Kurozora Account to report reviews.")
                                     appState.navigate("/sign-in")
                                 }
-                            }
+                            },
+                            onBlockUser = if (!isOwn && appState.isAuthenticated) {
+                                { userId, username -> pendingBlockTarget = userId to username }
+                            } else null,
                         )
                     }
                 }
@@ -312,7 +325,10 @@ fun SecondaryDetailReviewsSection(
                                 appState.presentAlert("Sign In Required", "Sign in with your Kurozora Account to report reviews.")
                                 appState.navigate("/sign-in")
                             }
-                        }
+                        },
+                        onBlockUser = if (!isOwn && appState.isAuthenticated) {
+                            { userId, username -> pendingBlockTarget = userId to username }
+                        } else null,
                     )
                 }
             }
@@ -366,6 +382,29 @@ fun SecondaryDetailReviewsSection(
             onSubmit = { reason, details ->
                 appState.reportReviewAsync(rev.id, reason, details)
             }
+        )
+    }
+
+    pendingBlockTarget?.let { (targetUserId, targetUsername) ->
+        BlockUserConfirmationDialog(
+            username = targetUsername,
+            isBlocking = isBlockingUser,
+            onDismiss = { pendingBlockTarget = null },
+            onConfirm = {
+                isBlockingUser = true
+                scope.launch {
+                    val err = appState.blockUser(targetUserId)
+                    isBlockingUser = false
+                    pendingBlockTarget = null
+                    if (err == null) {
+                        topBannerState?.showSuccess(
+                            resources.getString(R.string.block_user_success, targetUsername)
+                        )
+                    } else {
+                        topBannerState?.showError(err)
+                    }
+                }
+            },
         )
     }
 }

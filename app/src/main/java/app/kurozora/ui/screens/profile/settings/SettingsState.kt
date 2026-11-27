@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.profile.settings
 
+import app.kurozora.core.settings.SettingsManager
 import app.kurozora.ui.components.cards.MediaCardViewMode
 import app.kurozora.ui.model.AppIconOption
 import app.kurozora.ui.model.StickerItem
@@ -62,7 +63,7 @@ data class SettingsState(
     // Preferences (persisted in SettingsManager + synced with KurozoraKit when authenticated)
     val selectedLanguage: String = "English (United States)",
     val selectedTimezone: String = "UTC (+00:00)",
-    val selectedTvRating: String = "R18+ (Allow All Titles)",
+    val selectedTvRating: String = SettingsManager.DEFAULT_TV_RATING,
     val selectedRatingStyle: String = "Standard",
     val soundEffectsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
@@ -104,6 +105,7 @@ data class SettingsState(
     val isOnline: Boolean = true,
     val sdkLogLevel: LogLevel = LogLevel.INFO,
     val debugLogCount: Int = 0,
+    val crashReportingEnabled: Boolean = true,
 
     // Danger Zone
     val deleteLibraryKind: String = "Anime",
@@ -182,6 +184,7 @@ data class SettingsState(
             isOnline == other.isOnline &&
             sdkLogLevel == other.sdkLogLevel &&
             debugLogCount == other.debugLogCount &&
+            crashReportingEnabled == other.crashReportingEnabled &&
             deleteLibraryKind == other.deleteLibraryKind &&
             isDangerActionLoading == other.isDangerActionLoading &&
             dangerActionError == other.dangerActionError &&
@@ -252,6 +255,7 @@ data class SettingsState(
         result = 31 * result + isOnline.hashCode()
         result = 31 * result + sdkLogLevel.hashCode()
         result = 31 * result + debugLogCount
+        result = 31 * result + crashReportingEnabled.hashCode()
         result = 31 * result + deleteLibraryKind.hashCode()
         result = 31 * result + isDangerActionLoading.hashCode()
         result = 31 * result + (dangerActionError?.hashCode() ?: 0)

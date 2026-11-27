@@ -1,6 +1,5 @@
 package app.kurozora.ui.screens.list
 
-import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,11 +47,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.core.util.currentAppLocale
 import app.kurozora.core.util.formatNumber
 import app.kurozora.core.util.usableImageUrl
@@ -94,6 +95,8 @@ import app.kurozora.ui.components.cards.SongCard
 import app.kurozora.ui.components.cards.StudioCard
 import app.kurozora.ui.components.cards.ThemeCard
 import app.kurozora.ui.components.cards.UserCard
+import app.kurozora.ui.components.LocalTopBannerState
+import app.kurozora.ui.screens.detail.BlockUserConfirmationDialog
 import app.kurozora.ui.screens.detail.ReportReviewModal
 import app.kurozora.ui.screens.detail.WriteReviewModal
 import app.kurozora.ui.screens.explore.ItemType
@@ -145,10 +148,14 @@ fun ItemListScreen(
 ) {
     val colors = LocalKurozoraColors.current
     val context = LocalContext.current
+    val resources = LocalResources.current
+    val topBannerState = LocalTopBannerState.current
     val activeLocale = currentAppLocale()
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
     var reportingReview by remember(source.cacheKey) { mutableStateOf<Review?>(null) }
+    var pendingBlockTarget by remember(source.cacheKey) { mutableStateOf<Pair<String, String>?>(null) }
+    var isBlockingUser by remember(source.cacheKey) { mutableStateOf(false) }
     var isWriteReviewOpen by remember(source.cacheKey) { mutableStateOf(false) }
     var editingReview by remember(source.cacheKey) { mutableStateOf<Review?>(null) }
     var overrideViewMode by remember(source.cacheKey, appState.activeSettingsScope) { mutableStateOf<MediaCardViewMode?>(null) }
@@ -197,12 +204,22 @@ fun ItemListScreen(
             appState.navigate("/sign-in")
         }
     }
+    val handleBlockUser: (String, String) -> Unit = { userId, username ->
+        if (appState.requireAuth("block $username")) {
+            pendingBlockTarget = userId to username
+        }
+    }
+    val visibleItemIds = if (state.itemType == ItemType.Review) {
+        state.itemIds.filterNot { id ->
+            val review = state.items[id] as? Review
+            val authorId = review?.relationships?.users?.data?.firstOrNull()?.id.orEmpty()
+            authorId.isNotBlank() && appState.blockedUserIds[authorId] == true
+        }
+    } else {
+        state.itemIds
+    }
     val handleWatchVideoUrl: (String) -> Unit = { url ->
-        val opened = runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
-        }.isSuccess
+        val opened = ExternalLinkUtils.openExternalUrl(context, url)
         if (!opened) {
             appState.presentAlert("Unable to Open Video", "No app was found to open:\n$url")
         }
@@ -339,6 +356,7 @@ fun ItemListScreen(
                                 onEditReview = { openWriteReviewModal(it) },
                                 onDeleteReview = handleDeleteReview,
                                 onReportReview = handleReportReview,
+                                onBlockUser = handleBlockUser,
                                 onWatchVideoUrl = handleWatchVideoUrl
                             )
                         }
@@ -357,8 +375,7 @@ fun ItemListScreen(
 
                 item(key = "global-footer-${source.cacheKey}") {
                     KurozoraGlobalFooter(
-                        onNavigate = { appState.navigate(it) },
-                        onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                        onNavigate = { appState.navigate(it) }
                     )
                 }
             }
@@ -491,7 +508,7 @@ fun ItemListScreen(
                         }
                     } else {
                         itemsIndexed(
-                            items = state.itemIds,
+                            items = visibleItemIds,
                             key = { index, id -> "${source.cacheKey}_${id}_$index" }
                         ) { _, itemId ->
                             val item = state.items[itemId]
@@ -511,6 +528,7 @@ fun ItemListScreen(
                                 onEditReview = { openWriteReviewModal(it) },
                                 onDeleteReview = handleDeleteReview,
                                 onReportReview = handleReportReview,
+                                onBlockUser = handleBlockUser,
                                 onWatchVideoUrl = handleWatchVideoUrl
                             )
                         }
@@ -534,8 +552,7 @@ fun ItemListScreen(
                         span = { GridItemSpan(maxLineSpan) }
                     ) {
                         KurozoraGlobalFooter(
-                            onNavigate = { appState.navigate(it) },
-                            onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                            onNavigate = { appState.navigate(it) }
                         )
                     }
                 }
@@ -600,6 +617,29 @@ fun ItemListScreen(
             onSubmit = { reason, details ->
                 appState.reportReviewAsync(rev.id, reason, details)
             }
+        )
+    }
+
+    pendingBlockTarget?.let { (targetUserId, targetUsername) ->
+        BlockUserConfirmationDialog(
+            username = targetUsername,
+            isBlocking = isBlockingUser,
+            onDismiss = { pendingBlockTarget = null },
+            onConfirm = {
+                isBlockingUser = true
+                scope.launch {
+                    val err = appState.blockUser(targetUserId)
+                    isBlockingUser = false
+                    pendingBlockTarget = null
+                    if (err == null) {
+                        topBannerState?.showSuccess(
+                            resources.getString(R.string.block_user_success, targetUsername)
+                        )
+                    } else {
+                        topBannerState?.showError(err)
+                    }
+                }
+            },
         )
     }
 }
@@ -777,6 +817,7 @@ private fun RenderItemListEntry(
     onEditReview: (Review) -> Unit,
     onDeleteReview: (String) -> Unit,
     onReportReview: (Review) -> Unit,
+    onBlockUser: (String, String) -> Unit,
     onWatchVideoUrl: (String) -> Unit,
     mediaViewMode: MediaCardViewMode = if (itemType == ItemType.Game) MediaCardViewMode.List else MediaCardViewMode.Big,
 ) {
@@ -923,6 +964,7 @@ private fun RenderItemListEntry(
                 onEditClick = { onEditReview(item) },
                 onDeleteClick = { onDeleteReview(item.id) },
                 onReportClick = { onReportReview(item) },
+                onBlockUser = if (!isOwn && appState.isAuthenticated) onBlockUser else null,
                 onAuthorClick = { id -> if (id.isNotBlank()) appState.navigate("/profile/$id") },
                 modifier = Modifier.fillMaxWidth()
             )

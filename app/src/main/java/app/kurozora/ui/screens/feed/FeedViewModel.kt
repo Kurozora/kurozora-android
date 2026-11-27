@@ -593,6 +593,34 @@ class FeedViewModel(
         }
     }
 
+    suspend fun blockUser(userId: String, username: String): String? {
+        val cleanId = userId.trim()
+        if (cleanId.isBlank()) return "Invalid user ID."
+        if (!hasSession()) return "Please sign in to block users."
+        return when (val res = kurozoraKit.auth().updateBlockStatus(cleanId)) {
+            is Result.Success -> {
+                _state.update { cur ->
+                    val filterOut: (FeedMessage) -> Boolean = { msg ->
+                        msg.relationships.users.data.firstOrNull()?.id == cleanId
+                    }
+                    val closeThread = cur.activeThreadMessage?.relationships?.users?.data?.firstOrNull()?.id == cleanId
+                    cur.copy(
+                        explorePaged = cur.explorePaged.copy(items = cur.explorePaged.items.filterNot(filterOut)),
+                        homePaged = cur.homePaged.copy(items = cur.homePaged.items.filterNot(filterOut)),
+                        repliesPaged = if (closeThread) PagedState() else cur.repliesPaged.copy(
+                            items = cur.repliesPaged.items.filterNot(filterOut)
+                        ),
+                        activeThreadMessage = if (closeThread) null else cur.activeThreadMessage,
+                        actionBanner = "Blocked $username. Their posts have been hidden.",
+                        actionError = null,
+                    )
+                }
+                null
+            }
+            is Result.Error -> ErrorMessageProvider.getMessage(res.error)
+        }
+    }
+
     fun clearBanners() {
         _state.update { it.copy(actionBanner = null, actionError = null) }
     }

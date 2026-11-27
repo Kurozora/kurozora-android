@@ -36,12 +36,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import java.util.Locale
 import androidx.compose.ui.text.TextStyle
@@ -57,14 +62,17 @@ import app.kurozora.ui.components.ErrorState
 import app.kurozora.ui.components.InfiniteListScrollHandler
 import app.kurozora.ui.components.KurozoraGlobalFooter
 import app.kurozora.ui.components.KurozoraPullToRefreshBox
+import app.kurozora.ui.components.LocalTopBannerState
 import app.kurozora.ui.components.PaginationFooter
 import app.kurozora.ui.components.ShimmerCard
 import app.kurozora.ui.components.cards.FeedMessageCard
 import app.kurozora.ui.components.rememberKurozoraHaptics
+import app.kurozora.ui.screens.detail.BlockUserConfirmationDialog
 import app.kurozora.ui.screens.detail.ReportReviewModal
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
+import kotlinx.coroutines.launch
 import kurozorakit.data.models.feed.message.FeedMessage
 
 private val FeedReportReasons = listOf(
@@ -88,12 +96,17 @@ fun FeedScreen(
     viewModel: FeedViewModel = kurozoraViewModel()
 ) {
     val colors = LocalKurozoraColors.current
+    val resources = LocalResources.current
+    val topBannerState = LocalTopBannerState.current
+    val scope = rememberCoroutineScope()
     val haptics = rememberKurozoraHaptics()
     val state by viewModel.state.collectAsState()
     val listState = rememberLazyListState()
     val activePaged = state.activePaged
     val maxChars = FeedMessage.maxCharacterLimit
     val remainingChars = maxChars - state.composer.content.length
+    var pendingBlockTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var isBlockingUser by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         if (state.explorePaged.items.isEmpty()) {
@@ -489,8 +502,12 @@ fun FeedScreen(
                 }
             }
             else -> {
+                val visibleFeedItems = activePaged.items.filterNot { msg ->
+                    val authorId = msg.relationships.users.data.firstOrNull()?.id.orEmpty()
+                    authorId.isNotBlank() && appState.blockedUserIds[authorId] == true
+                }
                 itemsIndexed(
-                    items = activePaged.items,
+                    items = visibleFeedItems,
                     key = { index, msg -> "${state.activeTab.name}_${msg.id}_$index" },
                     contentType = { _, _ -> "feed_message" },
                 ) { _, msg ->
@@ -536,7 +553,10 @@ fun FeedScreen(
                         onReportClick = {
                             if (appState.isAuthenticated) viewModel.openReportDialog(msg)
                             else appState.requireAuth("report feed messages")
-                        }
+                        },
+                        onBlockUser = if (!isOwn && appState.isAuthenticated) {
+                            { userId, username -> pendingBlockTarget = userId to username }
+                        } else null,
                     )
                 }
 
@@ -554,8 +574,7 @@ fun FeedScreen(
 
         item(key = "feed_footer", contentType = "global_footer") {
             KurozoraGlobalFooter(
-                onNavigate = { appState.navigate(it) },
-                onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                onNavigate = { appState.navigate(it) }
             )
             Spacer(modifier = Modifier.height(80.dp))
         }
@@ -576,7 +595,32 @@ fun FeedScreen(
             state = state,
             appState = appState,
             viewModel = viewModel,
+            onRequestBlockUser = { userId, username -> pendingBlockTarget = userId to username },
             onClose = closeThread,
+        )
+    }
+
+    pendingBlockTarget?.let { (targetUserId, targetUsername) ->
+        BlockUserConfirmationDialog(
+            username = targetUsername,
+            isBlocking = isBlockingUser,
+            onDismiss = { pendingBlockTarget = null },
+            onConfirm = {
+                isBlockingUser = true
+                scope.launch {
+                    val err = viewModel.blockUser(targetUserId, targetUsername)
+                    isBlockingUser = false
+                    pendingBlockTarget = null
+                    if (err == null) {
+                        appState.blockedUserIds[targetUserId] = true
+                        topBannerState?.showSuccess(
+                            resources.getString(R.string.block_user_success, targetUsername)
+                        )
+                    } else {
+                        topBannerState?.showError(err)
+                    }
+                }
+            },
         )
     }
 
@@ -677,6 +721,7 @@ private fun FeedRepliesThreadModal(
     state: FeedState,
     appState: KurozoraAppState,
     viewModel: FeedViewModel,
+    onRequestBlockUser: (userId: String, username: String) -> Unit,
     onClose: () -> Unit,
 ) {
     val colors = LocalKurozoraColors.current
@@ -833,6 +878,9 @@ private fun FeedRepliesThreadModal(
                             if (appState.isAuthenticated) viewModel.openReportDialog(parent)
                             else appState.requireAuth("report feed messages")
                         },
+                        onBlockUser = if (!isOwnParent && appState.isAuthenticated) {
+                            { uid, name -> onRequestBlockUser(uid, name) }
+                        } else null,
                     )
                 }
 
@@ -914,7 +962,10 @@ private fun FeedRepliesThreadModal(
                                 onReportClick = {
                                     if (appState.isAuthenticated) viewModel.openReportDialog(reply)
                                     else appState.requireAuth("report feed messages")
-                                }
+                                },
+                                onBlockUser = if (!isOwnReply && appState.isAuthenticated) {
+                                    { uid, name -> onRequestBlockUser(uid, name) }
+                                } else null,
                             )
                         }
 

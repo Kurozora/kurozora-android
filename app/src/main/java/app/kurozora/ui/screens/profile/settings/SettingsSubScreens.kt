@@ -1,6 +1,7 @@
 package app.kurozora.ui.screens.profile.settings
 
 import android.Manifest
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -138,6 +139,7 @@ import app.kurozora.core.util.formatByteSize
 import app.kurozora.core.util.isolateLtr
 import app.kurozora.core.util.openAppNotificationSettings
 import app.kurozora.core.util.readInternalStorageStats
+import app.kurozora.ui.BuildConfig
 import app.kurozora.ui.R
 import app.kurozora.ui.components.KurozoraAppIconSquircle
 import app.kurozora.ui.components.KurozoraCircularPortrait
@@ -490,83 +492,99 @@ private fun AccountSettingsSubScreen(
         ),
         Preference.PreferenceGroup(
             title = stringResource(R.string.settings_group_account_security),
-            preferenceItems = listOf(
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_USERNAME_EMAIL,
-                    title = isolateLtr("@$usernameLabel"),
-                    subtitle = stringResource(R.string.settings_manage_email_web, emailLabel),
-                    icon = Icons.Outlined.AccountCircle,
-                    widget = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = "Manage Email on Web",
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                    onClick = {
-                        openExternalOrAlert(context, appState, "Account Settings", "https://kurozora.app/profile/settings")
-                    },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_PASSWORD_RESET,
-                    title = stringResource(R.string.settings_password_reset),
-                    subtitle = if (state.isSendingPasswordReset) {
-                        "Sending password reset link…"
-                    } else {
-                        "Send a secure reset link to $emailLabel"
-                    },
-                    icon = Icons.Outlined.LockReset,
-                    enabled = !state.isSendingPasswordReset,
-                    onClick = { viewModel.requestPasswordResetEmail() },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_2FA,
-                    title = stringResource(R.string.settings_two_factor),
-                    subtitle = "Configure 2FA security on Kurozora Web",
-                    icon = Icons.Outlined.Security,
-                    onClick = {
-                        openExternalOrAlert(context, appState, "Two-Factor Authentication", "https://kurozora.app/profile/settings")
-                    },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_SWITCHER,
-                    title = stringResource(R.string.settings_account_switcher),
-                    subtitle = switcherSubtitle,
-                    icon = Icons.Outlined.SwitchAccount,
-                    onClick = callbacks.onOpenAccountSwitcher,
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_SESSIONS,
-                    title = stringResource(R.string.settings_active_sessions),
-                    subtitle = sessionsSubtitle,
-                    icon = Icons.Outlined.Devices,
-                    onClick = { appState.navigate("/settings/sessions") },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_BLOCKED,
-                    title = stringResource(R.string.settings_blocked_accounts),
-                    subtitle = blockedSubtitle,
-                    icon = Icons.Outlined.Block,
-                    onClick = callbacks.onOpenBlockedModal,
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_CHILD,
-                    title = stringResource(R.string.settings_create_child_account),
-                    subtitle = "Set up a managed account for kids 12 and younger",
-                    icon = Icons.Outlined.ChildCare,
-                    onClick = { appState.navigate("/sign-up/child") },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_FAMILY_WEB,
-                    title = stringResource(R.string.settings_manage_family),
-                    subtitle = "Invite or manage Kurozora family group members",
-                    icon = Icons.Outlined.FamilyRestroom,
-                    onClick = {
-                        openExternalOrAlert(context, appState, "Family Settings", "https://kurozora.app/profile/settings")
-                    },
-                ),
-            ),
+            preferenceItems = buildList {
+                add(
+                    Preference.PreferenceItem.TextPreference(
+                        key = SettingsPrefKeys.ACCOUNT_USERNAME_EMAIL,
+                        title = isolateLtr("@$usernameLabel"),
+                        subtitle = stringResource(R.string.settings_manage_email_web, emailLabel),
+                        icon = Icons.Outlined.AccountCircle,
+                        widget = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = "Manage Email on Web",
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        onClick = {
+                            openExternalOrAlert(context, appState, "Account Settings", "https://kurozora.app/profile/settings")
+                        },
+                    )
+                )
+                add(
+                    Preference.PreferenceItem.TextPreference(
+                        key = SettingsPrefKeys.ACCOUNT_PASSWORD_RESET,
+                        title = stringResource(R.string.settings_password_reset),
+                        subtitle = if (state.isSendingPasswordReset) {
+                            "Sending password reset link…"
+                        } else {
+                            "Send a secure reset link to $emailLabel"
+                        },
+                        icon = Icons.Outlined.LockReset,
+                        enabled = !state.isSendingPasswordReset,
+                        onClick = { viewModel.requestPasswordResetEmail() },
+                    )
+                )
+                add(
+                    Preference.PreferenceItem.TextPreference(
+                        key = SettingsPrefKeys.ACCOUNT_2FA,
+                        title = stringResource(R.string.settings_two_factor),
+                        subtitle = "Configure 2FA security on Kurozora Web",
+                        icon = Icons.Outlined.Security,
+                        onClick = {
+                            openExternalOrAlert(context, appState, "Two-Factor Authentication", "https://kurozora.app/profile/settings")
+                        },
+                    )
+                )
+                add(
+                    Preference.PreferenceItem.TextPreference(
+                        key = SettingsPrefKeys.ACCOUNT_SWITCHER,
+                        title = stringResource(R.string.settings_account_switcher),
+                        subtitle = switcherSubtitle,
+                        icon = Icons.Outlined.SwitchAccount,
+                        onClick = callbacks.onOpenAccountSwitcher,
+                    )
+                )
+                add(
+                    Preference.PreferenceItem.TextPreference(
+                        key = SettingsPrefKeys.ACCOUNT_SESSIONS,
+                        title = stringResource(R.string.settings_active_sessions),
+                        subtitle = sessionsSubtitle,
+                        icon = Icons.Outlined.Devices,
+                        onClick = { appState.navigate("/settings/sessions") },
+                    )
+                )
+                add(
+                    Preference.PreferenceItem.TextPreference(
+                        key = SettingsPrefKeys.ACCOUNT_BLOCKED,
+                        title = stringResource(R.string.settings_blocked_accounts),
+                        subtitle = blockedSubtitle,
+                        icon = Icons.Outlined.Block,
+                        onClick = callbacks.onOpenBlockedModal,
+                    )
+                )
+                add(
+                    Preference.PreferenceItem.TextPreference(
+                        key = SettingsPrefKeys.ACCOUNT_CHILD,
+                        title = stringResource(R.string.settings_create_child_account),
+                        subtitle = "Set up a managed account for kids 12 and younger",
+                        icon = Icons.Outlined.ChildCare,
+                        onClick = { appState.navigate("/sign-up/child") },
+                    )
+                )
+                add(
+                    Preference.PreferenceItem.TextPreference(
+                        key = SettingsPrefKeys.ACCOUNT_FAMILY_WEB,
+                        title = stringResource(R.string.settings_manage_family),
+                        subtitle = "Invite or manage Kurozora family group members",
+                        icon = Icons.Outlined.FamilyRestroom,
+                        onClick = {
+                            openExternalOrAlert(context, appState, "Family Settings", "https://kurozora.app/profile/settings")
+                        },
+                    )
+                )
+            },
         ),
         Preference.PreferenceGroup(
             title = stringResource(R.string.settings_group_tracking_rpc),
@@ -1374,7 +1392,10 @@ private fun BrowseSettingsSubScreen(
                     title = stringResource(R.string.settings_tv_rating),
                     value = state.selectedTvRating,
                     entries = tvRatingEntries,
-                    onValueChanged = { viewModel.saveTvRatingViaKit(it) },
+                    onValueChanged = {
+                        viewModel.saveTvRatingViaKit(it)
+                        appState.updatePreferredTvRating(it)
+                    },
                 ),
                 Preference.PreferenceItem.ListPreference(
                     key = SettingsPrefKeys.BROWSE_SEARCH_SCOPE,
@@ -2083,19 +2104,41 @@ private fun AdvancedSettingsSubScreen(
 ) {
     val context = LocalContext.current
     val logLevelEntries = remember {
-        linkedMapOf(
-            LogLevel.VERBOSE to "Verbose",
-            LogLevel.DEBUG to "Debug",
-            LogLevel.INFO to "Info",
-            LogLevel.WARN to "Warning",
-            LogLevel.ERROR to "Error",
-        )
+        if (BuildConfig.DEBUG) {
+            linkedMapOf(
+                LogLevel.VERBOSE to "Verbose",
+                LogLevel.DEBUG to "Debug",
+                LogLevel.INFO to "Info",
+                LogLevel.WARN to "Warning",
+                LogLevel.ERROR to "Error",
+                LogLevel.NONE to "Off",
+            )
+        } else {
+            linkedMapOf(
+                LogLevel.WARN to "Warning",
+                LogLevel.ERROR to "Error",
+                LogLevel.NONE to "Off",
+            )
+        }
     }
 
     val preferences = listOf<Preference>(
         Preference.PreferenceGroup(
             title = stringResource(R.string.settings_cat_advanced),
             preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    key = SettingsPrefKeys.ADVANCED_CRASH_REPORTING,
+                    title = stringResource(R.string.settings_crash_reporting),
+                    subtitle = stringResource(R.string.settings_crash_reporting_sub),
+                    checked = state.crashReportingEnabled,
+                    icon = Icons.Outlined.Security,
+                    onCheckedChanged = { enabled ->
+                        viewModel.setCrashReportingEnabled(
+                            enabled = enabled,
+                            application = context.applicationContext as? Application,
+                        )
+                    },
+                ),
                 Preference.PreferenceItem.ListPreference(
                     key = SettingsPrefKeys.ADVANCED_LOG_LEVEL,
                     title = stringResource(R.string.settings_sdk_log_level),
@@ -2403,153 +2446,6 @@ internal fun LibraryImportXmlDialog(
 }
 
 @Composable
-internal fun BlockedAccountsDialog(
-    state: SettingsState,
-    onOpenProfile: (String) -> Unit,
-    onUnblock: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = LocalKurozoraColors.current
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(KurozoraDimens.ShapeXl)
-                .background(colors.bgPrimary)
-                .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_blocked_accounts),
-                color = colors.textPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            when {
-                state.isLoadingBlocked && state.blockedUsers.isEmpty() -> {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(vertical = 12.dp),
-                    ) {
-                        CircularProgressIndicator(color = colors.tint, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.settings_blocked_loading), color = colors.textSecondary, fontSize = 13.sp)
-                    }
-                }
-                state.blockedUsers.isEmpty() -> {
-                    Text(
-                        text = stringResource(R.string.settings_blocked_empty),
-                        color = colors.textSecondary,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                }
-                else -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 360.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        state.blockedUsers.forEach { user ->
-                            BlockedUserDialogRow(
-                                user = user,
-                                isUnblocking = user.id in state.unblockingUserIds,
-                                onOpenProfile = {
-                                    onDismiss()
-                                    onOpenProfile(user.id)
-                                },
-                                onUnblock = { onUnblock(user.id) },
-                            )
-                        }
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.action_close), color = colors.tint, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BlockedUserDialogRow(
-    user: User,
-    isUnblocking: Boolean,
-    onOpenProfile: () -> Unit,
-    onUnblock: () -> Unit,
-) {
-    val colors = LocalKurozoraColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(KurozoraDimens.ShapeLg)
-            .background(colors.bgSecondary)
-            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeLg)
-            .clickable(onClick = onOpenProfile)
-            .padding(10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val avatarUrl = user.attributes.profile?.url
-            KurozoraCircularPortrait(
-                name = user.attributes.username.ifBlank { "User #${user.id}" },
-                imageUrl = avatarUrl,
-                primaryColor = colors.bgTertiary,
-                size = 38.dp,
-                fallbackRes = R.drawable.placeholder_user_profile,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = user.attributes.username.ifBlank { "User #${user.id}" },
-                    color = colors.textPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                user.attributes.slug.takeIf { it.isNotBlank() }?.let { slug ->
-                    Text(
-                        text = isolateLtr("@$slug"),
-                        color = colors.textSecondary,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Box(
-            modifier = Modifier
-                .clip(KurozoraDimens.ShapeMd)
-                .border(1.dp, colors.dangerRed.copy(alpha = 0.7f), KurozoraDimens.ShapeMd)
-                .clickable(enabled = !isUnblocking, onClick = onUnblock)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-        ) {
-            Text(
-                text = if (isUnblocking) "…" else stringResource(R.string.action_unblock).uppercase(),
-                color = colors.dangerRed,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
-@Composable
 internal fun AccountSwitcherDialog(
     state: SettingsState,
     onSwitchAccount: (String) -> Unit,
@@ -2682,6 +2578,7 @@ internal fun DangerZoneConfirmDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalKurozoraColors.current
+    val context = LocalContext.current
     var confirmPassword by remember(action) { mutableStateOf("") }
     var passwordVisible by remember(action) { mutableStateOf(false) }
 
@@ -2814,9 +2711,11 @@ internal fun DangerZoneConfirmDialog(
                                     onDismiss()
                                 }
                             } else {
+                                val deletedAccountId = appState.currentUserId.takeIf { it.isNotBlank() }
+                                    ?: state.activeAccountId
                                 viewModel.deleteAccountViaKit(confirmPassword) {
                                     onDismiss()
-                                    appState.signOut()
+                                    appState.completeAccountDeletion(deletedAccountId, context)
                                 }
                             }
                         }
@@ -2935,16 +2834,5 @@ private fun openExternalOrAlert(context: Context, appState: KurozoraAppState, ti
     }
 }
 
-private fun sharePlainText(context: Context, subject: String, body: String): Boolean {
-    return runCatching {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, subject)
-            putExtra(Intent.EXTRA_TEXT, body)
-        }
-        val chooser = Intent.createChooser(intent, subject).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(chooser)
-    }.isSuccess
-}
+private fun sharePlainText(context: Context, subject: String, body: String): Boolean =
+    ExternalLinkUtils.shareText(context, subject, body)

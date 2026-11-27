@@ -118,10 +118,13 @@ class AccountScopedSettings(
  */
 class SettingsManager(
     private val rootStore: KeyValueStore,
+    private val authStore: KeyValueStore = rootStore,
 ) {
     companion object {
-        private const val ACCOUNTS_KEY = "app.kurozora.accounts"
+        const val ACCOUNTS_KEY = "app.kurozora.accounts"
         const val ACTIVE_ACCOUNT_ID_KEY = "app.kurozora.active_account_id"
+        const val PREF_CRASH_REPORTING_ENABLED = "app.kurozora.crash_reporting_enabled"
+        const val PREF_PENDING_LAUNCHER_ICON_ID = "app.kurozora.pending_launcher_icon_id"
         private const val SCOPED_NAMESPACE_PREFIX = "user."
 
         const val GUEST_SCOPE = "guest"
@@ -175,6 +178,7 @@ class SettingsManager(
 
         const val DEFAULT_EPISODE_REMINDER_LEAD_MINUTES = 15
         val ALLOWED_EPISODE_REMINDER_LEAD_MINUTES = setOf(0, 15, 30, 60)
+        const val DEFAULT_TV_RATING = "PG-12 (Parental Guidance)"
 
         private val LOCAL_PREFERENCE_KEYS = listOf(
             SELECTED_THEME_ID_KEY,
@@ -221,9 +225,23 @@ class SettingsManager(
     val activeScope: StateFlow<String> = _activeScope.asStateFlow()
 
     init {
+        migrateLegacyPlaintextAccountsIfNeeded()
         val initialScope = scopeForAccount(getActiveAccountId())
         _activeScope.value = initialScope
         migrateLegacyUnscopedPreferencesIfNeeded(initialScope)
+    }
+
+    private fun migrateLegacyPlaintextAccountsIfNeeded() {
+        if (authStore === rootStore) return
+        val legacyPlaintext = rootStore.getStringOrNull(ACCOUNTS_KEY) ?: return
+        if (authStore.getStringOrNull(ACCOUNTS_KEY) == null) {
+            authStore.putString(ACCOUNTS_KEY, legacyPlaintext)
+        }
+        rootStore.remove(ACCOUNTS_KEY)
+    }
+
+    fun removeRootKey(key: String) {
+        rootStore.remove(key)
     }
 
     fun setActiveScope(scope: String) {
@@ -273,14 +291,14 @@ class SettingsManager(
     // --- Accounts ---
 
     fun getAccounts(): List<AccountUser> {
-        val raw = rootStore.getStringOrNull(ACCOUNTS_KEY) ?: return emptyList()
+        val raw = authStore.getStringOrNull(ACCOUNTS_KEY) ?: return emptyList()
         return runCatching { json.decodeFromString<List<AccountUser>>(raw) }
-            .onFailure { KurozoraLogger.error("[SettingsManager]", "Failed to deserialize accounts", it) }
+            .onFailure { KurozoraLogger.error("[SettingsManager]", "Failed to decode saved accounts list") }
             .getOrDefault(emptyList())
     }
 
     private fun putAccounts(accounts: List<AccountUser>) {
-        rootStore.putString(ACCOUNTS_KEY, json.encodeToString(accounts))
+        authStore.putString(ACCOUNTS_KEY, json.encodeToString(accounts))
     }
 
     fun addOrUpdateAccount(account: AccountUser) {
@@ -317,6 +335,9 @@ class SettingsManager(
 
     fun clearAll() {
         rootStore.clear()
+        if (authStore !== rootStore) {
+            authStore.clear()
+        }
         accountFlows.values.forEach { account -> account.values.forEach { it.value = null } }
         accountFlows.clear()
         _activeScope.value = GUEST_SCOPE
@@ -412,7 +433,7 @@ class SettingsManager(
         writeScoped(PREFERRED_TIMEZONE_KEY, timezone)
     }
 
-    fun getPreferredTvRating(): String? = readScoped(PREFERRED_TV_RATING_KEY)
+    fun getPreferredTvRating(): String = readScoped(PREFERRED_TV_RATING_KEY) ?: DEFAULT_TV_RATING
 
     fun setPreferredTvRating(tvRating: String) {
         writeScoped(PREFERRED_TV_RATING_KEY, tvRating)
@@ -628,6 +649,29 @@ class SettingsManager(
 
     fun setScheduledReminderCount(count: Int) {
         writeScoped(PREF_SCHEDULED_REMINDER_COUNT, count.coerceAtLeast(0).toString())
+    }
+
+    // --- Root-Level Device Preferences (survive account switches & Process Death) ---
+
+    fun isCrashReportingEnabled(): Boolean {
+        val raw = rootStore.getStringOrNull(PREF_CRASH_REPORTING_ENABLED) ?: return true
+        return raw.equals("true", ignoreCase = true) || raw == "1"
+    }
+
+    fun setCrashReportingEnabled(enabled: Boolean) {
+        rootStore.putString(PREF_CRASH_REPORTING_ENABLED, if (enabled) "true" else "false")
+    }
+
+    fun getPendingLauncherIconId(): String? =
+        rootStore.getStringOrNull(PREF_PENDING_LAUNCHER_ICON_ID)?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun setPendingLauncherIconId(iconId: String?) {
+        val clean = iconId?.trim()
+        if (clean.isNullOrEmpty()) {
+            rootStore.remove(PREF_PENDING_LAUNCHER_ICON_ID)
+        } else {
+            rootStore.putString(PREF_PENDING_LAUNCHER_ICON_ID, clean)
+        }
     }
 
     /**

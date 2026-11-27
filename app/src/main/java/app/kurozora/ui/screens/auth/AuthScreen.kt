@@ -38,12 +38,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.util.ExternalLinkUtils
@@ -261,6 +267,49 @@ fun AuthScreen(
                             fontWeight = FontWeight.Bold,
                         )
                     }
+
+                    val termsLabel = stringResource(R.string.settings_about_terms_of_use)
+                    val privacyLabel = stringResource(R.string.settings_about_privacy_policy)
+                    val legalNoticeTemplate = stringResource(R.string.auth_signup_legal_notice, termsLabel, privacyLabel)
+                    val linkStyles = TextLinkStyles(
+                        style = SpanStyle(
+                            color = colors.tint,
+                            fontWeight = FontWeight.SemiBold,
+                            textDecoration = TextDecoration.Underline,
+                        )
+                    )
+                    val legalAnnotated = buildAnnotatedString {
+                        val termsIdx = legalNoticeTemplate.indexOf(termsLabel)
+                        val privacyIdx = legalNoticeTemplate.indexOf(privacyLabel)
+                        if (termsIdx >= 0 && privacyIdx >= 0) {
+                            val firstIsTerms = termsIdx <= privacyIdx
+                            val firstIdx = if (firstIsTerms) termsIdx else privacyIdx
+                            val firstText = if (firstIsTerms) termsLabel else privacyLabel
+                            val firstRoute = if (firstIsTerms) "/legal/terms-of-use" else "/legal/privacy-policy"
+                            val secondIdx = if (firstIsTerms) privacyIdx else termsIdx
+                            val secondText = if (firstIsTerms) privacyLabel else termsLabel
+                            val secondRoute = if (firstIsTerms) "/legal/privacy-policy" else "/legal/terms-of-use"
+
+                            append(legalNoticeTemplate.substring(0, firstIdx))
+                            withLink(LinkAnnotation.Clickable(tag = firstRoute, styles = linkStyles) { appState.navigate(firstRoute) }) {
+                                append(firstText)
+                            }
+                            append(legalNoticeTemplate.substring(firstIdx + firstText.length, secondIdx))
+                            withLink(LinkAnnotation.Clickable(tag = secondRoute, styles = linkStyles) { appState.navigate(secondRoute) }) {
+                                append(secondText)
+                            }
+                            append(legalNoticeTemplate.substring(secondIdx + secondText.length))
+                        } else {
+                            append(legalNoticeTemplate)
+                        }
+                    }
+                    Text(
+                        text = legalAnnotated,
+                        color = colors.textSecondary,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        textAlign = TextAlign.Center,
+                    )
 
                     Text(
                         text = stringResource(R.string.auth_switch_to_sign_in),

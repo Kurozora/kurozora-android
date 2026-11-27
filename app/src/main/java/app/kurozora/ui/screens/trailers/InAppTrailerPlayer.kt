@@ -156,8 +156,9 @@ fun buildYouTubeWatchUrl(videoId: String): String =
     "https://www.youtube.com/watch?v=$videoId"
 
 internal fun buildYouTubeEmbedHtml(videoId: String, autoPlay: Boolean = true): String {
+    val safeId = extractYouTubeVideoId(videoId)?.takeIf { YOUTUBE_ID_REGEX.matches(it) } ?: return ""
     val autoPlayFlag = if (autoPlay) 1 else 0
-    val embedUrl = "https://www.youtube-nocookie.com/embed/$videoId" +
+    val embedUrl = "https://www.youtube-nocookie.com/embed/$safeId" +
         "?autoplay=$autoPlayFlag&playsinline=1&rel=0&modestbranding=1"
     return """
         <!DOCTYPE html>
@@ -442,10 +443,12 @@ private fun ActiveYouTubeWebViewPlayer(
                 settings.apply {
                     javaScriptEnabled = true
                     domStorageEnabled = true
+                    allowFileAccess = false
+                    allowContentAccess = false
                     mediaPlaybackRequiresUserGesture = false
                     loadWithOverviewMode = true
                     useWideViewPort = true
-                    mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 }
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(
@@ -453,7 +456,7 @@ private fun ActiveYouTubeWebViewPlayer(
                         request: WebResourceRequest?,
                     ): Boolean {
                         val uri = request?.url ?: return false
-                        if (isInlineAllowedHost(uri.host)) return false
+                        if (uri.scheme.equals("https", ignoreCase = true) && isInlineAllowedHost(uri.host)) return false
                         ExternalLinkUtils.openExternalUrl(viewContext, uri.toString())
                         return true
                     }

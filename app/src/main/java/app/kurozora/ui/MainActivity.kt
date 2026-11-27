@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.kurozora.core.i18n.AppLocaleManager
 import app.kurozora.core.navigation.DeepLinkBus
+import app.kurozora.core.navigation.KurozoraDeepLinkParser
 import app.kurozora.ui.screens.main.MainScreen
 import org.koin.core.context.GlobalContext
 
@@ -54,8 +55,10 @@ class MainActivity : ComponentActivity() {
         val bus = GlobalContext.getOrNull()?.get<DeepLinkBus>() ?: return
         val internalRoute = incoming.getStringExtra(EXTRA_DEEP_LINK_ROUTE)
         if (!internalRoute.isNullOrBlank()) {
-            bus.emitRoute(internalRoute)
             incoming.removeExtra(EXTRA_DEEP_LINK_ROUTE)
+            if (isTrustedInternalRoute(internalRoute)) {
+                bus.emitRoute(internalRoute)
+            }
             return
         }
         if (incoming.action == Intent.ACTION_VIEW) {
@@ -68,5 +71,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_DEEP_LINK_ROUTE = "app.kurozora.extra.DEEP_LINK_ROUTE"
+
+        fun isTrustedInternalRoute(route: String): Boolean =
+            KurozoraDeepLinkParser.isTrustedInternalRoute(route)
     }
 }

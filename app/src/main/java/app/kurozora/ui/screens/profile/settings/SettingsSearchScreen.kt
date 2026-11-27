@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -666,6 +667,16 @@ fun buildSettingsSearchIndex(
     // 8. Advanced
     add(
         SettingsSearchResult(
+            key = SettingsPrefKeys.ADVANCED_CRASH_REPORTING,
+            title = "Crash Reporting",
+            subtitle = "Send anonymous crash diagnostics without personal data to help fix bugs",
+            category = SettingsCategory.ADVANCED,
+            groupTitle = "Advanced",
+            keywords = listOf("crash", "sentry", "diagnostics", "reporting", "errors", "privacy", "telemetry"),
+        )
+    )
+    add(
+        SettingsSearchResult(
             key = SettingsPrefKeys.ADVANCED_LOG_LEVEL,
             title = "SDK Log Level",
             subtitle = "Set minimum KurozoraKit log verbosity captured in memory",
@@ -938,7 +949,7 @@ fun SettingsSearchScreen(
 ) {
     val colors = LocalKurozoraColors.current
     val focusRequester = remember { FocusRequester() }
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     val searchIndex = remember(isAuthenticated) { buildSettingsSearchIndex(isAuthenticated) }
     val localizedCategoryTitles = SettingsCategory.entries.associateWith { it.localizedTitle() }
     val results = remember(searchIndex, query, localizedCategoryTitles) {

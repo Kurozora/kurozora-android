@@ -61,6 +61,14 @@ val ParentalGuideReportReasons = listOf(
     "Other"
 )
 
+val UserReportReasons = listOf(
+    "Spam or advertising",
+    "Hate, harassment or threats",
+    "Inappropriate content",
+    "Impersonation or fake account",
+    "Something else"
+)
+
 /**
  * `ReportReviewModal` (`#review-report`) forwarding both `reason` and `details` to the SDK
  * and surfacing real API errors inline without faking success.
@@ -241,6 +249,7 @@ private fun localizedReportReason(canonicalReason: String): String = when (canon
     "Unauthorized links" -> stringResource(R.string.report_reason_links)
     "Hate, harassment or threats" -> stringResource(R.string.report_reason_hate)
     "Inappropriate content" -> stringResource(R.string.report_reason_inappropriate_content)
+    "Impersonation or fake account" -> stringResource(R.string.report_reason_impersonation)
     "Something else" -> stringResource(R.string.report_reason_something_else)
     "Inaccurate" -> stringResource(R.string.report_pg_inaccurate)
     "Unmarked spoiler" -> stringResource(R.string.report_pg_spoiler)
@@ -248,4 +257,83 @@ private fun localizedReportReason(canonicalReason: String): String = when (canon
     "Inappropriate" -> stringResource(R.string.report_pg_inappropriate)
     "Other" -> stringResource(R.string.report_pg_other)
     else -> canonicalReason
+}
+
+/**
+ * Reusable confirmation dialog for blocking a user directly from feed posts, reviews, or profiles.
+ */
+@Composable
+fun BlockUserConfirmationDialog(
+    username: String,
+    isBlocking: Boolean = false,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    val safeName = username.ifBlank { stringResource(R.string.member_fallback_name) }
+    Dialog(onDismissRequest = { if (!isBlocking) onDismiss() }) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(KurozoraDimens.ShapeLg)
+                .background(colors.bgPrimary)
+                .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeLg)
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.block_user_dialog_title, safeName),
+                    color = colors.textPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = stringResource(R.string.block_user_dialog_desc, safeName),
+                    color = colors.textSecondary,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.bgSecondary)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(KurozoraDimens.ShapeMd)
+                        .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
+                        .clickable(enabled = !isBlocking, onClick = onDismiss)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        color = colors.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(KurozoraDimens.ShapeMd)
+                        .background(if (isBlocking) colors.dangerRed.copy(alpha = 0.55f) else colors.dangerRed)
+                        .clickable(enabled = !isBlocking, onClick = onConfirm)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = if (isBlocking) stringResource(R.string.action_submitting) else stringResource(R.string.action_block),
+                        color = androidx.compose.ui.graphics.Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
 }

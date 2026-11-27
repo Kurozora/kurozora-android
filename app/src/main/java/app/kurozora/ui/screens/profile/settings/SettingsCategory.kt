@@ -221,6 +221,7 @@ object SettingsPrefKeys {
     const val DATA_TRANSLATION_MODELS = "data_translation_models"
 
     // 8. Advanced
+    const val ADVANCED_CRASH_REPORTING = "advanced_crash_reporting"
     const val ADVANCED_LOG_LEVEL = "advanced_log_level"
     const val ADVANCED_SHARE_LOGS = "advanced_share_logs"
     const val ADVANCED_CLEAR_LOGS = "advanced_clear_logs"

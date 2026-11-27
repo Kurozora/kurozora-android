@@ -122,3 +122,15 @@
 -keepclassmembers class app.kurozora.ui.components.InAppYouTubeMusicPlayer* {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# ------------------------------------------------------------------------------
+# 7. Sentry Crash Reporting & App Enums
+# ------------------------------------------------------------------------------
+-keepattributes LineNumberTable,SourceFile
+-dontwarn io.sentry.**
+-keep class io.sentry.** { *; }
+-keep class * implements io.sentry.Integration { *; }
+-keepclassmembers enum app.kurozora.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

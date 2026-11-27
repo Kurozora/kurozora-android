@@ -1068,4 +1068,21 @@
     <string name="settings_browse_display_group">Görünüm Varsayılanları</string>
     <string name="settings_browse_default_view_mode">Varsayılan Keşfet Kart Görünümü</string>
     <string name="settings_browse_grid_columns">Varsayılan Keşfet Izgara Sütunları</string>
+    <!-- Content Safety, UGC Moderation & Diagnostics -->
+    <string name="auth_signup_legal_notice">Hesap oluşturarak %1$s ve %2$s belgelerimizi kabul etmiş olursunuz.</string>
+    <string name="child_web_info_title">Yönetilen ve Aile Hesapları</string>
+    <string name="child_web_info_desc">Aile gizliliğini korumak için çocuk ve yönetilen hesaplar bu uygulama yerine doğrudan Kurozora Web üzerinden oluşturulur ve yönetilir.</string>
+    <string name="block_user_dialog_title">%1$s engellensin mi?</string>
+    <string name="block_user_dialog_desc">%1$s adlı kullanıcının gönderilerini veya incelemelerini artık görmeyeceksiniz. Engeli istediğiniz zaman Ayarlar &gt; Engellenen Hesaplar bölümünden kaldırabilirsiniz.</string>
+    <string name="block_user_success">%1$s engellendi. İçerikleri gizlendi.</string>
+    <string name="profile_report_user">Kullanıcıyı Bildir</string>
+    <string name="profile_report_user_title">%1$s Kullanıcısını Bildir</string>
+    <string name="profile_report_user_email_opened">Bildirimi Kurozora Destek ekibine göndermek için e-posta uygulamanız açıldı.</string>
+    <string name="profile_report_user_email_failed">E-posta uygulaması bulunamadı. Lütfen bildiriminizi kullanıcının adı ve gerekçesiyle support@kurozora.app adresine gönderin.</string>
+    <string name="report_reason_impersonation">Taklit veya sahte hesap</string>
+    <string name="feed_report_post_title">Gönderiyi Bildir</string>
+    <string name="feed_report_submitted">Bildirim gönderildi. Kurozora’yı güvende tutmaya yardımcı olduğunuz için teşekkürler.</string>
+    <string name="settings_crash_reporting">Çökme Bildirimi</string>
+    <string name="settings_crash_reporting_sub">Hataları gidermeye yardımcı olmak için kişisel veriler olmadan anonim çökme tanılama verileri gönder</string>
+    <string name="settings_file_too_large">Seçilen dosya çok büyük (en fazla %1$d MB).</string>
 </resources>

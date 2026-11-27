@@ -1,8 +1,24 @@
 # Copy these optional keys into your local.properties when switching from built-in Mock Mode
 # to the live Kurozora API v1 (https://api.kurozora.app/v1).
 #
-# By default (when KUROZORA_API_KEY is omitted or blank), the app runs on kurozorakit-android's
+# By default (when KUROZORA_API_KEY is omitted or blank), debug builds run on kurozorakit-android's
 # built-in stateful offline Mock Mode across all 27 repositories.
+# Release builds require KUROZORA_API_KEY (via env var or local.properties) and KUROZORA_USE_MOCK=false.
 #
+# All properties below can also be provided via environment variables with the same names
+# (environment variables take precedence over local.properties).
+#
+# API configuration
 # KUROZORA_API_KEY=your_kurozora_api_key_here
 # KUROZORA_USE_MOCK=false
+# Optional: override X-Client-ID / User-Agent bundle ID if your API key is registered to a different ID than applicationId
+# KUROZORA_API_APP_ID=app.kurozora.android
+#
+# Optional crash reporting (Sentry Android SDK; disabled when omitted or blank)
+# SENTRY_DSN=https://examplePublicKey@o0.ingest.sentry.io/0
+#
+# Optional release signing (or pass via CI environment variables / GitHub Secrets)
+# KUROZORA_KEYSTORE_PATH=/path/to/kurozora-release.jks
+# KUROZORA_KEYSTORE_PASSWORD=your_keystore_password_here
+# KUROZORA_KEY_ALIAS=your_key_alias_here
+# KUROZORA_KEY_PASSWORD=your_key_password_here

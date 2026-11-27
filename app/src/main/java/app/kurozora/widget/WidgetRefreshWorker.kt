@@ -196,8 +196,9 @@ object WidgetSyncBridge {
     fun onRemindersLoaded(
         shows: List<Show>,
         isAuthenticated: Boolean,
+        contextOverride: Context? = null,
     ) {
-        val context = resolveAndroidContext() ?: return
+        val context = contextOverride ?: resolveAndroidContext() ?: return
         bridgeScope.launch {
             runCatching {
                 WidgetSnapshotStore(context).updateUpNextReminders(

@@ -31,6 +31,15 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
+ * Returns `true` ONLY when the user is signed in AND has explicitly opted into the `R18+`
+ * TV rating preference. Used to gate the "NSFW Only" search filter option for Google Play compliance.
+ */
+fun canShowNsfwFilter(
+    isAuthenticated: Boolean,
+    selectedTvRating: String,
+): Boolean = isAuthenticated && selectedTvRating.trim().startsWith("R18+", ignoreCase = true)
+
+/**
  * Converts a synchronous [TriState] selection map into an SDK [FilterValue]
  * containing comma-separated include/exclude IDs, or `null` when nothing is selected.
  */
@@ -369,6 +378,19 @@ data class SearchFilterSet(
         KKSearchType.studios -> studio.toSdkFilter(forLibrary)
         KKSearchType.songs, KKSearchType.users, null -> null
     }
+
+    fun sanitizedForNsfwAccess(allowNsfwFilter: Boolean): SearchFilterSet =
+        if (allowNsfwFilter) {
+            this
+        } else {
+            copy(
+                show = if (show.isNSFW == true) show.copy(isNSFW = null) else show,
+                literature = if (literature.isNSFW == true) literature.copy(isNSFW = null) else literature,
+                game = if (game.isNSFW == true) game.copy(isNSFW = null) else game,
+                episode = if (episode.isNSFW == true) episode.copy(isNSFW = null) else episode,
+                studio = if (studio.isNSFW == true) studio.copy(isNSFW = null) else studio,
+            )
+        }
 
     fun resetFor(type: KKSearchType?): SearchFilterSet = when (type) {
         KKSearchType.shows -> copy(show = ShowFilterDraft())

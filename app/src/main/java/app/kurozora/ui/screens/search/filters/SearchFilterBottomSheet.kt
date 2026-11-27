@@ -79,6 +79,7 @@ fun SearchFilterBottomSheet(
     onApply: () -> Unit,
     onDismiss: () -> Unit,
     onSelectEntityType: (KKSearchType) -> Unit = {},
+    allowNsfwFilter: Boolean = false,
 ) {
     val colors = LocalKurozoraColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -176,6 +177,7 @@ fun SearchFilterBottomSheet(
                         ShowFilterContent(
                             draft = draft.show,
                             forLibrary = forLibrary,
+                            allowNsfwFilter = allowNsfwFilter,
                             onUpdate = { transform -> onUpdateDraft { it.copy(show = transform(it.show)) } }
                         )
                     }
@@ -184,6 +186,7 @@ fun SearchFilterBottomSheet(
                         LiteratureFilterContent(
                             draft = draft.literature,
                             forLibrary = forLibrary,
+                            allowNsfwFilter = allowNsfwFilter,
                             onUpdate = { transform -> onUpdateDraft { it.copy(literature = transform(it.literature)) } }
                         )
                     }
@@ -191,12 +194,14 @@ fun SearchFilterBottomSheet(
                         TriStateLegend()
                         GameFilterContent(
                             draft = draft.game,
+                            allowNsfwFilter = allowNsfwFilter,
                             onUpdate = { transform -> onUpdateDraft { it.copy(game = transform(it.game)) } }
                         )
                     }
                     KKSearchType.episodes -> {
                         EpisodeFilterContent(
                             draft = draft.episode,
+                            allowNsfwFilter = allowNsfwFilter,
                             onUpdate = { transform -> onUpdateDraft { it.copy(episode = transform(it.episode)) } }
                         )
                     }
@@ -217,6 +222,7 @@ fun SearchFilterBottomSheet(
                     KKSearchType.studios -> {
                         StudioFilterContent(
                             draft = draft.studio,
+                            allowNsfwFilter = allowNsfwFilter,
                             onUpdate = { transform -> onUpdateDraft { it.copy(studio = transform(it.studio)) } }
                         )
                     }
@@ -354,6 +360,7 @@ private fun TriStateLegend() {
 private fun ShowFilterContent(
     draft: ShowFilterDraft,
     forLibrary: Boolean,
+    allowNsfwFilter: Boolean,
     onUpdate: ((ShowFilterDraft) -> ShowFilterDraft) -> Unit,
 ) {
     if (forLibrary) {
@@ -425,10 +432,11 @@ private fun ShowFilterContent(
     )
     NullableBooleanFilterRow(
         title = "NSFW Content",
-        value = draft.isNSFW,
+        value = if (allowNsfwFilter) draft.isNSFW else draft.isNSFW?.takeIf { !it },
         trueLabel = "NSFW Only",
         falseLabel = "Safe Only",
-        onValueChange = { next -> onUpdate { it.copy(isNSFW = next) } }
+        showTrueOption = allowNsfwFilter,
+        onValueChange = { next -> onUpdate { it.copy(isNSFW = if (!allowNsfwFilter && next == true) null else next) } }
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         NumericFilterField(
@@ -450,6 +458,7 @@ private fun ShowFilterContent(
 private fun LiteratureFilterContent(
     draft: LiteratureFilterDraft,
     forLibrary: Boolean,
+    allowNsfwFilter: Boolean,
     onUpdate: ((LiteratureFilterDraft) -> LiteratureFilterDraft) -> Unit,
 ) {
     if (forLibrary) {
@@ -498,16 +507,18 @@ private fun LiteratureFilterContent(
     )
     NullableBooleanFilterRow(
         title = "NSFW Content",
-        value = draft.isNSFW,
+        value = if (allowNsfwFilter) draft.isNSFW else draft.isNSFW?.takeIf { !it },
         trueLabel = "NSFW Only",
         falseLabel = "Safe Only",
-        onValueChange = { next -> onUpdate { it.copy(isNSFW = next) } }
+        showTrueOption = allowNsfwFilter,
+        onValueChange = { next -> onUpdate { it.copy(isNSFW = if (!allowNsfwFilter && next == true) null else next) } }
     )
 }
 
 @Composable
 private fun GameFilterContent(
     draft: GameFilterDraft,
+    allowNsfwFilter: Boolean,
     onUpdate: ((GameFilterDraft) -> GameFilterDraft) -> Unit,
 ) {
     TriStateChipGroup(
@@ -547,16 +558,18 @@ private fun GameFilterContent(
     )
     NullableBooleanFilterRow(
         title = "NSFW Content",
-        value = draft.isNSFW,
+        value = if (allowNsfwFilter) draft.isNSFW else draft.isNSFW?.takeIf { !it },
         trueLabel = "NSFW Only",
         falseLabel = "Safe Only",
-        onValueChange = { next -> onUpdate { it.copy(isNSFW = next) } }
+        showTrueOption = allowNsfwFilter,
+        onValueChange = { next -> onUpdate { it.copy(isNSFW = if (!allowNsfwFilter && next == true) null else next) } }
     )
 }
 
 @Composable
 private fun EpisodeFilterContent(
     draft: EpisodeFilterDraft,
+    allowNsfwFilter: Boolean,
     onUpdate: ((EpisodeFilterDraft) -> EpisodeFilterDraft) -> Unit,
 ) {
     NullableBooleanFilterRow(
@@ -589,10 +602,11 @@ private fun EpisodeFilterContent(
     )
     NullableBooleanFilterRow(
         title = "NSFW Content",
-        value = draft.isNSFW,
+        value = if (allowNsfwFilter) draft.isNSFW else draft.isNSFW?.takeIf { !it },
         trueLabel = "NSFW Only",
         falseLabel = "Safe Only",
-        onValueChange = { next -> onUpdate { it.copy(isNSFW = next) } }
+        showTrueOption = allowNsfwFilter,
+        onValueChange = { next -> onUpdate { it.copy(isNSFW = if (!allowNsfwFilter && next == true) null else next) } }
     )
     MultiSelectChipGroup(
         title = "TV Rating",
@@ -668,6 +682,7 @@ private fun PersonFilterContent(
 @Composable
 private fun StudioFilterContent(
     draft: StudioFilterDraft,
+    allowNsfwFilter: Boolean,
     onUpdate: ((StudioFilterDraft) -> StudioFilterDraft) -> Unit,
 ) {
     MultiSelectChipGroup(
@@ -686,10 +701,11 @@ private fun StudioFilterContent(
     )
     NullableBooleanFilterRow(
         title = "NSFW Content",
-        value = draft.isNSFW,
+        value = if (allowNsfwFilter) draft.isNSFW else draft.isNSFW?.takeIf { !it },
         trueLabel = "NSFW Only",
         falseLabel = "Safe Only",
-        onValueChange = { next -> onUpdate { it.copy(isNSFW = next) } }
+        showTrueOption = allowNsfwFilter,
+        onValueChange = { next -> onUpdate { it.copy(isNSFW = if (!allowNsfwFilter && next == true) null else next) } }
     )
 }
 
@@ -861,8 +877,16 @@ private fun NullableBooleanFilterRow(
     trueLabel: String,
     falseLabel: String,
     onValueChange: (Boolean?) -> Unit,
+    showTrueOption: Boolean = true,
 ) {
     val colors = LocalKurozoraColors.current
+    val options = buildList {
+        add(null to "Any")
+        add(false to falseLabel)
+        if (showTrueOption) {
+            add(true to trueLabel)
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = title,
@@ -874,11 +898,7 @@ private fun NullableBooleanFilterRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf(
-                null to "Any",
-                false to falseLabel,
-                true to trueLabel,
-            ).forEach { (optionValue, label) ->
+            options.forEach { (optionValue, label) ->
                 val active = value == optionValue
                 Box(
                     modifier = Modifier

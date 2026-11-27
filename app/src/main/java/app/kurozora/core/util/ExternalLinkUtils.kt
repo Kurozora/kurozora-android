@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import app.kurozora.core.media.MusicStreamingService
+import app.kurozora.core.settings.AndroidAppIconManager
 import kurozorakit.data.models.song.Song
+import java.net.URI
 import java.net.URLEncoder
 
 /**
@@ -90,22 +92,57 @@ object ExternalLinkUtils {
         }
     }
 
-    fun normalizeWebUrl(rawUrl: String): String {
+    private val EXPLICIT_SCHEME_REGEX = Regex("""^([A-Za-z][A-Za-z0-9+.\-]*):""")
+    private val HOST_WITH_PORT_REGEX = Regex("""^[A-Za-z0-9.\-]+:\d+$""")
+
+    /**
+     * Pure-JVM URL sanitizer for outbound web intents.
+     * - Rejects control characters, CR/LF, null bytes, and backslashes.
+     * - Rejects any explicit non-`http`/`https` scheme (`javascript:`, `file:`, `content:`,
+     *   `intent:`, `tel:`, `data:`, etc.) instead of prepending `https://`.
+     * - Rejects URLs containing `userInfo` (`https://kurozora.app@evil.com`).
+     */
+    fun sanitizeExternalWebUrl(rawUrl: String): String? {
+        if (rawUrl.any { it.code <= 0x1F || it.code == 0x7F }) return null
         val trimmed = rawUrl.trim()
-        if (trimmed.isBlank()) return ""
-        return if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+        if (trimmed.isEmpty()) return null
+        if (trimmed.startsWith("//") || trimmed.contains('\\')) return null
+
+        val schemeMatch = EXPLICIT_SCHEME_REGEX.find(trimmed)
+        val candidate = if (schemeMatch != null) {
+            val scheme = schemeMatch.groupValues[1].lowercase()
+            if (scheme != "http" && scheme != "https") return null
+            if (!trimmed.startsWith("http://", ignoreCase = true) &&
+                !trimmed.startsWith("https://", ignoreCase = true)
+            ) {
+                return null
+            }
             trimmed
         } else {
+            val authority = trimmed.substringBefore('/').substringBefore('?').substringBefore('#')
+            if (authority.contains(':') && !HOST_WITH_PORT_REGEX.matches(authority)) {
+                return null
+            }
             "https://$trimmed"
         }
+
+        val parsed = runCatching { URI(candidate) }.getOrNull() ?: return null
+        val scheme = parsed.scheme?.lowercase() ?: return null
+        if (scheme != "http" && scheme != "https") return null
+        if (!parsed.rawUserInfo.isNullOrEmpty()) return null
+        val host = parsed.host?.trim().orEmpty()
+        if (host.isEmpty() || host.contains(' ')) return null
+        return candidate
     }
 
+    fun normalizeWebUrl(rawUrl: String): String = sanitizeExternalWebUrl(rawUrl).orEmpty()
+
     fun openExternalUrl(context: Context, rawUrl: String): Boolean {
-        val normalized = normalizeWebUrl(rawUrl)
-        if (normalized.isBlank()) return false
+        val sanitized = sanitizeExternalWebUrl(rawUrl) ?: return false
         return runCatching {
-            val uri = Uri.parse(normalized)
+            val uri = Uri.parse(sanitized)
             val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             val host = uri.host?.lowercase().orEmpty()
@@ -115,6 +152,7 @@ object ExternalLinkUtils {
                     intent.`package` = browserPackage
                 }
             }
+            AndroidAppIconManager.suppressNextBackgroundApply()
             context.startActivity(intent)
         }.isSuccess
     }
@@ -157,6 +195,7 @@ object ExternalLinkUtils {
             val chooser = Intent.createChooser(sendIntent, "Share ${title.ifBlank { "Link" }}").apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            AndroidAppIconManager.suppressNextBackgroundApply()
             context.startActivity(chooser)
         }.isSuccess
     }
@@ -175,6 +214,7 @@ object ExternalLinkUtils {
             val chooser = Intent.createChooser(sendIntent, title.ifBlank { "Share" }).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            AndroidAppIconManager.suppressNextBackgroundApply()
             context.startActivity(chooser)
         }.isSuccess
     }
@@ -196,7 +236,9 @@ object ExternalLinkUtils {
         subject: String = "",
         body: String = "",
     ): Boolean {
-        val cleanRecipient = recipient.trim()
+        val cleanRecipient = recipient
+            .replace(Regex("""[\r\n?&\u0000-\u001F\u007F]"""), "")
+            .trim()
         if (cleanRecipient.isBlank()) return false
         val encodedSubject = runCatching { URLEncoder.encode(subject.trim(), "UTF-8") }.getOrDefault(subject.trim())
         val encodedBody = runCatching { URLEncoder.encode(body.trim(), "UTF-8") }.getOrDefault(body.trim())
@@ -205,6 +247,7 @@ object ExternalLinkUtils {
             val intent = Intent(Intent.ACTION_SENDTO, mailtoUri).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            AndroidAppIconManager.suppressNextBackgroundApply()
             context.startActivity(intent)
         }.isSuccess
     }

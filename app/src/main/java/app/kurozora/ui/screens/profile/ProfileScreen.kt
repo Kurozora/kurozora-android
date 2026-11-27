@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.SwapVert
@@ -49,6 +50,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +60,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import java.util.Locale
 import androidx.compose.ui.text.TextStyle
@@ -66,6 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.core.util.currentAppLocale
 import app.kurozora.core.util.displayName
 import app.kurozora.core.util.formatNumber
@@ -74,6 +79,7 @@ import app.kurozora.core.util.labelFor
 import app.kurozora.core.util.localizedLabelFor
 import app.kurozora.core.util.localizedName
 import app.kurozora.core.util.parseHexColor
+import app.kurozora.core.util.toKitReportReason
 import app.kurozora.core.util.usableImageUrl
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
@@ -84,6 +90,7 @@ import app.kurozora.ui.components.KurozoraCircularPortrait
 import app.kurozora.ui.components.KurozoraGlobalFooter
 import app.kurozora.ui.components.KurozoraPullToRefreshBox
 import app.kurozora.ui.components.LibraryStatusTabStrip
+import app.kurozora.ui.components.LocalTopBannerState
 import app.kurozora.ui.components.MediaDisplayModeButton
 import app.kurozora.ui.components.PaginationFooter
 import app.kurozora.ui.components.SectionHeaderRow
@@ -97,11 +104,16 @@ import app.kurozora.ui.components.cards.FeedMessageCard
 import app.kurozora.ui.components.cards.GameCard
 import app.kurozora.ui.components.cards.LiteratureCard
 import app.kurozora.ui.components.cards.MediaCardViewMode
+import app.kurozora.ui.screens.detail.BlockUserConfirmationDialog
+import app.kurozora.ui.screens.detail.ReportReviewModal
+import app.kurozora.ui.screens.detail.UserReportReasons
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
 import kurozorakit.data.enums.KKLibrary
+import kurozorakit.data.models.feed.message.FeedMessage
 import kurozorakit.data.models.user.User
 
 private val AnimeFormatChips = listOf("ALL", "TV", "MOVIE", "OVA", "ONA", "SPECIAL", "MUSIC")
@@ -137,7 +149,13 @@ fun ProfileScreen(
     }
 
     val colors = LocalKurozoraColors.current
+    val resources = LocalResources.current
+    val topBannerState = LocalTopBannerState.current
+    val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
+    var reportingFeedMessage by remember { mutableStateOf<FeedMessage?>(null) }
+    var pendingBlockTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var isBlockingUser by remember { mutableStateOf(false) }
 
     if (state.isLoading && state.user == null) {
         ShimmerDetailBanner()
@@ -498,8 +516,7 @@ fun ProfileScreen(
 
                 item(key = "global_footer", span = { GridItemSpan(maxLineSpan) }, contentType = "global_footer") {
                     KurozoraGlobalFooter(
-                        onNavigate = { appState.navigate(it) },
-                        onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                        onNavigate = { appState.navigate(it) }
                     )
                 }
                 }
@@ -705,8 +722,7 @@ fun ProfileScreen(
 
                     item(key = "global_footer", span = { GridItemSpan(maxLineSpan) }, contentType = "global_footer") {
                         KurozoraGlobalFooter(
-                            onNavigate = { appState.navigate(it) },
-                            onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                            onNavigate = { appState.navigate(it) }
                         )
                     }
                 }
@@ -947,7 +963,11 @@ fun ProfileScreen(
                 }
 
                 // 7. Feed
-                if (state.feedMessages.isNotEmpty()) {
+                val visibleFeedMessages = state.feedMessages.filterNot { msg ->
+                    val authorId = msg.relationships.users.data.firstOrNull()?.id.orEmpty()
+                    authorId.isNotBlank() && appState.blockedUserIds[authorId] == true
+                }
+                if (visibleFeedMessages.isNotEmpty()) {
                     item(key = "ov_feed_header", contentType = "section_header") {
                         SectionHeaderRow(
                             title = stringResource(R.string.nav_feed),
@@ -956,34 +976,92 @@ fun ProfileScreen(
                         )
                     }
                     itemsIndexed(
-                        items = state.feedMessages,
+                        items = visibleFeedMessages,
                         key = { idx, msg -> "ov_feed_${msg.id}_$idx" },
                         contentType = { _, _ -> "feed_message" },
                     ) { _, msg ->
+                        val msgAuthorId = msg.relationships.users.data.firstOrNull()?.id.orEmpty()
+                        val isOwnMsg = isOwnProfile || (appState.isAuthenticated && appState.currentUserId.isNotBlank() && msgAuthorId == appState.currentUserId)
                         FeedMessageCard(
                             message = msg,
+                            isOwnMessage = isOwnMsg,
                             showSpoilersByDefault = appState.showSpoilersByDefault,
                             onOpenThread = { appState.navigate("/feed/${msg.id}") },
                             onAuthorClick = { authorId -> appState.navigate("/profile/$authorId") },
                             onReplyClick = { appState.navigate("/feed/${msg.id}") },
-                            onReshareClick = { appState.navigate("/feed") },
-                            onQuoteClick = { appState.navigate("/feed") },
-                            onHeartClick = { appState.navigate("/feed") },
+                            onReshareClick = { appState.navigate("/feed/${msg.id}") },
+                            onQuoteClick = { appState.navigate("/feed/${msg.id}") },
+                            onHeartClick = { appState.navigate("/feed/${msg.id}") },
                             onShareClick = { appState.activeShareUrl = "$displayName’s Post" to "https://kurozora.app/feed/${msg.id}" },
-                            onReportClick = { appState.presentAlert("Report", "Flagged post #${msg.id}.") }
+                            onReportClick = {
+                                if (appState.requireAuth("report feed messages")) {
+                                    reportingFeedMessage = msg
+                                }
+                            },
+                            onBlockUser = if (!isOwnMsg && appState.isAuthenticated) {
+                                { targetUserId, targetUsername ->
+                                    pendingBlockTarget = targetUserId to targetUsername
+                                }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
 
                 item(key = "global_footer", contentType = "global_footer") {
                     KurozoraGlobalFooter(
-                        onNavigate = { appState.navigate(it) },
-                        onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                        onNavigate = { appState.navigate(it) }
                     )
                 }
             }
         }
     }
+    }
+
+    reportingFeedMessage?.let { targetMsg ->
+        val authorName = targetMsg.relationships.users.data.firstOrNull()?.attributes?.username
+            ?: displayName
+        ReportReviewModal(
+            authorDisplayName = authorName,
+            title = stringResource(R.string.feed_report_post_title),
+            onDismiss = { reportingFeedMessage = null },
+            onSubmit = { reason, details ->
+                val err = viewModel.reportFeedMessage(
+                    messageId = targetMsg.id,
+                    reason = reason.toKitReportReason(),
+                    details = details,
+                )
+                if (err == null) {
+                    topBannerState?.showSuccess(resources.getString(R.string.feed_report_submitted))
+                }
+                err
+            },
+        )
+    }
+
+    pendingBlockTarget?.let { (targetUserId, targetUsername) ->
+        BlockUserConfirmationDialog(
+            username = targetUsername,
+            isBlocking = isBlockingUser,
+            onDismiss = { pendingBlockTarget = null },
+            onConfirm = {
+                isBlockingUser = true
+                scope.launch {
+                    val err = appState.blockUser(targetUserId)
+                    isBlockingUser = false
+                    pendingBlockTarget = null
+                    if (err == null) {
+                        viewModel.removeFeedMessagesByAuthor(targetUserId)
+                        topBannerState?.showSuccess(
+                            resources.getString(R.string.block_user_success, targetUsername)
+                        )
+                    } else {
+                        topBannerState?.showError(err)
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -1041,6 +1119,9 @@ private fun ProfileHeader(
     viewModel: ProfileViewModel,
 ) {
     val colors = LocalKurozoraColors.current
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val topBannerState = LocalTopBannerState.current
     val attrs = user.attributes
     val bannerColor = parseHexColor(attrs.banner?.backgroundColor, Color(0xFFFF9300))
     val avatarColor = parseHexColor(attrs.profile?.backgroundColor, Color(0xFF9CA3AF))
@@ -1048,6 +1129,7 @@ private fun ProfileHeader(
     val avatarUrl = attrs.profile.usableImageUrl()
     val isOnline = attrs.activityStatus.equals("Online", ignoreCase = true)
     var isProfileMoreMenuOpen by remember { mutableStateOf(false) }
+    var isReportUserModalOpen by remember { mutableStateOf(false) }
     val haptics = rememberKurozoraHaptics()
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -1111,6 +1193,27 @@ private fun ProfileHeader(
                                 }
                             )
                         } else {
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(Icons.Default.Flag, contentDescription = null, tint = colors.dangerRed, modifier = Modifier.size(16.dp))
+                                        Text(
+                                            stringResource(R.string.profile_report_user),
+                                            color = colors.dangerRed,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    isProfileMoreMenuOpen = false
+                                    if (appState.requireAuth("report $displayName")) {
+                                        isReportUserModalOpen = true
+                                    }
+                                }
+                            )
                             DropdownMenuItem(
                                 text = {
                                     Row(
@@ -1327,6 +1430,44 @@ private fun ProfileHeader(
         }
 
         HorizontalDivider(color = colors.borderPrimary)
+    }
+
+    if (isReportUserModalOpen) {
+        ReportReviewModal(
+            authorDisplayName = displayName,
+            title = stringResource(R.string.profile_report_user_title, displayName),
+            reasons = UserReportReasons,
+            onDismiss = { isReportUserModalOpen = false },
+            onSubmit = { reason, details ->
+                val userHandle = attrs.slug.ifBlank { displayName }
+                val subject = "User Report: @$userHandle (ID: ${user.id}) — $reason"
+                val body = buildString {
+                    appendLine("Reported User: $displayName (@$userHandle)")
+                    appendLine("User ID: ${user.id}")
+                    appendLine("Profile URL: https://kurozora.app/profile/${attrs.slug.ifBlank { user.id }}")
+                    appendLine("Reason: $reason")
+                    if (details.isNotBlank()) {
+                        appendLine()
+                        appendLine("Additional Details:")
+                        appendLine(details)
+                    }
+                }
+                val opened = ExternalLinkUtils.openEmailComposer(
+                    context = context,
+                    recipient = "support@kurozora.app",
+                    subject = subject,
+                    body = body,
+                )
+                if (opened) {
+                    topBannerState?.showSuccess(
+                        resources.getString(R.string.profile_report_user_email_opened)
+                    )
+                    null
+                } else {
+                    resources.getString(R.string.profile_report_user_email_failed)
+                }
+            },
+        )
     }
 }
 

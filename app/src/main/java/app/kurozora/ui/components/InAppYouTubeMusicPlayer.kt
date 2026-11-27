@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -38,6 +39,7 @@ import app.kurozora.ui.screens.trailers.extractYouTubeVideoId
 
 private const val YOUTUBE_MUSIC_BASE_URL = "https://kurozora.app"
 private const val YOUTUBE_BRIDGE_NAME = "KurozoraYtBridge"
+private val YOUTUBE_MUSIC_VIDEO_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
 
 private fun isAllowedMusicIframeHost(host: String?): Boolean {
     val normalized = host?.lowercase()?.removePrefix("www.")?.removePrefix("m.") ?: return false
@@ -52,10 +54,14 @@ private fun isAllowedMusicIframeHost(host: String?): Boolean {
 
 /**
  * Pure JVM-testable sanitizer for raw YouTube video IDs / URLs before injecting into HTML.
+ * Enforces the strict 11-character YouTube ID regex (`^[A-Za-z0-9_-]{11}$`).
  */
 internal fun sanitizeYouTubeMusicVideoId(rawVideoId: String): String {
-    extractYouTubeVideoId(rawVideoId)?.let { return it }
-    return rawVideoId.trim().filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+    extractYouTubeVideoId(rawVideoId)
+        ?.takeIf { YOUTUBE_MUSIC_VIDEO_ID_REGEX.matches(it) }
+        ?.let { return it }
+    val trimmed = rawVideoId.trim()
+    return if (YOUTUBE_MUSIC_VIDEO_ID_REGEX.matches(trimmed)) trimmed else ""
 }
 
 /**
@@ -73,6 +79,7 @@ internal fun buildYouTubeMusicIframeHtml(
     autoPlay: Boolean = true,
 ): String {
     val safeId = sanitizeYouTubeMusicVideoId(videoId)
+    if (!YOUTUBE_MUSIC_VIDEO_ID_REGEX.matches(safeId)) return ""
     val autoPlayFlag = if (autoPlay) 1 else 0
     return """
         <!DOCTYPE html>
@@ -234,6 +241,10 @@ class KurozoraYtBridge(
     }
 }
 
+private fun attachYouTubeBridge(webView: WebView, bridge: KurozoraYtBridge) {
+    webView.addJavascriptInterface(bridge, YOUTUBE_BRIDGE_NAME)
+}
+
 /**
  * Google Play Store & YouTube API Services ToS-compliant visible 16:9 in-app YouTube video player.
  *
@@ -261,7 +272,7 @@ fun InAppYouTubeMusicPlayer(
     val latestOnUpdate = rememberUpdatedState(onPlaybackUpdate)
     val latestOnError = rememberUpdatedState(onPlayerError)
 
-    val bridge = remember(safeVideoId) {
+    val bridge: KurozoraYtBridge = remember(safeVideoId) {
         KurozoraYtBridge(
             onUpdate = { pos, dur, playing ->
                 lastKnownPositionMs[0] = pos
@@ -329,61 +340,51 @@ fun InAppYouTubeMusicPlayer(
         contentAlignment = Alignment.Center,
     ) {
         if (safeVideoId.isNotBlank()) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { viewContext ->
-                    WebView(viewContext).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                        )
-                        setBackgroundColor(AndroidColor.BLACK)
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            mediaPlaybackRequiresUserGesture = false
-                            loadWithOverviewMode = true
-                            useWideViewPort = true
-                            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                        }
-                        addJavascriptInterface(bridge, YOUTUBE_BRIDGE_NAME)
-                        webChromeClient = WebChromeClient()
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(
-                                view: WebView?,
-                                request: WebResourceRequest?,
-                            ): Boolean {
-                                val uri = request?.url ?: return false
-                                if (isAllowedMusicIframeHost(uri.host)) return false
-                                ExternalLinkUtils.openExternalUrl(viewContext, uri.toString())
-                                return true
+            key(safeVideoId) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { viewContext ->
+                        WebView(viewContext).apply {
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                            )
+                            setBackgroundColor(AndroidColor.BLACK)
+                            settings.apply {
+                                javaScriptEnabled = true
+                                domStorageEnabled = true
+                                allowFileAccess = false
+                                allowContentAccess = false
+                                mediaPlaybackRequiresUserGesture = false
+                                loadWithOverviewMode = true
+                                useWideViewPort = true
+                                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             }
+                            attachYouTubeBridge(this, bridge)
+                            webChromeClient = WebChromeClient()
+                            webViewClient = object : WebViewClient() {
+                                override fun shouldOverrideUrlLoading(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                ): Boolean {
+                                    val uri = request?.url ?: return false
+                                    if (uri.scheme.equals("https", ignoreCase = true) && isAllowedMusicIframeHost(uri.host)) {
+                                        return false
+                                    }
+                                    ExternalLinkUtils.openExternalUrl(viewContext, uri.toString())
+                                    return true
+                                }
+                            }
+                            tag = safeVideoId
+                            webViewHolder[0] = this
+                            loadDataWithBaseURL("https://kurozora.app", buildYouTubeMusicIframeHtml(videoId = safeVideoId, autoPlay = autoPlay), "text/html", "utf-8", null)
                         }
-                        tag = safeVideoId
-                        webViewHolder[0] = this
-                        loadDataWithBaseURL(
-                            "https://kurozora.app",
-                            buildYouTubeMusicIframeHtml(videoId = safeVideoId, autoPlay = autoPlay),
-                            "text/html",
-                            "utf-8",
-                            null,
-                        )
-                    }
-                },
-                update = { webView ->
-                    webViewHolder[0] = webView
-                    if (webView.tag != safeVideoId) {
-                        webView.tag = safeVideoId
-                        webView.loadDataWithBaseURL(
-                            "https://kurozora.app",
-                            buildYouTubeMusicIframeHtml(videoId = safeVideoId, autoPlay = autoPlay),
-                            "text/html",
-                            "utf-8",
-                            null,
-                        )
-                    }
-                },
-            )
+                    },
+                    update = { webView ->
+                        webViewHolder[0] = webView
+                    },
+                )
+            }
         }
     }
 }

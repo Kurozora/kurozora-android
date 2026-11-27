@@ -336,8 +336,7 @@ fun ProfileAchievementsScreen(
         item(key = "ach_global_footer", span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 KurozoraGlobalFooter(
-                    onNavigate = { appState.navigate(it) },
-                    onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                    onNavigate = { appState.navigate(it) }
                 )
                 Spacer(modifier = Modifier.height(76.dp))
             }

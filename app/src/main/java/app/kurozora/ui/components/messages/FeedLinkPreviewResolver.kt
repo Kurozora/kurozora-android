@@ -18,13 +18,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Dns
+import okhttp3.Interceptor
+import okhttp3.Response
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.InetAddress
 import java.net.URI
+import java.net.UnknownHostException
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 
 private const val MAX_HTML_HEAD_BYTES = 65_536
 private const val MAX_CACHE_ENTRIES = 200
+private const val MAX_PREVIEW_REDIRECTS = 3
 private const val PREVIEW_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
@@ -220,6 +227,131 @@ fun parseOpenGraphHtml(html: String, baseUrl: String): OpenGraphMetadata {
 }
 
 /**
+ * Pure JVM-testable SSRF guard returning `true` ONLY for globally routable public IPv4/IPv6
+ * addresses. Rejects loopback, link-local (cloud metadata `169.254.169.254`), RFC1918 private,
+ * CGNAT (`100.64.0.0/10`), benchmarking (`198.18.0.0/15`), reserved (`0.0.0.0/8`, `192.0.0.0/24`,
+ * `240.0.0.0/4`), multicast, IPv6 ULA (`fc00::/7`), and IPv4-mapped IPv6 (`::ffff:x.x.x.x`).
+ */
+fun isPublicIpAddress(address: InetAddress): Boolean {
+    if (address.isAnyLocalAddress ||
+        address.isLoopbackAddress ||
+        address.isLinkLocalAddress ||
+        address.isSiteLocalAddress ||
+        address.isMulticastAddress
+    ) {
+        return false
+    }
+    val raw = address.address
+    return when (raw.size) {
+        4 -> isPublicIpv4Bytes(
+            b0 = raw[0].toInt() and 0xFF,
+            b1 = raw[1].toInt() and 0xFF,
+            b2 = raw[2].toInt() and 0xFF,
+            b3 = raw[3].toInt() and 0xFF,
+        )
+        16 -> {
+            val b = IntArray(16) { raw[it].toInt() and 0xFF }
+            // IPv6 Unique Local Address (fc00::/7)
+            if ((b[0] and 0xFE) == 0xFC) return false
+            // IPv6 Link-Local (fe80::/10) and deprecated Site-Local (fec0::/10)
+            if (b[0] == 0xFE && ((b[1] and 0xC0) == 0x80 || (b[1] and 0xC0) == 0xC0)) return false
+            // IPv6 Multicast (ff00::/8)
+            if (b[0] == 0xFF) return false
+            // IPv4-mapped IPv6 (::ffff:x.x.x.x)
+            val isIpv4Mapped = (0..9).all { b[it] == 0 } && b[10] == 0xFF && b[11] == 0xFF
+            if (isIpv4Mapped) {
+                return isPublicIpv4Bytes(b[12], b[13], b[14], b[15])
+            }
+            // IPv4-compatible IPv6 (::x.x.x.x)
+            val isIpv4Compatible = (0..11).all { b[it] == 0 }
+            if (isIpv4Compatible) {
+                return isPublicIpv4Bytes(b[12], b[13], b[14], b[15])
+            }
+            // NAT64 well-known prefix (64:ff9b::/96)
+            val isNat64 = b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xFF && b[3] == 0x9B &&
+                (4..11).all { b[it] == 0 }
+            if (isNat64) {
+                return isPublicIpv4Bytes(b[12], b[13], b[14], b[15])
+            }
+            true
+        }
+        else -> false
+    }
+}
+
+private fun isPublicIpv4Bytes(b0: Int, b1: Int, b2: Int, @Suppress("UNUSED_PARAMETER") b3: Int): Boolean {
+    if (b0 == 0) return false // 0.0.0.0/8 ("this network")
+    if (b0 == 10) return false // 10.0.0.0/8 (RFC1918)
+    if (b0 == 100 && (b1 and 0xC0) == 64) return false // 100.64.0.0/10 (CGNAT)
+    if (b0 == 127) return false // 127.0.0.0/8 (loopback)
+    if (b0 == 169 && b1 == 254) return false // 169.254.0.0/16 (link-local / cloud metadata)
+    if (b0 == 172 && b1 in 16..31) return false // 172.16.0.0/12 (RFC1918)
+    if (b0 == 192 && b1 == 0 && b2 == 0) return false // 192.0.0.0/24 (IETF protocol assignments)
+    if (b0 == 192 && b1 == 0 && b2 == 2) return false // 192.0.2.0/24 (TEST-NET-1)
+    if (b0 == 192 && b1 == 168) return false // 192.168.0.0/16 (RFC1918)
+    if (b0 == 198 && (b1 == 18 || b1 == 19)) return false // 198.18.0.0/15 (benchmarking)
+    if (b0 == 198 && b1 == 51 && b2 == 100) return false // 198.51.100.0/24 (TEST-NET-2)
+    if (b0 == 203 && b1 == 0 && b2 == 113) return false // 203.0.113.0/24 (TEST-NET-3)
+    if (b0 >= 224) return false // 224.0.0.0/4 (multicast) & 240.0.0.0/4 (reserved/broadcast)
+    return true
+}
+
+/**
+ * Custom OkHttp [Dns] blocking any hostname that resolves to a non-public IP address.
+ */
+internal class SafePublicDns(
+    private val delegate: Dns = Dns.SYSTEM,
+) : Dns {
+    override fun lookup(hostname: String): List<InetAddress> {
+        val addresses = delegate.lookup(hostname)
+        if (addresses.isEmpty() || addresses.any { !isPublicIpAddress(it) }) {
+            throw UnknownHostException("Blocked non-public address")
+        }
+        return addresses
+    }
+}
+
+/**
+ * Enforces HTTPS-only requests and caps redirects to [maxRedirects] hops, validating HTTPS on
+ * every redirect hop while relying on [SafePublicDns] to block private/loopback targets.
+ */
+internal class HttpsSafeRedirectInterceptor(
+    private val maxRedirects: Int = MAX_PREVIEW_REDIRECTS,
+) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        var currentRequest = chain.request()
+        if (!currentRequest.url.scheme.equals("https", ignoreCase = true)) {
+            throw IOException("Blocked non-HTTPS preview URL")
+        }
+        var redirects = 0
+        while (true) {
+            val response = chain.proceed(currentRequest)
+            if (!response.isRedirect) {
+                return response
+            }
+            val location = response.header("Location")?.trim()
+            if (location.isNullOrEmpty()) {
+                return response
+            }
+            if (redirects >= maxRedirects) {
+                response.close()
+                throw IOException("Exceeded maximum preview redirects ($maxRedirects)")
+            }
+            val nextUrl = currentRequest.url.resolve(location)
+            if (nextUrl == null || !nextUrl.scheme.equals("https", ignoreCase = true)) {
+                response.close()
+                throw IOException("Blocked non-HTTPS redirect target")
+            }
+            response.close()
+            redirects++
+            currentRequest = currentRequest.newBuilder()
+                .url(nextUrl)
+                .build()
+        }
+    }
+}
+
+/**
  * Resolves feed message URLs into Discord-style rich attachments (Direct Images/GIFs, Tenor/Giphy
  * animated GIFs, YouTube video cards, and OpenGraph/Twitter Card website embeds).
  *
@@ -240,6 +372,7 @@ class FeedLinkPreviewResolver(
     suspend fun resolve(url: String): FeedAttachment? {
         val normalizedUrl = url.trim()
         if (normalizedUrl.isEmpty()) return null
+        if (!normalizedUrl.startsWith("https://", ignoreCase = true)) return null
 
         // Check LRU cache first
         cacheMutex.withLock {
@@ -345,6 +478,7 @@ class FeedLinkPreviewResolver(
      * once `</head>` is encountered so giant pages never waste bandwidth.
      */
     private suspend fun fetchHtmlHeadCapped(url: String): String? = withContext(Dispatchers.IO) {
+        if (!url.startsWith("https://", ignoreCase = true)) return@withContext null
         runCatching {
             httpClient.prepareGet(url) {
                 header(HttpHeaders.Accept, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1")
@@ -380,14 +514,16 @@ class FeedLinkPreviewResolver(
     companion object {
         fun createDefaultPreviewHttpClient(): HttpClient = HttpClient(OkHttp) {
             expectSuccess = false
-            followRedirects = true
+            followRedirects = false
             engine {
                 config {
                     connectTimeout(5, TimeUnit.SECONDS)
                     readTimeout(6, TimeUnit.SECONDS)
                     callTimeout(6, TimeUnit.SECONDS)
-                    followRedirects(true)
-                    followSslRedirects(true)
+                    dns(SafePublicDns())
+                    followRedirects(false)
+                    followSslRedirects(false)
+                    addInterceptor(HttpsSafeRedirectInterceptor(maxRedirects = MAX_PREVIEW_REDIRECTS))
                 }
             }
             install(HttpTimeout) {

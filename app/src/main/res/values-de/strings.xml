@@ -480,7 +480,7 @@
     <string name="badge_pro_title">Kurozora Pro</string>
     <string name="badge_pro_desc">Dieses Konto ist ein Pro-Benutzer.</string>
     <string name="badge_subscriber_title_fmt">Kurozora+ (%1$s)</string>
-    <string name="badge_subscriber_desc_since">Dieses Konto ist seit dem %1$s Kurozora+-Abonnent.</string>
+    <string name="badge_subscriber_desc_since">Dieses Konto ist seit %1$s Kurozora+-Abonnent.</string>
     <string name="badge_subscriber_desc">Dieses Konto ist Kurozora+-Abonnent.</string>
 
     <!-- Feed, Reviews & Profile -->
@@ -831,8 +831,8 @@
     <string name="plus_plan_6m">6 Monate</string>
     <string name="plus_plan_12m">12 Monate</string>
     <string name="plus_badge_1m">Inkl. 1 Woche kostenlos testen!</string>
-    <string name="plus_badge_6m">2 Wochen kostenlos testen · $1.83/Mo. · 54% sparen</string>
-    <string name="plus_badge_12m">1 Monat kostenlos testen · $1.50/Mo. · 62% sparen</string>
+    <string name="plus_badge_6m" formatted="false">2 Wochen kostenlos testen · $1.83/Mo. · Spare 54%</string>
+    <string name="plus_badge_12m" formatted="false">1 Monat kostenlos testen · $1.50/Mo. · Spare 62%</string>
     <string name="tip_jar_title">Kurozora-Trinkgeldkasse</string>
     <string name="tip_jar_desc">Kurozora wird von einem kleinen unabhängigen Team entwickelt! Jedes Trinkgeld hilft, die Server werbefrei und datenschutzfreundlich zu betreiben. Jedes Trinkgeld schaltet zudem Kurozora Pro frei 🚀</string>
     <string name="tip_jar_btn">%1$s GEBEN</string>
@@ -1068,4 +1068,22 @@
     <string name="settings_browse_display_group">Anzeigestandards</string>
     <string name="settings_browse_default_view_mode">Standard-Kartenansicht beim Stöbern</string>
     <string name="settings_browse_grid_columns">Standard-Rasterspalten beim Stöbern</string>
+
+    <!-- Content Safety, UGC Moderation & Diagnostics -->
+    <string name="auth_signup_legal_notice">Mit dem Erstellen eines Kontos stimmst du unseren %1$s und der %2$s zu.</string>
+    <string name="child_web_info_title">Verwaltete &amp; Familienkonten</string>
+    <string name="child_web_info_desc">Zum Schutz der Privatsphäre werden Kinder- und verwaltete Konten direkt im Kurozora Web statt in dieser App erstellt und verwaltet.</string>
+    <string name="block_user_dialog_title">%1$s blockieren?</string>
+    <string name="block_user_dialog_desc">Du siehst keine Beiträge oder Bewertungen von %1$s mehr. Du kannst die Blockierung jederzeit unter Einstellungen &gt; Blockierte Konten aufheben.</string>
+    <string name="block_user_success">%1$s wurde blockiert. Inhalte wurden ausgeblendet.</string>
+    <string name="profile_report_user">Benutzer melden</string>
+    <string name="profile_report_user_title">%1$s melden</string>
+    <string name="profile_report_user_email_opened">Deine E-Mail-App wurde geöffnet, um die Meldung an den Kurozora-Support zu senden.</string>
+    <string name="profile_report_user_email_failed">Keine E-Mail-App gefunden. Bitte sende deine Meldung mit Benutzername und Grund an support@kurozora.app.</string>
+    <string name="report_reason_impersonation">Identitätsdiebstahl oder Fake-Konto</string>
+    <string name="feed_report_post_title">Beitrag melden</string>
+    <string name="feed_report_submitted">Meldung gesendet. Danke, dass du hilfst, Kurozora sicher zu halten.</string>
+    <string name="settings_crash_reporting">Absturzberichte</string>
+    <string name="settings_crash_reporting_sub">Anonyme Absturzdiagnosen ohne persönliche Daten senden, um Fehler zu beheben</string>
+    <string name="settings_file_too_large">Die ausgewählte Datei ist zu groß (maximal %1$d MB).</string>
 </resources>

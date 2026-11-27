@@ -1,6 +1,7 @@
 package app.kurozora.ui.screens.auth
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,10 +27,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -50,11 +46,9 @@ import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
 
 /**
- * `SignUpChildScreen` (`/sign-up/child`) faithfully matching `sign-up-child__desktop-1440x900__initial.png`:
- * - Full-width `Kurozora Account` header bar (`bgSecondary`)
- * - Centered open form directly on `bgPrimary` (no card box), compact centered `JOIN 🤗` button
- * - 6 vivid solid squircle feature icons (Red, Coral, Orange, Green, Blue, Purple)
- * - Exact privacy copy + underlined orange `See how your data is managed...`.
+ * Honest informational screen for `/sign-up/child`:
+ * Never collects or silently discards child credentials inside the app; instead directs parents
+ * to create and manage family/child accounts directly on Kurozora Web.
  */
 @Composable
 fun SignUpChildScreen(
@@ -62,10 +56,6 @@ fun SignUpChildScreen(
 ) {
     val context = LocalContext.current
     val colors = LocalKurozoraColors.current
-    var username by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -73,7 +63,6 @@ fun SignUpChildScreen(
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Full-width Kurozora Account top bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -81,7 +70,7 @@ fun SignUpChildScreen(
                 .padding(horizontal = 20.dp, vertical = 14.dp)
         ) {
             Text(
-                text = "Kurozora Account",
+                text = stringResource(R.string.child_web_info_title),
                 color = colors.textPrimary,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.ExtraBold
@@ -95,56 +84,58 @@ fun SignUpChildScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(stringResource(R.string.child_invite_family), color = colors.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
             Text(
-                text = stringResource(R.string.child_invite_subtitle),
-                color = colors.textPrimary.copy(alpha = 0.85f),
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center
+                text = stringResource(R.string.child_web_info_title),
+                color = colors.textPrimary,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            AuthInputField(stringResource(R.string.auth_username), stringResource(R.string.auth_username), username) { username = it }
-            AuthInputField(stringResource(R.string.auth_email), stringResource(R.string.auth_email), email, keyboardType = KeyboardType.Email) { email = it }
-            AuthInputField(stringResource(R.string.auth_password), stringResource(R.string.auth_password), password, isPassword = true) { password = it }
-            AuthInputField(stringResource(R.string.auth_confirm_password), stringResource(R.string.auth_confirm_password), confirmPassword, isPassword = true) { confirmPassword = it }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Box(
+            Column(
                 modifier = Modifier
-                    .clip(KurozoraDimens.ShapeLg)
-                    .background(colors.tint)
-                    .clickable {
-                        if (username.isBlank() || email.isBlank() || password.isBlank()) {
-                            appState.presentAlert(
-                                title = "Missing Information",
-                                message = "Please fill in username, email, and password before continuing."
-                            )
-                        } else if (password != confirmPassword) {
-                            appState.presentAlert(
-                                title = "Passwords Do Not Match",
-                                message = "Please make sure both password fields match."
-                            )
-                        } else if (!ExternalLinkUtils.openExternalUrl(context, "https://kurozora.app/sign-up/child")) {
-                            appState.presentAlert(
-                                title = "Continue on Web",
-                                message = "Complete family child account registration at https://kurozora.app/sign-up/child."
-                            )
-                        }
-                    }
-                    .padding(horizontal = 22.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .clip(KurozoraDimens.ShapeXl)
+                    .background(colors.bgSecondary)
+                    .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
+                    .padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(stringResource(R.string.child_continue_web), color = colors.btnTintedText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = stringResource(R.string.child_web_info_desc),
+                    color = colors.textPrimary.copy(alpha = 0.9f),
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Center,
+                )
+
+                Box(
+                    modifier = Modifier
+                        .clip(KurozoraDimens.ShapeLg)
+                        .background(colors.tint)
+                        .clickable {
+                            if (!ExternalLinkUtils.openExternalUrl(context, "https://kurozora.app/sign-up/child")) {
+                                appState.presentAlert(
+                                    title = "Continue on Web",
+                                    message = "Create and manage child accounts at https://kurozora.app/sign-up/child."
+                                )
+                            }
+                        }
+                        .padding(horizontal = 22.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.child_continue_web),
+                        color = colors.btnTintedText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // 6 Vivid Solid Squircle Feature Icons (matching sign-up-child__desktop-1440x900__initial.png)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -177,8 +168,6 @@ fun SignUpChildScreen(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
-
             Text(
                 text = stringResource(R.string.child_privacy_2),
                 color = colors.textSecondary,
@@ -199,7 +188,11 @@ fun SignUpChildScreen(
 
         KurozoraGlobalFooter(
             onNavigate = { appState.navigate(it) },
-            onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+            onExternalLink = { title, url ->
+                if (!ExternalLinkUtils.openExternalUrl(context, url)) {
+                    appState.presentAlert("Unable to Open $title", "No app was found to open:\n$url")
+                }
+            }
         )
         Spacer(modifier = Modifier.height(80.dp))
     }

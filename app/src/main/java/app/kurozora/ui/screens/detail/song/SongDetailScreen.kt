@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -120,6 +121,7 @@ fun SongDetailScreen(
     val colors = LocalKurozoraColors.current
     val locale = currentAppLocale()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val clipboardManager = LocalClipboardManager.current
     val coroutineScope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
@@ -179,7 +181,7 @@ fun SongDetailScreen(
 
     val copyToClipboard: (label: String, text: String) -> Unit = { label, text ->
         clipboardManager.setText(AnnotatedString(text))
-        clipboardBanner = context.getString(R.string.song_copied_banner, label)
+        clipboardBanner = resources.getString(R.string.song_copied_banner, label)
     }
 
     val availablePlatforms = remember(song.id, attrs.amID, attrs.spotifyID, attrs.youtubeID, attrs.deezerID, attrs.amazonID) {
@@ -685,8 +687,7 @@ fun SongDetailScreen(
 
         // 10. Global Footer
         KurozoraGlobalFooter(
-            onNavigate = { appState.navigate(it) },
-            onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+            onNavigate = { appState.navigate(it) }
         )
         Spacer(modifier = Modifier.height(80.dp))
     }

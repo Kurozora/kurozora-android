@@ -743,8 +743,7 @@ fun FavoriteScreen(
 
         item(key = "fav_global_footer", span = { GridItemSpan(maxLineSpan) }) {
             KurozoraGlobalFooter(
-                onNavigate = { appState.navigate(it) },
-                onExternalLink = { t, u -> appState.presentAlert(t, "External destination: $u") }
+                onNavigate = { appState.navigate(it) }
             )
         }
             }

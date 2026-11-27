@@ -15,7 +15,7 @@ data class AppConfig(
     val apiEndpoint: String = KurozoraApi.V1.baseUrl,
     val apiKey: String = BuildConfig.KUROZORA_API_KEY,
     val useMockKit: Boolean = BuildConfig.USE_MOCK_KIT || BuildConfig.KUROZORA_API_KEY.isBlank(),
-    val appName: String = "KtorClient",
-    val appVersion: String = "1.0.0",
-    val appId: String = "com.seloreis.kurozora",
+    val appName: String = "Kurozora",
+    val appVersion: String = BuildConfig.VERSION_NAME,
+    val appId: String = BuildConfig.KUROZORA_API_APP_ID.ifBlank { BuildConfig.APPLICATION_ID },
 )

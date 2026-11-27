@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -78,6 +79,7 @@ fun ReviewCard(
     onVoteUnhelpful: (() -> Unit)? = null,
     onEditClick: (() -> Unit)? = null,
     onDeleteClick: (() -> Unit)? = null,
+    onBlockUser: ((userId: String, username: String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     maxBodyLines: Int = Int.MAX_VALUE,
 ) {
@@ -407,6 +409,29 @@ fun ReviewCard(
                             onClick = {
                                 isMenuOpen = false
                                 onReportClick()
+                            },
+                        )
+                    }
+                    if (!isOwnReview && onBlockUser != null && authorId.isNotBlank()) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.profile_block_user),
+                                    color = colors.dangerRed,
+                                    fontSize = 13.sp,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Block,
+                                    contentDescription = null,
+                                    tint = colors.dangerRed,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            onClick = {
+                                isMenuOpen = false
+                                onBlockUser(authorId, authorDisplayName)
                             },
                         )
                     }

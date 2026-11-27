@@ -10,8 +10,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kurozorakit.data.models.song.Song
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
@@ -131,28 +129,17 @@ class SongLinkResolver(
             url: String,
             ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
         ): String? = withContext(ioDispatcher) {
-            var connection: HttpURLConnection? = null
             try {
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = TIMEOUT_MS
-                    readTimeout = TIMEOUT_MS
-                    instanceFollowRedirects = true
-                    setRequestProperty("Accept", "application/json")
-                    setRequestProperty("User-Agent", "Kurozora-Android/1.0")
-                }
-                connection = conn
-                if (conn.responseCode in 200..299) {
-                    conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                } else {
-                    null
-                }
+                fetchHttpsTextBounded(
+                    initialUrl = url,
+                    connectTimeoutMs = TIMEOUT_MS,
+                    readTimeoutMs = TIMEOUT_MS,
+                    maxBytes = MAX_RESPONSE_BYTES,
+                )
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Throwable) {
                 null
-            } finally {
-                runCatching { connection?.disconnect() }
             }
         }
     }

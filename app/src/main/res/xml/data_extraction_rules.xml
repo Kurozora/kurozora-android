@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="kurozora_prefs.xml" />
+        <exclude domain="sharedpref" path="kurozora_auth_secure.xml" />
+        <exclude domain="file" path="offline_snapshots/" />
+        <exclude domain="file" path="kurozora_widget_snapshot.json" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="kurozora_prefs.xml" />
+        <exclude domain="sharedpref" path="kurozora_auth_secure.xml" />
+        <exclude domain="file" path="offline_snapshots/" />
+        <exclude domain="file" path="kurozora_widget_snapshot.json" />
+    </device-transfer>
+</data-extraction-rules>

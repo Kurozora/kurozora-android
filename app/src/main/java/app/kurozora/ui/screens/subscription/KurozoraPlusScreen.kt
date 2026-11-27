@@ -291,7 +291,7 @@ fun KurozoraPlusScreen(
                 )
             }
 
-            // Section 2 — 3 Official Horizontal Subscription Tier Rows (x-purchase.button-row style)
+            // Section 2 — 3 Official Subscription Tier Rows
             Column(
                 modifier = Modifier
                     .widthIn(max = 760.dp)
@@ -336,7 +336,7 @@ fun KurozoraPlusScreen(
                 }
             }
 
-            // Section 4 — Restore Purchase, Legal Disclaimer & Inline Legal Links
+            // Section 4 — Restore Purchase, Legal Auto-Renewal Disclosure & Inline Legal Links
             Column(
                 modifier = Modifier
                     .widthIn(max = 680.dp)

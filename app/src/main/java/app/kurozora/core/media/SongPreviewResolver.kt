@@ -10,10 +10,81 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kurozorakit.data.models.song.Song
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+
+internal const val MAX_RESPONSE_BYTES = 256 * 1024 // 256 KB
+private const val MAX_HTTPS_REDIRECTS = 3
+
+internal fun readBoundedUtf8(input: InputStream, maxBytes: Int = MAX_RESPONSE_BYTES): String {
+    input.use { stream ->
+        val output = ByteArrayOutputStream(minOf(8192, maxBytes))
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (total < maxBytes) {
+            val toRead = minOf(buffer.size, maxBytes - total)
+            val read = stream.read(buffer, 0, toRead)
+            if (read <= 0) break
+            output.write(buffer, 0, read)
+            total += read
+        }
+        return output.toString(Charsets.UTF_8.name())
+    }
+}
+
+internal fun fetchHttpsTextBounded(
+    initialUrl: String,
+    connectTimeoutMs: Int,
+    readTimeoutMs: Int,
+    maxBytes: Int = MAX_RESPONSE_BYTES,
+    maxRedirects: Int = MAX_HTTPS_REDIRECTS,
+): String? {
+    var currentUrl = initialUrl.trim()
+    if (!currentUrl.startsWith("https://", ignoreCase = true)) return null
+
+    var redirects = 0
+    while (true) {
+        var connection: HttpURLConnection? = null
+        try {
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = connectTimeoutMs
+                readTimeout = readTimeoutMs
+                instanceFollowRedirects = false
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "Kurozora-Android/1.0")
+            }
+            connection = conn
+            val code = conn.responseCode
+            if (code in 300..399) {
+                val location = conn.getHeaderField("Location")?.trim()
+                if (location.isNullOrEmpty() || redirects >= maxRedirects) {
+                    return null
+                }
+                val resolved = runCatching { URI(currentUrl).resolve(location).toString() }.getOrNull()
+                    ?: return null
+                if (!resolved.startsWith("https://", ignoreCase = true)) {
+                    return null
+                }
+                currentUrl = resolved
+                redirects++
+                continue
+            }
+            return if (code in 200..299) {
+                readBoundedUtf8(conn.inputStream, maxBytes)
+            } else {
+                null
+            }
+        } finally {
+            runCatching { connection?.disconnect() }
+        }
+    }
+}
 
 /**
  * Resolved zero-auth audio preview stream for a [Song].
@@ -43,29 +114,17 @@ class HttpUrlConnectionSongPreviewClient(
 ) : SongPreviewHttpClient {
 
     override suspend fun getText(url: String): String? = withContext(ioDispatcher) {
-        var connection: HttpURLConnection? = null
         try {
-            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = connectTimeoutMs
-                readTimeout = readTimeoutMs
-                instanceFollowRedirects = true
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "Kurozora-Android/1.0")
-            }
-            connection = conn
-            val code = conn.responseCode
-            if (code in 200..299) {
-                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } else {
-                null
-            }
+            fetchHttpsTextBounded(
+                initialUrl = url,
+                connectTimeoutMs = connectTimeoutMs,
+                readTimeoutMs = readTimeoutMs,
+                maxBytes = MAX_RESPONSE_BYTES,
+            )
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Throwable) {
             null
-        } finally {
-            runCatching { connection?.disconnect() }
         }
     }
 }

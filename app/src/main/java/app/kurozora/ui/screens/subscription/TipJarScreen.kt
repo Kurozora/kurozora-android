@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +59,7 @@ fun TipJarScreen(
     appState: KurozoraAppState,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val colors = LocalKurozoraColors.current
     val haptics = rememberKurozoraHaptics()
 
@@ -176,7 +178,7 @@ fun TipJarScreen(
                                             appState.navigate("/sign-in")
                                         } else if (!ExternalLinkUtils.openExternalUrl(context, "https://kurozora.app/tip-jar")) {
                                             appState.presentAlert(
-                                                context.getString(R.string.tip_jar_title),
+                                                resources.getString(R.string.tip_jar_title),
                                                 "https://kurozora.app/tip-jar",
                                             )
                                         }

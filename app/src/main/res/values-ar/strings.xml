@@ -1104,4 +1104,21 @@
     <string name="settings_browse_display_group">إعدادات العرض الافتراضية</string>
     <string name="settings_browse_default_view_mode">عرض بطاقات التصفح الافتراضي</string>
     <string name="settings_browse_grid_columns">أعمدة شبكة التصفح الافتراضية</string>
+    <!-- Content Safety, UGC Moderation & Diagnostics -->
+    <string name="auth_signup_legal_notice">بإنشائك حسابًا، فإنك توافق على %1$s و %2$s.</string>
+    <string name="child_web_info_title">حسابات العائلة والحسابات المُدارة</string>
+    <string name="child_web_info_desc">لحماية خصوصية العائلة، يتم إنشاء وإدارة حسابات الأطفال والحسابات المُدارة مباشرة على Kurozora Web بدلًا من هذا التطبيق.</string>
+    <string name="block_user_dialog_title">حظر %1$s؟</string>
+    <string name="block_user_dialog_desc">لن ترى بعد الآن منشورات أو مراجعات %1$s. يمكنك إلغاء الحظر في أي وقت من الإعدادات &gt; الحسابات المحظورة.</string>
+    <string name="block_user_success">تم حظر %1$s. تم إخفاء محتواه.</string>
+    <string name="profile_report_user">الإبلاغ عن المستخدم</string>
+    <string name="profile_report_user_title">الإبلاغ عن %1$s</string>
+    <string name="profile_report_user_email_opened">تم فتح تطبيق البريد الإلكتروني لإرسال البلاغ إلى دعم Kurozora.</string>
+    <string name="profile_report_user_email_failed">لم يتم العثور على تطبيق بريد إلكتروني. يرجى إرسال البلاغ إلى support@kurozora.app مع اسم المستخدم والسبب.</string>
+    <string name="report_reason_impersonation">انتحال شخصية أو حساب مزيف</string>
+    <string name="feed_report_post_title">الإبلاغ عن المنشور</string>
+    <string name="feed_report_submitted">تم إرسال البلاغ. شكرًا لمساعدتك في الحفاظ على أمان Kurozora.</string>
+    <string name="settings_crash_reporting">تقارير الأعطال</string>
+    <string name="settings_crash_reporting_sub">إرسال تشخيصات أعطال مجهولة الهوية بدون بيانات شخصية للمساعدة في إصلاح الأخطاء</string>
+    <string name="settings_file_too_large">الملف المحدد كبير جدًا (الحد الأقصى %1$d ميجابايت).</string>
 </resources>

@@ -1,5 +1,6 @@
 package app.kurozora.di
 
+import android.content.Context
 import app.kurozora.AndroidPlatform
 import app.kurozora.core.actions.UserActionHandler
 import app.kurozora.core.config.AppConfig
@@ -17,6 +18,7 @@ import app.kurozora.core.navigation.DeepLinkResolver
 import app.kurozora.core.network.AndroidConnectivityObserver
 import app.kurozora.core.network.ConnectivityObserver
 import app.kurozora.core.network.ConnectivityStatus
+import app.kurozora.core.notifications.EpisodeReminderScheduler
 import app.kurozora.core.offline.FileSnapshotStorage
 import app.kurozora.core.offline.LocalSnapshotCache
 import app.kurozora.core.offline.OfflineActionQueue
@@ -25,12 +27,14 @@ import app.kurozora.core.offline.SnapshotStorage
 import app.kurozora.core.settings.AccountManager
 import java.io.File
 import app.kurozora.core.settings.KeyValueStore
+import app.kurozora.core.settings.SecureAuthKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.core.settings.SharedPreferencesKeyValueStore
-import app.kurozora.core.translation.HttpTranslationFallbackBackend
 import app.kurozora.core.translation.MlKitOnDeviceTranslationBackend
 import app.kurozora.core.translation.OnDeviceTranslationManager
+import app.kurozora.ui.BuildConfig
 import app.kurozora.ui.components.TopBannerState
+import app.kurozora.widget.WidgetSyncBridge
 import app.kurozora.ui.components.messages.FeedLinkPreviewResolver
 import app.kurozora.ui.screens.airseason.AirSeasonViewModel
 import app.kurozora.ui.screens.auth.AuthViewModel
@@ -105,7 +109,9 @@ fun provideKurozoraKit(
     accountManager: AccountManager,
     connectivityObserver: ConnectivityObserver,
     memoryBufferSink: SanitizingMemoryBufferSink,
+    appContext: Context? = null,
 ): KurozoraKit {
+    val defaultLogLevel = if (BuildConfig.DEBUG) LogLevel.INFO else LogLevel.WARN
     val builder = KurozoraKit.Builder()
         .platform(platform)
         .userAgent(
@@ -118,13 +124,21 @@ fun provideKurozoraKit(
             )
         )
         .tokenProvider(tokenProvider)
-        .onSessionExpired { accountManager.logout() }
-        .logLevel(LogLevel.INFO)
+        .onSessionExpired {
+            accountManager.logout()
+            WidgetSyncBridge.onRemindersLoaded(
+                shows = emptyList(),
+                isAuthenticated = false,
+                contextOverride = appContext,
+            )
+            appContext?.let { EpisodeReminderScheduler.cancelAllEpisodeReminders(it) }
+        }
+        .consoleLogging(BuildConfig.DEBUG)
+        .logLevel(defaultLogLevel)
         .customSink(memoryBufferSink)
 
     return if (config.useMockKit) {
         builder
-            .consoleLogging(false)
             .mockMode(enabled = true) {
                 latencyMs = 40L
                 jitterMs = 15L
@@ -144,7 +158,12 @@ val appModule = module {
     // Core SDK & Platform Infrastructure
     single { AppConfig() }
     single<KeyValueStore> { SharedPreferencesKeyValueStore(androidContext()) }
-    single { SettingsManager(get()) }
+    single {
+        SettingsManager(
+            rootStore = get(),
+            authStore = SecureAuthKeyValueStore(androidContext()),
+        )
+    }
     single<SnapshotStorage> { FileSnapshotStorage(File(androidContext().filesDir, "offline_snapshots")) }
     single { LocalSnapshotCache(get()) }
     single { OfflineSyncCoordinator() }
@@ -152,7 +171,12 @@ val appModule = module {
     single<TokenProvider> { KurozoraTokenProvider(get()) }
     single<ConnectivityObserver> { AndroidConnectivityObserver(androidContext()) }
     single { OfflineActionQueue(get()) }
-    single { SanitizingMemoryBufferSink(capacity = 500) }
+    single {
+        SanitizingMemoryBufferSink(
+            capacity = 500,
+            minLogLevel = if (BuildConfig.DEBUG) LogLevel.INFO else LogLevel.WARN,
+        )
+    }
     single<Platform> { AndroidPlatform() }
 
     single {
@@ -163,6 +187,7 @@ val appModule = module {
             accountManager = get(),
             connectivityObserver = get(),
             memoryBufferSink = get(),
+            appContext = androidContext(),
         )
     }
 
@@ -180,7 +205,7 @@ val appModule = module {
     single {
         OnDeviceTranslationManager(
             backend = MlKitOnDeviceTranslationBackend(),
-            fallbackBackend = HttpTranslationFallbackBackend(),
+            fallbackBackend = null,
         )
     }
 

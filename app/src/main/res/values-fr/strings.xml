@@ -1068,4 +1068,21 @@
     <string name="settings_browse_display_group">Affichage par défaut</string>
     <string name="settings_browse_default_view_mode">Vue des cartes par défaut (Exploration)</string>
     <string name="settings_browse_grid_columns">Colonnes par défaut (Exploration)</string>
+    <!-- Content Safety, UGC Moderation & Diagnostics -->
+    <string name="auth_signup_legal_notice">En créant un compte, vous acceptez nos %1$s et notre %2$s.</string>
+    <string name="child_web_info_title">Comptes familiaux et gérés</string>
+    <string name="child_web_info_desc">Pour protéger la vie privée de la famille, les comptes enfants et gérés sont créés et administrés directement sur Kurozora Web plutôt que dans cette application.</string>
+    <string name="block_user_dialog_title">Bloquer %1$s ?</string>
+    <string name="block_user_dialog_desc">Vous ne verrez plus les publications ni les avis de %1$s. Vous pouvez le débloquer à tout moment dans Paramètres &gt; Comptes bloqués.</string>
+    <string name="block_user_success">%1$s a été bloqué. Son contenu a été masqué.</string>
+    <string name="profile_report_user">Signaler l’utilisateur</string>
+    <string name="profile_report_user_title">Signaler %1$s</string>
+    <string name="profile_report_user_email_opened">Votre application de messagerie a été ouverte pour envoyer le signalement au support Kurozora.</string>
+    <string name="profile_report_user_email_failed">Aucune application de messagerie trouvée. Veuillez envoyer votre signalement à support@kurozora.app avec le nom d’utilisateur et le motif.</string>
+    <string name="report_reason_impersonation">Usurpation d’identité ou faux compte</string>
+    <string name="feed_report_post_title">Signaler la publication</string>
+    <string name="feed_report_submitted">Signalement envoyé. Merci de contribuer à la sécurité de Kurozora.</string>
+    <string name="settings_crash_reporting">Rapports de plantage</string>
+    <string name="settings_crash_reporting_sub">Envoyer des diagnostics de plantage anonymes sans données personnelles pour aider à corriger les bugs</string>
+    <string name="settings_file_too_large">Le fichier sélectionné est trop volumineux (maximum %1$d Mo).</string>
 </resources>
