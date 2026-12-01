@@ -6,7 +6,6 @@ import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
 import app.kurozora.ui.screens.auth.AuthViewModel
-import app.kurozora.ui.screens.detail.episode.EpisodeDetailViewModel
 import app.kurozora.ui.screens.detail.season.SeasonDetailViewModel
 import app.kurozora.ui.screens.library.LibraryViewModel
 import app.kurozora.ui.screens.notification.NotificationViewModel
@@ -244,11 +243,6 @@ class KurozoraAppStateTest {
         val seasonVm = SeasonDetailViewModel(kit, fetcher)
         seasonVm.selectCanonFilter("FILLER")
         assertEquals("FILLER", seasonVm.state.value.selectedCanonFilter)
-
-        val epVm = EpisodeDetailViewModel(kit, fetcher)
-        assertFalse(epVm.state.value.isVideoPlaying)
-        epVm.toggleVideoPlaying()
-        assertTrue(epVm.state.value.isVideoPlaying)
 
         val welcomeVm = WelcomeViewModel(kit)
         welcomeVm.setPageSlug("compare")

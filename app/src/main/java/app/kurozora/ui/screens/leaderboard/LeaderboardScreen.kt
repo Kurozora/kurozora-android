@@ -57,9 +57,9 @@ import app.kurozora.ui.theme.LocalKurozoraColors
 import kurozorakit.data.models.user.User
 
 /**
- * `LeaderboardScreen` (`/leaderboard` & `/leaderboards`) rendering real live `User` models
- * with top-3 podium (`#1`, `#2`, `#3`), ranked list (`#4+`), real reputation/follower/achievement
- * stats, cursor pagination, and `/profile/${user.id}` navigation (0 HTTP 404s!).
+ * `LeaderboardScreen` (`/leaderboard`, `/leaderboards`, `/leaderboards/reputation`) rendering
+ * live `User` models from `/v1/leaderboards/reputation` with top-3 podium (`#1`, `#2`, `#3`),
+ * ranked list (`#4+`), cursor pagination, and `/profile/${user.id}` navigation (0 HTTP 404s!).
  */
 @Composable
 fun LeaderboardScreen(
@@ -103,11 +103,11 @@ fun LeaderboardScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.EmojiEvents,
@@ -121,37 +121,26 @@ fun LeaderboardScreen(
                         fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
-                }
-
-                // Metric Selector Chips
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    LeaderboardSort.entries.forEach { sort ->
-                        val isSelected = state.sortBy == sort
-                        val sortLabel = when (sort) {
-                            LeaderboardSort.REPUTATION -> stringResource(R.string.leaderboard_sort_reputation)
-                            LeaderboardSort.FOLLOWERS -> stringResource(R.string.leaderboard_sort_followers)
-                            LeaderboardSort.RATINGS -> stringResource(R.string.leaderboard_sort_ratings)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(KurozoraDimens.ShapeMd)
-                                .background(if (isSelected) colors.tint else colors.bgSecondary)
-                                .border(1.dp, if (isSelected) colors.tint else colors.borderPrimary, KurozoraDimens.ShapeMd)
-                                .clickable { viewModel.selectSort(sort) }
-                                .padding(horizontal = 14.dp, vertical = 7.dp)
-                        ) {
-                            Text(
-                                text = sortLabel,
-                                color = if (isSelected) colors.btnTintedText else colors.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                    Box(
+                        modifier = Modifier
+                            .clip(KurozoraDimens.ShapeFull)
+                            .background(colors.tint.copy(alpha = 0.14f))
+                            .border(1.dp, colors.tint.copy(alpha = 0.35f), KurozoraDimens.ShapeFull)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.leaderboard_sort_reputation),
+                            color = colors.tint,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
+                Text(
+                    text = stringResource(R.string.leaderboard_subtitle),
+                    color = colors.textSecondary,
+                    fontSize = 13.sp
+                )
             }
         }
 
@@ -197,7 +186,6 @@ fun LeaderboardScreen(
                             PodiumItem(
                                 rank = 2,
                                 user = top3[1],
-                                sortBy = state.sortBy,
                                 avatarSize = 76.dp,
                                 badgeColor = Color(0xFFC0C0C0),
                                 onClick = { appState.navigate("/profile/${top3[1].id}") },
@@ -206,7 +194,6 @@ fun LeaderboardScreen(
                             PodiumItem(
                                 rank = 1,
                                 user = top3[0],
-                                sortBy = state.sortBy,
                                 avatarSize = 104.dp,
                                 badgeColor = Color(0xFFFFD700),
                                 onClick = { appState.navigate("/profile/${top3[0].id}") },
@@ -215,7 +202,6 @@ fun LeaderboardScreen(
                             PodiumItem(
                                 rank = 3,
                                 user = top3[2],
-                                sortBy = state.sortBy,
                                 avatarSize = 72.dp,
                                 badgeColor = Color(0xFFCD7F32),
                                 onClick = { appState.navigate("/profile/${top3[2].id}") },
@@ -233,7 +219,6 @@ fun LeaderboardScreen(
                     LeaderboardRowFlat(
                         rank = startRank + index,
                         user = user,
-                        sortBy = state.sortBy,
                         onClick = { appState.navigate("/profile/${user.id}") },
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
                     )
@@ -266,7 +251,6 @@ fun LeaderboardScreen(
 private fun PodiumItem(
     rank: Int,
     user: User,
-    sortBy: LeaderboardSort,
     avatarSize: Dp,
     badgeColor: Color,
     onClick: () -> Unit,
@@ -275,11 +259,7 @@ private fun PodiumItem(
     val colors = LocalKurozoraColors.current
     val avatarColor = parseHexColor(user.attributes.profile?.backgroundColor, colors.tint)
     val avatarUrl = user.attributes.profile.usableImageUrl()
-    val primaryStat = when (sortBy) {
-        LeaderboardSort.REPUTATION -> "${formatNumber(user.attributes.reputationCount)} rep"
-        LeaderboardSort.FOLLOWERS -> "${formatNumber(user.attributes.followerCount)} followers"
-        LeaderboardSort.RATINGS -> "${formatNumber(user.attributes.ratingsCount)} ratings"
-    }
+    val primaryStat = "${formatNumber(user.attributes.reputationCount)} rep"
 
     Column(
         modifier = modifier
@@ -342,7 +322,6 @@ private fun PodiumItem(
 private fun LeaderboardRowFlat(
     rank: Int,
     user: User,
-    sortBy: LeaderboardSort,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -350,14 +329,10 @@ private fun LeaderboardRowFlat(
     val avatarColor = parseHexColor(user.attributes.profile?.backgroundColor, colors.tint)
     val avatarUrl = user.attributes.profile.usableImageUrl()
     val attrs = user.attributes
-    val primaryMetric = when (sortBy) {
-        LeaderboardSort.REPUTATION -> "${formatNumber(attrs.reputationCount)} rep"
-        LeaderboardSort.FOLLOWERS -> "${formatNumber(attrs.followerCount)} followers"
-        LeaderboardSort.RATINGS -> "${formatNumber(attrs.ratingsCount)} ratings"
-    }
+    val primaryMetric = "${formatNumber(attrs.reputationCount)} rep"
     val secondaryParts = buildList {
-        if (sortBy != LeaderboardSort.REPUTATION) add("${formatNumber(attrs.reputationCount)} rep")
-        if (sortBy != LeaderboardSort.FOLLOWERS) add("${formatNumber(attrs.followerCount)} followers")
+        add("${formatNumber(attrs.followerCount)} followers")
+        attrs.ratingsCount.takeIf { it > 0 }?.let { add("${formatNumber(it)} ratings") }
         attrs.achievementsCount?.takeIf { it > 0 }?.let { add("$it achievements") }
     }
 

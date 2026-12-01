@@ -226,8 +226,6 @@
     <string name="leaderboard_title">リーダーボード</string>
     <string name="leaderboard_subtitle">Kurozoraコミュニティの上位メンバー</string>
     <string name="leaderboard_sort_reputation">評価スコア</string>
-    <string name="leaderboard_sort_followers">フォロワー</string>
-    <string name="leaderboard_sort_ratings">評価数</string>
     <string name="auth_sign_in_title">Kurozoraにサインイン</string>
     <string name="auth_sign_up_title">Kurozoraアカウントを作成</string>
     <string name="auth_email">メールアドレス</string>
@@ -687,11 +685,6 @@
     <string name="episode_saving">保存中…</string>
     <string name="episode_previous">前のエピソード</string>
     <string name="episode_suggested_subtitle">次におすすめのエピソード</string>
-    <string name="cd_replay">もう一度再生</string>
-    <string name="cd_rewind">巻き戻し</string>
-    <string name="cd_forward">早送り</string>
-    <string name="cd_volume">音量</string>
-    <string name="cd_fullscreen">全画面表示</string>
     <string name="song_preview">プレビュー</string>
     <string name="song_stop_preview">プレビュー停止</string>
     <string name="song_loading">読み込み中…</string>

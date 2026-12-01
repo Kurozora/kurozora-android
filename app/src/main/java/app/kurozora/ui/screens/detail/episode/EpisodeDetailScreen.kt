@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.detail.episode
 
+import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,23 +26,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
-import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsNone
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,12 +52,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.util.ExternalLinkUtils
@@ -318,16 +310,14 @@ fun EpisodeDetailScreen(
             Text(stringResource(R.string.action_back), color = colors.tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        // 2. Video Preview + Episode Header + Action Row
+        // 2. Episode Banner / Watch Trailer + Episode Header + Action Row
         EpisodeHeroHeader(
             episode = episode,
             parentShow = parentShow,
             airDate = airDate,
             watched = watched,
             isMutatingWatchStatus = state.isMutatingWatchStatus,
-            isPlaying = state.isVideoPlaying,
             appState = appState,
-            onTogglePlay = { viewModel.toggleVideoPlaying() },
             onToggleWatched = handleToggleWatched,
             onRequireLibraryForReminder = { showLibraryRequiredForReminder = true },
             onShareClick = {
@@ -477,9 +467,7 @@ private fun EpisodeHeroHeader(
     airDate: String,
     watched: Boolean,
     isMutatingWatchStatus: Boolean,
-    isPlaying: Boolean,
     appState: KurozoraAppState,
-    onTogglePlay: () -> Unit,
     onToggleWatched: () -> Unit,
     onRequireLibraryForReminder: () -> Unit,
     onShareClick: () -> Unit,
@@ -492,13 +480,14 @@ private fun EpisodeHeroHeader(
     val bannerUrl = attrs.banner.usableImageUrl()
     val posterUrl = attrs.poster.usableImageUrl()
     val showId = episode.relationships?.shows?.data?.firstOrNull()?.id
+    val trailerUrl = parentShow?.attributes?.videoUrl?.trim()
     val signInRequiredTitle = stringResource(R.string.auth_sign_in_required)
 
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 16:9 Banner / Preview Header
+        // 16:9 Banner / Watch Trailer Header
         val episodeBannerFallback = painterResource(R.drawable.placeholder_episode_banner)
         Box(
             modifier = Modifier
@@ -507,8 +496,8 @@ private fun EpisodeHeroHeader(
                 .aspectRatio(16f / 9f)
                 .clip(KurozoraDimens.ShapeXl)
                 .background(Brush.linearGradient(listOf(bannerColor, Color(0xFF090D16))))
-                .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
-                .clickable { onTogglePlay() }
+                .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl),
+            contentAlignment = Alignment.Center
         ) {
             if (!bannerUrl.isNullOrBlank()) {
                 AsyncImage(
@@ -527,66 +516,35 @@ private fun EpisodeHeroHeader(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .align(Alignment.Center)
-                    .clip(CircleShape)
-                    .background(colors.tint.copy(alpha = 0.92f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying) stringResource(R.string.player_pause) else stringResource(R.string.player_play),
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
 
-            // Lock media timeline & transport bar LTR even under RTL locales (Arabic)
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            if (!trailerUrl.isNullOrBlank()) {
+                val trailerShowId = parentShow?.id ?: showId.orEmpty()
+                val trailerTitle = parentShow?.attributes?.title?.takeIf { it.isNotBlank() } ?: attrs.showTitle
                 Row(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
+                        .clip(KurozoraDimens.ShapeFull)
                         .background(Color.Black.copy(alpha = 0.65f))
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                        .border(1.dp, Color.White.copy(alpha = 0.3f), KurozoraDimens.ShapeFull)
+                        .clickable {
+                            val route = "/anime/trailers?showId=${Uri.encode(trailerShowId)}&videoUrl=${Uri.encode(trailerUrl)}&title=${Uri.encode(trailerTitle)}"
+                            appState.navigate(route)
+                        }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.Replay, contentDescription = stringResource(R.string.cd_replay), tint = Color.White, modifier = Modifier.size(16.dp))
-                    Icon(Icons.Default.FastRewind, contentDescription = stringResource(R.string.cd_rewind), tint = Color.White, modifier = Modifier.size(16.dp))
                     Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = null,
+                        Icons.Default.PlayArrow,
+                        contentDescription = stringResource(R.string.trailers_watch),
                         tint = Color.White,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
-                    Icon(Icons.Default.FastForward, contentDescription = stringResource(R.string.cd_forward), tint = Color.White, modifier = Modifier.size(16.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(4.dp)
-                            .clip(KurozoraDimens.ShapeFull)
-                            .background(Color.White.copy(alpha = 0.3f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(if (isPlaying) 0.35f else 0.04f)
-                                .height(4.dp)
-                                .clip(KurozoraDimens.ShapeFull)
-                                .background(Color.White)
-                        )
-                    }
-
                     Text(
-                        text = if (isPlaying) "08:12 / ${attrs.duration.ifBlank { "24m" }}" else "00:00 / ${attrs.duration.ifBlank { "24m" }}",
+                        text = stringResource(R.string.trailers_watch),
                         color = Color.White,
-                        fontSize = 11.sp
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
                     )
-                    Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = stringResource(R.string.cd_volume), tint = Color.White, modifier = Modifier.size(16.dp))
-                    Icon(Icons.Default.Fullscreen, contentDescription = stringResource(R.string.cd_fullscreen), tint = Color.White, modifier = Modifier.size(17.dp))
                 }
             }
         }

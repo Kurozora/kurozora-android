@@ -113,10 +113,6 @@ class EpisodeDetailViewModel(
         }
     }
 
-    fun toggleVideoPlaying() {
-        _state.update { it.copy(isVideoPlaying = !it.isVideoPlaying) }
-    }
-
     fun refreshReviews() {
         val episodeId = _state.value.episode?.id ?: return
         viewModelScope.launch {

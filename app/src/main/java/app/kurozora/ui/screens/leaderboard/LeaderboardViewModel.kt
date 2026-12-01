@@ -11,15 +11,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kurozorakit.core.KurozoraKit
-import kurozorakit.data.enums.KKSearchScope
-import kurozorakit.data.enums.KKSearchType
 import kurozorakit.data.models.user.User
 import kurozorakit.shared.KurozoraError
 import kurozorakit.shared.Result
 
 /**
- * `LeaderboardViewModel` wired directly to `kurozorakit-android` `User` models with cursor
- * pagination (`PagedState<User>`), batch hydration via `ItemBatchFetcher`, and real user ranking.
+ * `LeaderboardViewModel` wired directly to `kurozoraKit.leaderboard().getReputationLeaderboard()`
+ * with cursor pagination (`PagedState<User>`) and ordered batch hydration via `ItemBatchFetcher`.
  */
 class LeaderboardViewModel(
     private val kurozoraKit: KurozoraKit,
@@ -27,10 +25,6 @@ class LeaderboardViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(LeaderboardState())
     val state: StateFlow<LeaderboardState> = _state.asStateFlow()
-
-    fun selectSort(sort: LeaderboardSort) {
-        _state.update { it.copy(sortBy = sort) }
-    }
 
     fun refresh() = fetchLeaderboard(isRefresh = true)
 
@@ -43,64 +37,30 @@ class LeaderboardViewModel(
                 )
             }
 
-            val searchRes = kurozoraKit.search().search(
-                scope = KKSearchScope.kurozora,
-                types = listOf(KKSearchType.users),
-                query = "a",
-                next = null,
-                limit = 25,
-            )
-
-            when (searchRes) {
+            when (val res = kurozoraKit.leaderboard().getReputationLeaderboard(next = null, limit = 25)) {
                 is Result.Success -> {
-                    val userPage = searchRes.data.data.users
-                    val ids = userPage?.data?.map { it.id }.orEmpty()
-                    if (ids.isNotEmpty()) {
-                        val hydrated = hydrateOrderedUsers(ids)
-                        _state.update {
-                            it.copy(
-                                paged = it.paged.replaceItems(
-                                    newItems = hydrated,
-                                    newNext = userPage?.next,
-                                    keySelector = { user -> user.id },
-                                ),
-                                isRefreshing = false,
-                            )
-                        }
-                        return@launch
+                    val ids = res.data.data.map { it.id }
+                    val hydrated = hydrateOrderedUsers(ids)
+                    _state.update {
+                        it.copy(
+                            paged = it.paged.replaceItems(
+                                newItems = hydrated,
+                                newNext = res.data.next,
+                                keySelector = { user -> user.id },
+                            ),
+                            isRefreshing = false,
+                        )
                     }
-                    // Fallback to direct user search if global search returned empty
-                    fetchViaDirectUserSearch()
                 }
                 is Result.Error -> {
-                    // Try direct user search fallback before surfacing error
-                    val fallbackRes = kurozoraKit.auth().searchUsers("a")
-                    when (fallbackRes) {
-                        is Result.Success -> {
-                            val ids = fallbackRes.data.data.map { it.id }
-                            val hydrated = hydrateOrderedUsers(ids)
-                            _state.update {
-                                it.copy(
-                                    paged = it.paged.replaceItems(
-                                        newItems = hydrated,
-                                        newNext = fallbackRes.data.next,
-                                        keySelector = { user -> user.id },
-                                    ),
-                                    isRefreshing = false,
-                                )
-                            }
-                        }
-                        is Result.Error -> {
-                            _state.update {
-                                it.copy(
-                                    paged = it.paged.withInitialError(
-                                        message = ErrorMessageProvider.getMessage(searchRes.error),
-                                        offline = searchRes.error is KurozoraError.OfflineError,
-                                    ),
-                                    isRefreshing = false,
-                                )
-                            }
-                        }
+                    _state.update {
+                        it.copy(
+                            paged = it.paged.withInitialError(
+                                message = ErrorMessageProvider.getMessage(res.error),
+                                offline = res.error is KurozoraError.OfflineError,
+                            ),
+                            isRefreshing = false,
+                        )
                     }
                 }
             }
@@ -114,23 +74,15 @@ class LeaderboardViewModel(
 
         viewModelScope.launch {
             _state.update { it.copy(paged = it.paged.startLoadMore()) }
-            val res = kurozoraKit.search().search(
-                scope = KKSearchScope.kurozora,
-                types = listOf(KKSearchType.users),
-                query = "a",
-                next = cursor,
-                limit = 25,
-            )
-            when (res) {
+            when (val res = kurozoraKit.leaderboard().getReputationLeaderboard(next = cursor, limit = 25)) {
                 is Result.Success -> {
-                    val userPage = res.data.data.users
-                    val ids = userPage?.data?.map { it.id }.orEmpty()
+                    val ids = res.data.data.map { it.id }
                     val hydrated = hydrateOrderedUsers(ids)
                     _state.update {
                         it.copy(
                             paged = it.paged.appendItems(
                                 newItems = hydrated,
-                                newNext = userPage?.next,
+                                newNext = res.data.next,
                                 keySelector = { user -> user.id },
                             )
                         )
@@ -145,36 +97,6 @@ class LeaderboardViewModel(
                             )
                         )
                     }
-                }
-            }
-        }
-    }
-
-    private suspend fun fetchViaDirectUserSearch() {
-        when (val fallback = kurozoraKit.auth().searchUsers("a")) {
-            is Result.Success -> {
-                val ids = fallback.data.data.map { it.id }
-                val hydrated = hydrateOrderedUsers(ids)
-                _state.update {
-                    it.copy(
-                        paged = it.paged.replaceItems(
-                            newItems = hydrated,
-                            newNext = fallback.data.next,
-                            keySelector = { user -> user.id },
-                        ),
-                        isRefreshing = false,
-                    )
-                }
-            }
-            is Result.Error -> {
-                _state.update {
-                    it.copy(
-                        paged = it.paged.withInitialError(
-                            message = ErrorMessageProvider.getMessage(fallback.error),
-                            offline = fallback.error is KurozoraError.OfflineError,
-                        ),
-                        isRefreshing = false,
-                    )
                 }
             }
         }

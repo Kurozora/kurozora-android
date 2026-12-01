@@ -14,7 +14,6 @@ import app.kurozora.ui.components.TabletTopbarNavItems
 import app.kurozora.ui.screens.feed.ComposerMode
 import app.kurozora.ui.screens.feed.FeedTab
 import app.kurozora.ui.screens.feed.FeedViewModel
-import app.kurozora.ui.screens.leaderboard.LeaderboardSort
 import app.kurozora.ui.screens.leaderboard.LeaderboardViewModel
 import app.kurozora.ui.screens.notification.NotificationViewModel
 import app.kurozora.ui.screens.profile.settings.ActiveSessionsViewModel
@@ -37,8 +36,6 @@ import kurozorakit.data.models.feed.message.FeedMessage
 import kurozorakit.data.models.feed.message.FeedMessageResponse
 import kurozorakit.data.models.recap.Recap
 import kurozorakit.data.models.recap.RecapResponse
-import kurozorakit.data.models.search.Search
-import kurozorakit.data.models.search.SearchResponse
 import kurozorakit.data.models.user.User
 import kurozorakit.data.models.user.UserIdentity
 import kurozorakit.data.models.user.UserIdentityResponse
@@ -571,26 +568,26 @@ class Phase7SocialFeedNotificationsTest {
         val kit = KurozoraKit.mock {
             latencyMs = 0L
             jitterMs = 0L
-            onRoute("search") { req, _ ->
+            onRoute("leaderboards/reputation") { req, _ ->
                 val cursor = req.queryParameters["cursor"]
-                val ids = if (cursor == "lb2") {
+                val resp = if (cursor == "lb2") {
                     UserIdentityResponse(
                         listOf(
-                            UserIdentity("u-103", "users", "/v1/users/u-103"),
                             UserIdentity("u-104", "users", "/v1/users/u-104"),
+                            UserIdentity("u-102", "users", "/v1/users/u-102"),
                         ),
                         next = null,
                     )
                 } else {
                     UserIdentityResponse(
                         listOf(
+                            UserIdentity("u-103", "users", "/v1/users/u-103"),
                             UserIdentity("u-101", "users", "/v1/users/u-101"),
-                            UserIdentity("u-102", "users", "/v1/users/u-102"),
                         ),
-                        next = "/v1/search?cursor=lb2",
+                        next = "/v1/leaderboards/reputation?cursor=lb2",
                     )
                 }
-                MockRouteResponse(200, json.encodeToString(SearchResponse(Search(users = ids))))
+                MockRouteResponse(200, json.encodeToString(resp))
             }
             onRoute("users") { req, _ ->
                 val requestedIds = req.queryParameters["ids"]?.split(",").orEmpty()
@@ -602,21 +599,14 @@ class Phase7SocialFeedNotificationsTest {
         val vm = LeaderboardViewModel(kit, ItemBatchFetcher(kit))
         vm.fetchLeaderboard()
         awaitUntil { vm.state.value.entries.size == 2 && !vm.state.value.isLoading }
-        assertEquals(listOf("u-101", "u-102"), vm.state.value.entries.map { it.id })
+        assertEquals(listOf("u-103", "u-101"), vm.state.value.entries.map { it.id })
         assertTrue(vm.state.value.paged.hasMore)
 
-        // Load Page 2 -> Gamma (1200 rep) rises to #1 without wiping Page 1
+        // Load Page 2 -> appends in exact server-ranked order without wiping Page 1
         vm.loadMore()
         awaitUntil { vm.state.value.entries.size == 4 && !vm.state.value.paged.isLoadingMore }
         assertEquals(listOf("u-103", "u-101", "u-104", "u-102"), vm.state.value.entries.map { it.id })
-
-        // Switch sort to Followers -> Beta (300) rises to #1
-        vm.selectSort(LeaderboardSort.FOLLOWERS)
-        assertEquals("u-102", vm.state.value.entries.first().id)
-
-        // Switch sort to Ratings -> Gamma (90) is #1
-        vm.selectSort(LeaderboardSort.RATINGS)
-        assertEquals("u-103", vm.state.value.entries.first().id)
+        assertFalse(vm.state.value.paged.hasMore)
 
         // Verify profile route uses numeric/entity user.id, never slug
         val appState = KurozoraAppState()

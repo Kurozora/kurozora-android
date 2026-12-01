@@ -226,8 +226,6 @@
     <string name="leaderboard_title">Bestenliste</string>
     <string name="leaderboard_subtitle">Top-Mitglieder der Kurozora-Community</string>
     <string name="leaderboard_sort_reputation">Reputation</string>
-    <string name="leaderboard_sort_followers">Follower</string>
-    <string name="leaderboard_sort_ratings">Bewertungen</string>
     <string name="auth_sign_in_title">Bei Kurozora anmelden</string>
     <string name="auth_sign_up_title">Kurozora-Konto erstellen</string>
     <string name="auth_email">E-Mail</string>
@@ -696,11 +694,6 @@
     <string name="episode_saving">WIRD GESPEICHERT…</string>
     <string name="episode_previous">VORHERIGE EPISODE</string>
     <string name="episode_suggested_subtitle">Vorgeschlagene nächste Episoden</string>
-    <string name="cd_replay">Wiederholen</string>
-    <string name="cd_rewind">Zurückspulen</string>
-    <string name="cd_forward">Vorspulen</string>
-    <string name="cd_volume">Lautstärke</string>
-    <string name="cd_fullscreen">Vollbild</string>
     <string name="song_preview">VORSCHAU</string>
     <string name="song_stop_preview">VORSCHAU STOPPEN</string>
     <string name="song_loading">LÄDT…</string>

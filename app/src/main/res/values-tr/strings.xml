@@ -226,8 +226,6 @@
     <string name="leaderboard_title">Liderlik Tablosu</string>
     <string name="leaderboard_subtitle">Öne çıkan Kurozora topluluk üyeleri</string>
     <string name="leaderboard_sort_reputation">İtibar</string>
-    <string name="leaderboard_sort_followers">Takipçiler</string>
-    <string name="leaderboard_sort_ratings">Puanlar</string>
     <string name="auth_sign_in_title">Kurozora\'ya Giriş Yap</string>
     <string name="auth_sign_up_title">Kurozora Hesabı Oluştur</string>
     <string name="auth_email">E-posta</string>
@@ -696,11 +694,6 @@
     <string name="episode_saving">KAYDEDİLİYOR…</string>
     <string name="episode_previous">ÖNCEKİ BÖLÜM</string>
     <string name="episode_suggested_subtitle">Sırada izlemeniz için önerilen bölümler</string>
-    <string name="cd_replay">Tekrar oynat</string>
-    <string name="cd_rewind">Geri sar</string>
-    <string name="cd_forward">İleri sar</string>
-    <string name="cd_volume">Ses</string>
-    <string name="cd_fullscreen">Tam ekran</string>
     <string name="song_preview">ÖNİZLEME</string>
     <string name="song_stop_preview">ÖNİZLEMEYİ DURDUR</string>
     <string name="song_loading">YÜKLENİYOR…</string>

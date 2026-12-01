@@ -226,8 +226,6 @@
     <string name="leaderboard_title">لوحة المتصدرين</string>
     <string name="leaderboard_subtitle">أبرز أعضاء مجتمع Kurozora</string>
     <string name="leaderboard_sort_reputation">السمعة</string>
-    <string name="leaderboard_sort_followers">المتابعون</string>
-    <string name="leaderboard_sort_ratings">التقييمات</string>
     <string name="auth_sign_in_title">تسجيل الدخول إلى Kurozora</string>
     <string name="auth_sign_up_title">إنشاء حساب Kurozora</string>
     <string name="auth_email">البريد الإلكتروني</string>
@@ -732,11 +730,6 @@
     <string name="episode_saving">جاري الحفظ…</string>
     <string name="episode_previous">الحلقة السابقة</string>
     <string name="episode_suggested_subtitle">حلقات مقترحة للمشاهدة تالياً</string>
-    <string name="cd_replay">إعادة التشغيل</string>
-    <string name="cd_rewind">ترجيع</string>
-    <string name="cd_forward">تقديم</string>
-    <string name="cd_volume">الصوت</string>
-    <string name="cd_fullscreen">ملء الشاشة</string>
     <string name="song_preview">معاينة</string>
     <string name="song_stop_preview">إيقاف المعاينة</string>
     <string name="song_loading">جاري التحميل…</string>

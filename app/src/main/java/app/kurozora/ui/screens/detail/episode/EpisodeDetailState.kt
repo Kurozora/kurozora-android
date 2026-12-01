@@ -12,7 +12,6 @@ data class EpisodeDetailState(
     val suggestions: List<Episode> = emptyList(),
     val reviews: List<Review> = emptyList(),
     val reviewsError: String? = null,
-    val isVideoPlaying: Boolean = false,
     val isMutatingWatchStatus: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
