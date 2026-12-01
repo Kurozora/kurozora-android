@@ -131,46 +131,21 @@ fun ThemeStoreScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "theme_store_header") {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_theme_store),
-                            color = colors.textPrimary,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = stringResource(R.string.theme_store_subtitle),
-                            color = colors.textSecondary,
-                            fontSize = 13.sp,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(KurozoraDimens.ShapeMd)
-                            .background(colors.tint)
-                            .clickable {
-                                haptics.tap()
-                                appState.navigate("/theme-store/create")
-                            }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.theme_store_create),
-                            color = colors.btnTintedText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.settings_theme_store),
+                        color = colors.textPrimary,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = stringResource(R.string.theme_store_subtitle),
+                        color = colors.textSecondary,
+                        fontSize = 13.sp,
+                    )
                 }
             }
 

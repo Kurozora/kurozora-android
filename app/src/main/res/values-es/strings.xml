@@ -269,7 +269,6 @@
     <!-- Settings Groups & Items -->
     <string name="settings_group_profile">Perfil</string>
     <string name="settings_group_account_security">Cuenta y seguridad</string>
-    <string name="settings_group_tracking_rpc">Seguimiento y Rich Presence</string>
     <string name="settings_group_session_danger">Sesión y zona de peligro</string>
     <string name="settings_group_theme">Tema</string>
     <string name="settings_group_display">Pantalla</string>
@@ -309,10 +308,6 @@
     <string name="settings_blocked_accounts">Cuentas bloqueadas</string>
     <string name="settings_create_child_account">Crear cuenta infantil</string>
     <string name="settings_manage_family">Gestionar familia en la web ↗</string>
-    <string name="settings_scrobble_threshold">Umbral de scrobble</string>
-    <string name="settings_scrobble_threshold_sub">Porcentaje completado necesario antes de registrar automáticamente</string>
-    <string name="settings_discord_rpc">Discord Rich Presence</string>
-    <string name="settings_discord_rpc_sub">Muestra en Discord lo que estás siguiendo en Kurozora</string>
     <string name="settings_delete_library">Eliminar biblioteca</string>
     <string name="settings_delete_account">Eliminar cuenta</string>
     <string name="settings_default_library_tab">Pestaña inicial de biblioteca</string>
@@ -986,7 +981,7 @@
     <string name="plus_feat_icons_title">Iconos de aplicación premium</string>
     <string name="plus_feat_icons_desc">Desbloquea todas las categorías de iconos personalizados para tu pantalla de inicio.</string>
     <string name="plus_feat_themes_title">Temas personalizables</string>
-    <string name="plus_feat_themes_desc">Descarga temas premium o diseña el tuyo en el estudio de la Tienda de temas.</string>
+    <string name="plus_feat_themes_desc">Elige entre una variedad de temas para crear un estilo que refleje tu personalidad.</string>
     <string name="plus_feat_ical_title">Recordatorios de emisión iCal</string>
     <string name="plus_feat_ical_desc">Sincroniza los próximos horarios de emisión directamente con tu calendario.</string>
     <string name="plus_feat_badge_title">Insignia de suscriptor</string>

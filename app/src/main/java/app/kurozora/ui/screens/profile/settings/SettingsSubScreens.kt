@@ -56,7 +56,6 @@ import androidx.compose.material.icons.outlined.ChildCare
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
@@ -587,38 +586,6 @@ private fun AccountSettingsSubScreen(
             },
         ),
         Preference.PreferenceGroup(
-            title = stringResource(R.string.settings_group_tracking_rpc),
-            preferenceItems = listOf(
-                Preference.PreferenceItem.SliderPreference(
-                    key = SettingsPrefKeys.ACCOUNT_SCROBBLE_THRESHOLD,
-                    title = stringResource(R.string.settings_scrobble_threshold),
-                    subtitle = stringResource(R.string.settings_scrobble_threshold_sub),
-                    value = state.scrobbleThreshold,
-                    valueString = "${state.scrobbleThreshold}%",
-                    valueRange = 50..100,
-                    steps = 9,
-                    onValueChanged = { nextThreshold ->
-                        viewModel.updateScrobbleAndDiscordSettings(
-                            threshold = nextThreshold,
-                            discordEnabled = state.discordRichPresenceEnabled,
-                        )
-                    },
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    key = SettingsPrefKeys.ACCOUNT_DISCORD_RPC,
-                    title = stringResource(R.string.settings_discord_rpc),
-                    subtitle = stringResource(R.string.settings_discord_rpc_sub),
-                    checked = state.discordRichPresenceEnabled,
-                    onCheckedChanged = { enabled ->
-                        viewModel.updateScrobbleAndDiscordSettings(
-                            threshold = state.scrobbleThreshold,
-                            discordEnabled = enabled,
-                        )
-                    },
-                ),
-            ),
-        ),
-        Preference.PreferenceGroup(
             title = stringResource(R.string.settings_group_session_danger),
             preferenceItems = listOf(
                 Preference.PreferenceItem.TextPreference(
@@ -1072,13 +1039,6 @@ private fun AppearanceSettingsSubScreen(
                     subtitle = appState.currentTheme.name,
                     icon = Icons.Outlined.Palette,
                     onClick = { appState.navigate("/theme-store") },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.APPEARANCE_CREATE_THEME,
-                    title = stringResource(R.string.settings_create_custom_theme),
-                    subtitle = stringResource(R.string.settings_create_custom_theme_desc),
-                    icon = Icons.Outlined.ColorLens,
-                    onClick = { appState.navigate("/theme-store/create") },
                 ),
                 Preference.PreferenceItem.TextPreference(
                     key = SettingsPrefKeys.APPEARANCE_APP_ICON,

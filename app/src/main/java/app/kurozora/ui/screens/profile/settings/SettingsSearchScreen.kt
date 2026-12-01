@@ -202,26 +202,6 @@ fun buildSettingsSearchIndex(
         )
         add(
             SettingsSearchResult(
-                key = SettingsPrefKeys.ACCOUNT_SCROBBLE_THRESHOLD,
-                title = "Scrobble Threshold",
-                subtitle = "Completion percentage required before auto-scrobbling episodes",
-                category = SettingsCategory.ACCOUNT,
-                groupTitle = "Tracking & Rich Presence",
-                keywords = listOf("scrobble", "threshold", "percent", "tracking"),
-            )
-        )
-        add(
-            SettingsSearchResult(
-                key = SettingsPrefKeys.ACCOUNT_DISCORD_RPC,
-                title = "Discord Rich Presence",
-                subtitle = "Display currently watched titles in your Discord status",
-                category = SettingsCategory.ACCOUNT,
-                groupTitle = "Tracking & Rich Presence",
-                keywords = listOf("discord", "rich presence", "rpc", "activity"),
-            )
-        )
-        add(
-            SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_SIGN_OUT,
                 title = "Sign Out",
                 subtitle = "Revoke this session token and return to guest mode",
@@ -271,16 +251,6 @@ fun buildSettingsSearchIndex(
             category = SettingsCategory.APPEARANCE,
             groupTitle = "Theme",
             keywords = listOf("theme store", "download", "themes", "palette"),
-        )
-    )
-    add(
-        SettingsSearchResult(
-            key = SettingsPrefKeys.APPEARANCE_CREATE_THEME,
-            title = "Create Custom Theme",
-            subtitle = "Customize background, tint, and text colors live",
-            category = SettingsCategory.APPEARANCE,
-            groupTitle = "Theme",
-            keywords = listOf("custom theme", "editor", "colors", "create"),
         )
     )
     add(

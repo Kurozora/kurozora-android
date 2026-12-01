@@ -269,7 +269,6 @@
     <!-- Settings Groups & Items -->
     <string name="settings_group_profile">Profile</string>
     <string name="settings_group_account_security">Account &amp; Security</string>
-    <string name="settings_group_tracking_rpc">Tracking &amp; Rich Presence</string>
     <string name="settings_group_session_danger">Session &amp; Danger Zone</string>
     <string name="settings_group_theme">Theme</string>
     <string name="settings_group_display">Display</string>
@@ -309,10 +308,6 @@
     <string name="settings_blocked_accounts">Blocked Accounts</string>
     <string name="settings_create_child_account">Create Child Account</string>
     <string name="settings_manage_family">Manage Family on Web ↗</string>
-    <string name="settings_scrobble_threshold">Scrobble Threshold</string>
-    <string name="settings_scrobble_threshold_sub">Completion percentage required before auto-scrobbling</string>
-    <string name="settings_discord_rpc">Discord Rich Presence</string>
-    <string name="settings_discord_rpc_sub">Share your currently tracked Kurozora activity on Discord</string>
     <string name="settings_delete_library">Delete Library</string>
     <string name="settings_delete_account">Delete Account</string>
     <string name="settings_default_library_tab">Default Library Tab</string>

@@ -130,8 +130,6 @@ class SettingsViewModel(
             soundEffectsEnabled = settingsManager?.getBooleanPref(SettingsManager.PREF_SOUND_EFFECTS, true) ?: true,
             hapticsEnabled = settingsManager?.getBooleanPref(SettingsManager.PREF_HAPTICS, true) ?: true,
             showSpoilersByDefault = settingsManager?.getBooleanPref(SettingsManager.PREF_SHOW_SPOILERS, false) ?: false,
-            scrobbleThreshold = settingsManager?.getScrobbleThreshold() ?: 80,
-            discordRichPresenceEnabled = settingsManager?.isDiscordRichPresenceEnabled() ?: false,
             defaultLibraryKind = settingsManager?.getDefaultLibraryKind() ?: KKLibrary.Kind.SHOWS,
             defaultLibraryViewMode = settingsManager?.getDefaultLibraryViewMode() ?: MediaCardViewMode.Compact,
             defaultLibraryGridColumns = settingsManager?.getDefaultLibraryGridColumns() ?: 3,
@@ -316,7 +314,7 @@ class SettingsViewModel(
                     }
                 }
 
-                // 2. Hydrate Rating Style, Scrobble Threshold & Discord Rich Presence from /v1/me/settings
+                // 2. Hydrate Rating Style from /v1/me/settings
                 if (settingsRes is Result.Success) {
                     val attrs = settingsRes.data.data.firstOrNull()?.attributes
                     if (attrs != null) {
@@ -325,16 +323,10 @@ class SettingsViewModel(
                             RatingStyle.detailed -> "Detailed Review"
                             else -> "Standard"
                         }
-                        val threshold = attrs.scrobbleThreshold.coerceIn(50, 100)
-                        val discordEnabled = attrs.discordRichPresenceEnabled
                         settingsManager?.setRatingStyle(styleLabel)
-                        settingsManager?.setScrobbleThreshold(threshold)
-                        settingsManager?.setDiscordRichPresenceEnabled(discordEnabled)
                         _state.update {
                             it.copy(
                                 selectedRatingStyle = styleLabel,
-                                scrobbleThreshold = threshold,
-                                discordRichPresenceEnabled = discordEnabled,
                             )
                         }
                     }
@@ -1098,7 +1090,7 @@ class SettingsViewModel(
     private fun relativeLuminance(color: Color): Float =
         0.2126f * color.red + 0.7152f * color.green + 0.0722f * color.blue
 
-    // --- Phase N-4 Native Android Settings Actions (Search History, Offline Queue, Logs, .ics Export, Scrobble/Discord, Multi-Account) ---
+    // --- Phase N-4 Native Android Settings Actions (Search History, Offline Queue, Logs, .ics Export, Multi-Account) ---
 
     fun clearSearchHistory() {
         keyValueStore?.remove(SearchViewModel.RECENT_SEARCHES_KEY)
@@ -1266,47 +1258,6 @@ class SettingsViewModel(
         }
     }
 
-    /**
-     * Persists scrobble threshold (`50..100`) and Discord Rich Presence to [SettingsManager]
-     * and syncs via `kurozoraKit.user().updateMySettings(...)` when authenticated.
-     */
-    fun updateScrobbleAndDiscordSettings(threshold: Int, discordEnabled: Boolean) {
-        val safeThreshold = threshold.coerceIn(50, 100)
-        settingsManager?.setScrobbleThreshold(safeThreshold)
-        settingsManager?.setDiscordRichPresenceEnabled(discordEnabled)
-        _state.update {
-            it.copy(
-                scrobbleThreshold = safeThreshold,
-                discordRichPresenceEnabled = discordEnabled,
-            )
-        }
-        if (!hasSession()) return
-        viewModelScope.launch {
-            _state.update { it.copy(isSavingPreferences = true) }
-            when (
-                val res = kurozoraKit.user().updateMySettings(
-                    scrobbleThreshold = safeThreshold,
-                    discordRichPresenceEnabled = discordEnabled,
-                )
-            ) {
-                is Result.Success -> _state.update {
-                    it.copy(
-                        isSavingPreferences = false,
-                        statusBannerMessage = "Tracking & Rich Presence settings updated.",
-                        statusBannerIsError = false,
-                    )
-                }
-                is Result.Error -> _state.update {
-                    it.copy(
-                        isSavingPreferences = false,
-                        statusBannerMessage = ErrorMessageProvider.getMessage(res.error),
-                        statusBannerIsError = true,
-                    )
-                }
-            }
-        }
-    }
-
     fun switchSavedAccount(
         accountId: String,
         onSwitched: (AccountUser?, User?) -> Unit = { _, _ -> },
@@ -1468,8 +1419,6 @@ class SettingsViewModel(
                 soundEffectsEnabled = settingsManager?.getBooleanPref(SettingsManager.PREF_SOUND_EFFECTS, true) ?: true,
                 hapticsEnabled = settingsManager?.getBooleanPref(SettingsManager.PREF_HAPTICS, true) ?: true,
                 showSpoilersByDefault = settingsManager?.getBooleanPref(SettingsManager.PREF_SHOW_SPOILERS, false) ?: false,
-                scrobbleThreshold = settingsManager?.getScrobbleThreshold() ?: 80,
-                discordRichPresenceEnabled = settingsManager?.isDiscordRichPresenceEnabled() ?: false,
                 defaultLibraryKind = settingsManager?.getDefaultLibraryKind() ?: KKLibrary.Kind.SHOWS,
                 defaultLibraryViewMode = settingsManager?.getDefaultLibraryViewMode() ?: MediaCardViewMode.Compact,
                 defaultLibraryGridColumns = settingsManager?.getDefaultLibraryGridColumns() ?: 3,

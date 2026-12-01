@@ -269,7 +269,6 @@
     <!-- Settings Groups & Items -->
     <string name="settings_group_profile">الملف الشخصي</string>
     <string name="settings_group_account_security">الحساب والأمان</string>
-    <string name="settings_group_tracking_rpc">التتبع و Rich Presence</string>
     <string name="settings_group_session_danger">الجلسة ومنطقة الخطر</string>
     <string name="settings_group_theme">السمة</string>
     <string name="settings_group_display">العرض</string>
@@ -309,10 +308,6 @@
     <string name="settings_blocked_accounts">الحسابات المحظورة</string>
     <string name="settings_create_child_account">إنشاء حساب طفل</string>
     <string name="settings_manage_family">إدارة العائلة على الويب ↖</string>
-    <string name="settings_scrobble_threshold">نسبة التتبع التلقائي</string>
-    <string name="settings_scrobble_threshold_sub">النسبة المئوية المطلوبة لإكمال الحلقة قبل التتبع التلقائي</string>
-    <string name="settings_discord_rpc">Discord Rich Presence</string>
-    <string name="settings_discord_rpc_sub">مشاركة نشاطك الحالي على Kurozora في Discord</string>
     <string name="settings_delete_library">حذف المكتبة</string>
     <string name="settings_delete_account">حذف الحساب</string>
     <string name="settings_default_library_tab">تبويب المكتبة الافتراضي</string>
@@ -1022,7 +1017,7 @@
     <string name="plus_feat_icons_title">أيقونات تطبيق مميزة</string>
     <string name="plus_feat_icons_desc">افتح جميع فئات أيقونات التطبيق المخصصة لشاشتك الرئيسية.</string>
     <string name="plus_feat_themes_title">سمات قابلة للتخصيص</string>
-    <string name="plus_feat_themes_desc">نزّل سمات مميزة أو صمّم سمتك الخاصة في استوديو متجر السمات.</string>
+    <string name="plus_feat_themes_desc">اختر من بين مجموعة من السمات لمنح التطبيق مظهراً يعكس شخصيتك وأسلوبك.</string>
     <string name="plus_feat_ical_title">تذكيرات البث عبر iCal</string>
     <string name="plus_feat_ical_desc">زامن مواعيد عرض حلقات الأنمي القادمة مباشرةً مع تقويمك.</string>
     <string name="plus_feat_badge_title">شارة ملف شخصي للداعمين</string>

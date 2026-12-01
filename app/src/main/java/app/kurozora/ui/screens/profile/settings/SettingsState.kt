@@ -68,8 +68,6 @@ data class SettingsState(
     val soundEffectsEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val showSpoilersByDefault: Boolean = false,
-    val scrobbleThreshold: Int = 80,
-    val discordRichPresenceEnabled: Boolean = false,
     val defaultLibraryKind: KKLibrary.Kind = KKLibrary.Kind.SHOWS,
     val defaultLibraryViewMode: MediaCardViewMode = MediaCardViewMode.Compact,
     val defaultLibraryGridColumns: Int = 3,
@@ -155,8 +153,6 @@ data class SettingsState(
             soundEffectsEnabled == other.soundEffectsEnabled &&
             hapticsEnabled == other.hapticsEnabled &&
             showSpoilersByDefault == other.showSpoilersByDefault &&
-            scrobbleThreshold == other.scrobbleThreshold &&
-            discordRichPresenceEnabled == other.discordRichPresenceEnabled &&
             defaultLibraryKind == other.defaultLibraryKind &&
             defaultLibraryViewMode == other.defaultLibraryViewMode &&
             defaultLibraryGridColumns == other.defaultLibraryGridColumns &&
@@ -226,8 +222,6 @@ data class SettingsState(
         result = 31 * result + soundEffectsEnabled.hashCode()
         result = 31 * result + hapticsEnabled.hashCode()
         result = 31 * result + showSpoilersByDefault.hashCode()
-        result = 31 * result + scrobbleThreshold
-        result = 31 * result + discordRichPresenceEnabled.hashCode()
         result = 31 * result + defaultLibraryKind.hashCode()
         result = 31 * result + defaultLibraryViewMode.hashCode()
         result = 31 * result + defaultLibraryGridColumns

@@ -269,7 +269,6 @@
     <!-- Settings Groups & Items -->
     <string name="settings_group_profile">プロフィール</string>
     <string name="settings_group_account_security">アカウントとセキュリティ</string>
-    <string name="settings_group_tracking_rpc">トラッキングとRich Presence</string>
     <string name="settings_group_session_danger">セッションと危険な操作</string>
     <string name="settings_group_theme">テーマ</string>
     <string name="settings_group_display">表示</string>
@@ -309,10 +308,6 @@
     <string name="settings_blocked_accounts">ブロック中のアカウント</string>
     <string name="settings_create_child_account">子ども用アカウントを作成</string>
     <string name="settings_manage_family">Webでファミリーを管理 ↗</string>
-    <string name="settings_scrobble_threshold">スクロブルしきい値</string>
-    <string name="settings_scrobble_threshold_sub">自動記録に必要な視聴完了率</string>
-    <string name="settings_discord_rpc">Discord Rich Presence</string>
-    <string name="settings_discord_rpc_sub">現在視聴・プレイ中の作品をDiscordに表示します</string>
     <string name="settings_delete_library">ライブラリを削除</string>
     <string name="settings_delete_account">アカウントを削除</string>
     <string name="settings_default_library_tab">初期ライブラリタブ</string>
@@ -977,7 +972,7 @@
     <string name="plus_feat_icons_title">プレミアムアプリアイコン</string>
     <string name="plus_feat_icons_desc">ホーム画面用のカスタムアプリアイコン全カテゴリを解放します。</string>
     <string name="plus_feat_themes_title">カスタムテーマ</string>
-    <string name="plus_feat_themes_desc">プレミアムテーマのダウンロードやテーマスタジオでの自作が楽しめます。</string>
+    <string name="plus_feat_themes_desc">さまざまなテーマから選んで、あなたの個性やスタイルに合った見た目にカスタマイズできます。</string>
     <string name="plus_feat_ical_title">iCal放送リマインダー</string>
     <string name="plus_feat_ical_desc">最新アニメの放送スケジュールをお使いのカレンダーに自動同期します。</string>
     <string name="plus_feat_badge_title">サポータープロフィールバッジ</string>

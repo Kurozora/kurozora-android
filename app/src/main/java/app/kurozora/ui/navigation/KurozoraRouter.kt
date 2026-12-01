@@ -47,7 +47,6 @@ import app.kurozora.ui.screens.profile.settings.BlockedAccountsScreen
 import app.kurozora.ui.screens.profile.settings.SettingsCategory
 import app.kurozora.ui.screens.profile.settings.SettingsScreen
 import app.kurozora.ui.screens.profile.settings.StickersScreen
-import app.kurozora.ui.screens.profile.settings.ThemeStoreCreateScreen
 import app.kurozora.ui.screens.profile.settings.ThemeStoreScreen
 import app.kurozora.ui.screens.profile.subscreens.ProfileAchievementsScreen
 import app.kurozora.ui.screens.profile.subscreens.ProfileFollowersScreen
@@ -742,13 +741,7 @@ fun KurozoraRouter(
             }
 
             // 22. Personalization & Services
-            segments[0] == "theme-store" -> {
-                if (segments.getOrNull(1) == "create") {
-                    ThemeStoreCreateScreen(appState = appState)
-                } else {
-                    ThemeStoreScreen(appState = appState)
-                }
-            }
+            segments[0] == "theme-store" -> ThemeStoreScreen(appState = appState)
             segments[0] == "app-icons" -> AppIconsScreen(appState = appState)
             segments[0] == "stickers" -> StickersScreen(appState = appState)
             segments[0] == "kurozora-plus" -> KurozoraPlusScreen(appState = appState)

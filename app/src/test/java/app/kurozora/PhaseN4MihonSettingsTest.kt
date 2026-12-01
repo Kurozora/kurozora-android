@@ -23,11 +23,6 @@ import kotlinx.serialization.json.Json
 import kurozorakit.api.AccountUser
 import kurozorakit.core.KurozoraKit
 import kurozorakit.core.mock.MockRouteResponse
-import kurozorakit.data.enums.DiscordActivityName
-import kurozorakit.data.enums.DiscordPresenceImage
-import kurozorakit.data.enums.RatingStyle
-import kurozorakit.data.models.user.settings.UserSetting
-import kurozorakit.data.models.user.settings.UserSettingResponse
 import kurozorakit.shared.Meta
 import kurozorakit.shared.MetaResponse
 import kurozorakit.shared.logging.LogLevel
@@ -49,7 +44,7 @@ import java.util.concurrent.atomic.AtomicReference
  * 1. Mihon Settings search index & filtering across all 10 categories (breadcrumbs + highlight keys)
  * 2. Guest access to `/settings`, `/profile/settings`, `/settings/{category}` while auth-gating `/settings/sessions`
  * 3. Live `SettingsViewModel` wiring for `.ics` reminders export, search history clear, offline queue clear,
- *    sanitized SDK debug logs + log level, scrobble/Discord settings sync, app API info, and multi-account switch
+ *    sanitized SDK debug logs + log level, app API info, and multi-account switch
  * 4. Repo-wide zero `"demo mode"` stub audit
  */
 class PhaseN4MihonSettingsTest {
@@ -165,14 +160,13 @@ class PhaseN4MihonSettingsTest {
 
     // -------------------------------------------------------------------------
     // 3. SettingsViewModel: Reminders .ics Export, Search History, Offline Queue,
-    //    Sanitized Logs, Scrobble/Discord Sync, App Info & Multi-Account Switcher
+    //    Sanitized Logs, App Info & Multi-Account Switcher
     // -------------------------------------------------------------------------
 
     @Test
-    fun settingsViewModel_wiresRemindersExportHistoryQueueLogsScrobbleAndAccounts() = runBlocking {
+    fun settingsViewModel_wiresRemindersExportHistoryQueueLogsAndAccounts() = runBlocking {
         val failReminders = AtomicBoolean(false)
         val remindersCalls = AtomicInteger(0)
-        val updateSettingsCalls = AtomicInteger(0)
 
         val kit = KurozoraKit.mock {
             latencyMs = 0L
@@ -197,29 +191,6 @@ class PhaseN4MihonSettingsTest {
                         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Kurozora//EN\r\nEND:VCALENDAR\r\n"
                     )
                 }
-            }
-            onRoute("me/settings") { _, _ ->
-                updateSettingsCalls.incrementAndGet()
-                MockRouteResponse(
-                    200,
-                    json.encodeToString(
-                        UserSettingResponse(
-                            data = listOf(
-                                UserSetting(
-                                    id = "1",
-                                    type = "user-settings",
-                                    attributes = UserSetting.Attributes(
-                                        scrobbleThreshold = 90,
-                                        discordRichPresenceEnabled = true,
-                                        discordPresenceImage = DiscordPresenceImage.kurozora,
-                                        discordActivityName = DiscordActivityName.kurozora,
-                                        ratingStyle = RatingStyle.standard,
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
             }
         }
 
@@ -308,14 +279,6 @@ class PhaseN4MihonSettingsTest {
         vm.clearDebugLogs()
         assertEquals(0, vm.state.value.debugLogCount)
         assertTrue(vm.getSanitizedDebugLogsText().contains("No sanitized SDK debug logs"))
-
-        // Scrobble threshold & Discord Rich Presence persistence + API sync
-        vm.updateScrobbleAndDiscordSettings(threshold = 90, discordEnabled = true)
-        awaitUntil { updateSettingsCalls.get() == 1 && !vm.state.value.isSavingPreferences }
-        assertEquals(90, vm.state.value.scrobbleThreshold)
-        assertTrue(vm.state.value.discordRichPresenceEnabled)
-        assertEquals(90, settingsManager.getScrobbleThreshold())
-        assertTrue(settingsManager.isDiscordRichPresenceEnabled())
 
         // Multi-account switch & remove
         val switchedId = AtomicReference<String?>(null)

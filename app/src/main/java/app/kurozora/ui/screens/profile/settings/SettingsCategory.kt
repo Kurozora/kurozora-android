@@ -160,8 +160,6 @@ object SettingsPrefKeys {
     const val ACCOUNT_BLOCKED = "account_blocked"
     const val ACCOUNT_CHILD = "account_child"
     const val ACCOUNT_FAMILY_WEB = "account_family_web"
-    const val ACCOUNT_SCROBBLE_THRESHOLD = "account_scrobble_threshold"
-    const val ACCOUNT_DISCORD_RPC = "account_discord_rpc"
     const val ACCOUNT_SIGN_OUT = "account_sign_out"
     const val ACCOUNT_DELETE_LIBRARY = "account_delete_library"
     const val ACCOUNT_DELETE_ACCOUNT = "account_delete_account"

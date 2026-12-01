@@ -507,8 +507,6 @@ class PhaseW2AccountScopedSettingsTest {
         sm.setDefaultLibraryGridColumns(4)
         sm.setHideFillersByDefault(true)
         sm.setDefaultSearchScope(KKSearchScope.library)
-        sm.setScrobbleThreshold(90)
-        sm.setDiscordRichPresenceEnabled(true)
 
         // Seed User B preferences
         am.addAccount(AccountUser(id = "202", token = "tok-B", username = "Bob", profileUrl = null, userJson = ""))
@@ -517,8 +515,6 @@ class PhaseW2AccountScopedSettingsTest {
         sm.setDefaultLibraryGridColumns(5)
         sm.setHideFillersByDefault(false)
         sm.setDefaultSearchScope(KKSearchScope.kurozora)
-        sm.setScrobbleThreshold(65)
-        sm.setDiscordRichPresenceEnabled(false)
 
         // Start with User A active and instantiate all 4 activity-scoped ViewModels
         am.switchAccount("101")
@@ -557,8 +553,6 @@ class PhaseW2AccountScopedSettingsTest {
 
         // Confirm User A initial values across all 4 ViewModels
         assertEquals(KKLibrary.Kind.LITERATURES, settingsVm.state.value.defaultLibraryKind)
-        assertEquals(90, settingsVm.state.value.scrobbleThreshold)
-        assertTrue(settingsVm.state.value.discordRichPresenceEnabled)
         assertEquals(KKLibrary.Kind.LITERATURES, libraryVm.state.value.selectedKind)
         assertEquals(MediaCardViewMode.List, libraryVm.state.value.mediaCard)
         assertEquals(4, libraryVm.state.value.columnCount)
@@ -577,8 +571,6 @@ class PhaseW2AccountScopedSettingsTest {
         assertEquals(5, settingsVm.state.value.defaultLibraryGridColumns)
         assertFalse(settingsVm.state.value.hideFillersByDefault)
         assertEquals(KKSearchScope.kurozora, settingsVm.state.value.defaultSearchScope)
-        assertEquals(65, settingsVm.state.value.scrobbleThreshold)
-        assertFalse(settingsVm.state.value.discordRichPresenceEnabled)
 
         assertEquals(KKLibrary.Kind.GAMES, libraryVm.state.value.selectedKind)
         assertEquals(MediaCardViewMode.Detailed, libraryVm.state.value.mediaCard)

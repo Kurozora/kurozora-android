@@ -269,7 +269,6 @@
     <!-- Settings Groups & Items -->
     <string name="settings_group_profile">Profil</string>
     <string name="settings_group_account_security">Hesap ve Güvenlik</string>
-    <string name="settings_group_tracking_rpc">Takip ve Rich Presence</string>
     <string name="settings_group_session_danger">Oturum ve Tehlikeli İşlemler</string>
     <string name="settings_group_theme">Tema</string>
     <string name="settings_group_display">Ekran</string>
@@ -309,10 +308,6 @@
     <string name="settings_blocked_accounts">Engellenen Hesaplar</string>
     <string name="settings_create_child_account">Çocuk Hesabı Oluştur</string>
     <string name="settings_manage_family">Aileyi Web\'de Yönet ↗</string>
-    <string name="settings_scrobble_threshold">Otomatik İşaretleme Eşiği</string>
-    <string name="settings_scrobble_threshold_sub">Otomatik takip için gereken tamamlanma yüzdesi</string>
-    <string name="settings_discord_rpc">Discord Rich Presence</string>
-    <string name="settings_discord_rpc_sub">Kurozora\'da takip ettiğin güncel etkinliği Discord\'da paylaş</string>
     <string name="settings_delete_library">Kütüphaneyi Sil</string>
     <string name="settings_delete_account">Hesabı Sil</string>
     <string name="settings_default_library_tab">Varsayılan Kütüphane Sekmesi</string>
@@ -986,7 +981,7 @@
     <string name="plus_feat_icons_title">Premium Uygulama Simgeleri</string>
     <string name="plus_feat_icons_desc">Ana ekranın için tüm özel uygulama simgesi kategorilerinin kilidini aç.</string>
     <string name="plus_feat_themes_title">Özelleştirilebilir Temalar</string>
-    <string name="plus_feat_themes_desc">Premium temaları indir veya Tema Mağazası stüdyosunda kendi temanı tasarla.</string>
+    <string name="plus_feat_themes_desc">Kişiliğini ve tarzını yansıtan bir görünüm oluşturmak için çeşitli temalar arasından seçim yap.</string>
     <string name="plus_feat_ical_title">iCal Yayın Hatırlatıcıları</string>
     <string name="plus_feat_ical_desc">Yaklaşan anime bölüm yayın saatlerini doğrudan takviminle senkronize et.</string>
     <string name="plus_feat_badge_title">Destekçi Profil Rozeti</string>

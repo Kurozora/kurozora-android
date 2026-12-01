@@ -269,7 +269,6 @@
     <!-- Settings Groups & Items -->
     <string name="settings_group_profile">Profil</string>
     <string name="settings_group_account_security">Konto &amp; Sicherheit</string>
-    <string name="settings_group_tracking_rpc">Tracking &amp; Rich Presence</string>
     <string name="settings_group_session_danger">Sitzung &amp; Gefahrenbereich</string>
     <string name="settings_group_theme">Design</string>
     <string name="settings_group_display">Anzeige</string>
@@ -309,10 +308,6 @@
     <string name="settings_blocked_accounts">Blockierte Konten</string>
     <string name="settings_create_child_account">Kinderkonto erstellen</string>
     <string name="settings_manage_family">Familie im Web verwalten ↗</string>
-    <string name="settings_scrobble_threshold">Scrobble-Schwellenwert</string>
-    <string name="settings_scrobble_threshold_sub">Erforderlicher Fortschritt für automatisches Tracking</string>
-    <string name="settings_discord_rpc">Discord Rich Presence</string>
-    <string name="settings_discord_rpc_sub">Aktuell verfolgte Kurozora-Aktivität in Discord anzeigen</string>
     <string name="settings_delete_library">Bibliothek löschen</string>
     <string name="settings_delete_account">Konto löschen</string>
     <string name="settings_default_library_tab">Standard-Bibliotheksreiter</string>
@@ -986,7 +981,7 @@
     <string name="plus_feat_icons_title">Premium-App-Symbole</string>
     <string name="plus_feat_icons_desc">Schalte alle Kategorien benutzerdefinierter App-Symbole für deinen Startbildschirm frei.</string>
     <string name="plus_feat_themes_title">Anpassbare Designs</string>
-    <string name="plus_feat_themes_desc">Lade Premium-Designs herunter oder gestalte dein eigenes im Design-Studio.</string>
+    <string name="plus_feat_themes_desc">Wähle aus einer Vielzahl von Designs, um einen Look zu gestalten, der deine Persönlichkeit und deinen Stil widerspiegelt.</string>
     <string name="plus_feat_ical_title">iCal-Sendezeit-Erinnerungen</string>
     <string name="plus_feat_ical_desc">Synchronisiere kommende Anime-Ausstrahlungszeiten direkt mit deinem Kalender.</string>
     <string name="plus_feat_badge_title">Unterstützer-Profilabzeichen</string>

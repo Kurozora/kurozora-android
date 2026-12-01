@@ -69,8 +69,6 @@ class PhaseN3PreferenceInfrastructureTest {
         assertTrue(settingsManager.isLyricsShowRomajiByDefault())
         assertEquals("", settingsManager.getLyricsDefaultTranslation())
         assertTrue(settingsManager.isShowUnreadNotificationBadge())
-        assertEquals(80, settingsManager.getScrobbleThreshold())
-        assertFalse(settingsManager.isDiscordRichPresenceEnabled())
 
         // Mutate every single local preference (including out-of-range coercions)
         settingsManager.saveSelectedTheme(KurozoraThemes.Sakura)
@@ -83,8 +81,6 @@ class PhaseN3PreferenceInfrastructureTest {
         settingsManager.setLyricsShowRomajiByDefault(false)
         settingsManager.setLyricsDefaultTranslation("ja")
         settingsManager.setShowUnreadNotificationBadge(false)
-        settingsManager.setScrobbleThreshold(10) // coerced -> 50
-        settingsManager.setDiscordRichPresenceEnabled(true)
         settingsManager.setBooleanPref(SettingsManager.PREF_SHOW_SPOILERS, true)
         settingsManager.setBooleanPref(SettingsManager.PREF_HAPTICS, false)
         settingsManager.setBooleanPref(SettingsManager.PREF_TRAILER_AUTO_PLAY, false)
@@ -102,14 +98,10 @@ class PhaseN3PreferenceInfrastructureTest {
         assertFalse(restarted.isLyricsShowRomajiByDefault())
         assertEquals("ja", restarted.getLyricsDefaultTranslation())
         assertFalse(restarted.isShowUnreadNotificationBadge())
-        assertEquals(50, restarted.getScrobbleThreshold())
-        assertTrue(restarted.isDiscordRichPresenceEnabled())
 
         // Verify lower/upper clamping
         restarted.setDefaultLibraryGridColumns(1)
         assertEquals(2, restarted.getDefaultLibraryGridColumns())
-        restarted.setScrobbleThreshold(150)
-        assertEquals(100, restarted.getScrobbleThreshold())
 
         // Reset all local preferences
         restarted.resetLocalPreferences()
@@ -125,8 +117,6 @@ class PhaseN3PreferenceInfrastructureTest {
         assertTrue(restarted.isLyricsShowRomajiByDefault())
         assertEquals("", restarted.getLyricsDefaultTranslation())
         assertTrue(restarted.isShowUnreadNotificationBadge())
-        assertEquals(80, restarted.getScrobbleThreshold())
-        assertFalse(restarted.isDiscordRichPresenceEnabled())
         assertFalse(restarted.getBooleanPref(SettingsManager.PREF_SHOW_SPOILERS, false))
         assertTrue(restarted.getBooleanPref(SettingsManager.PREF_HAPTICS, true))
         assertTrue(restarted.getBooleanPref(SettingsManager.PREF_TRAILER_AUTO_PLAY, true))

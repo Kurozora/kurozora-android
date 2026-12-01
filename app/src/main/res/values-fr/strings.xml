@@ -269,7 +269,6 @@
     <!-- Settings Groups & Items -->
     <string name="settings_group_profile">Profil</string>
     <string name="settings_group_account_security">Compte et sécurité</string>
-    <string name="settings_group_tracking_rpc">Suivi et Rich Presence</string>
     <string name="settings_group_session_danger">Session et zone dangereuse</string>
     <string name="settings_group_theme">Thème</string>
     <string name="settings_group_display">Affichage</string>
@@ -309,10 +308,6 @@
     <string name="settings_blocked_accounts">Comptes bloqués</string>
     <string name="settings_create_child_account">Créer un compte enfant</string>
     <string name="settings_manage_family">Gérer la famille sur le Web ↗</string>
-    <string name="settings_scrobble_threshold">Seuil de scrobbling</string>
-    <string name="settings_scrobble_threshold_sub">Pourcentage de visionnage requis avant le scrobbling automatique</string>
-    <string name="settings_discord_rpc">Discord Rich Presence</string>
-    <string name="settings_discord_rpc_sub">Partagez votre activité Kurozora en cours sur Discord</string>
     <string name="settings_delete_library">Supprimer la bibliothèque</string>
     <string name="settings_delete_account">Supprimer le compte</string>
     <string name="settings_default_library_tab">Onglet de bibliothèque par défaut</string>
@@ -986,7 +981,7 @@
     <string name="plus_feat_icons_title">Icônes d’application premium</string>
     <string name="plus_feat_icons_desc">Débloquez toutes les catégories d’icônes personnalisées pour votre écran d’accueil.</string>
     <string name="plus_feat_themes_title">Thèmes personnalisables</string>
-    <string name="plus_feat_themes_desc">Téléchargez des thèmes premium ou créez le vôtre dans le studio de thèmes.</string>
+    <string name="plus_feat_themes_desc">Choisissez parmi une sélection de thèmes pour adopter un style qui reflète votre personnalité.</string>
     <string name="plus_feat_ical_title">Rappels de diffusion iCal</string>
     <string name="plus_feat_ical_desc">Synchronisez les horaires des prochains épisodes directement avec votre calendrier.</string>
     <string name="plus_feat_badge_title">Badge de profil supporter</string>

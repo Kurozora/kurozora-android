@@ -168,8 +168,6 @@ class SettingsManager(
         const val PREF_MUSIC_STREAMING_SERVICE = "app.kurozora.pref.music_streaming_service"
         const val PREF_MUSIC_PREVIEW_SOURCE = "app.kurozora.pref.music_preview_source"
         const val PREF_SHOW_UNREAD_NOTIFICATION_BADGE = "app.kurozora.pref.show_unread_notification_badge"
-        const val PREF_SCROBBLE_THRESHOLD = "app.kurozora.pref.scrobble_threshold"
-        const val PREF_DISCORD_RICH_PRESENCE = "app.kurozora.pref.discord_rich_presence"
         const val PREF_TRANSLATION_WIFI_ONLY = "app.kurozora.translation_wifi_only"
         const val PREF_EPISODE_REMINDER_NOTIFICATIONS = "app.kurozora.pref.episode_reminder_notifications"
         const val PREF_EPISODE_REMINDER_LEAD_MINUTES = "app.kurozora.pref.episode_reminder_lead_minutes"
@@ -208,8 +206,6 @@ class SettingsManager(
             PREF_MUSIC_STREAMING_SERVICE,
             PREF_MUSIC_PREVIEW_SOURCE,
             PREF_SHOW_UNREAD_NOTIFICATION_BADGE,
-            PREF_SCROBBLE_THRESHOLD,
-            PREF_DISCORD_RICH_PRESENCE,
             PREF_TRANSLATION_WIFI_ONLY,
             PREF_EPISODE_REMINDER_NOTIFICATIONS,
             PREF_EPISODE_REMINDER_LEAD_MINUTES,
@@ -573,21 +569,6 @@ class SettingsManager(
 
     fun setShowUnreadNotificationBadge(enabled: Boolean) {
         setBooleanPref(PREF_SHOW_UNREAD_NOTIFICATION_BADGE, enabled)
-    }
-
-    fun getScrobbleThreshold(): Int {
-        val raw = readScoped(PREF_SCROBBLE_THRESHOLD)?.toIntOrNull() ?: 80
-        return raw.coerceIn(50, 100)
-    }
-
-    fun setScrobbleThreshold(percent: Int) {
-        writeScoped(PREF_SCROBBLE_THRESHOLD, percent.coerceIn(50, 100).toString())
-    }
-
-    fun isDiscordRichPresenceEnabled(): Boolean = getBooleanPref(PREF_DISCORD_RICH_PRESENCE, false)
-
-    fun setDiscordRichPresenceEnabled(enabled: Boolean) {
-        setBooleanPref(PREF_DISCORD_RICH_PRESENCE, enabled)
     }
 
     fun isTranslationWifiOnly(): Boolean = getBooleanPref(PREF_TRANSLATION_WIFI_ONLY, false)
