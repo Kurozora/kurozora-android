@@ -170,24 +170,27 @@ class PhaseProd4SentryStabilityCleanupTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun settingsManager_crashReportingDefaultsTrueAndPersistsFalseAcrossScopes() {
+    fun settingsManager_crashReportingDefaultsFalseAndPersistsOptInAcrossScopes() {
         val store = InMemoryKeyValueStore()
         val settingsManager = SettingsManager(store)
 
-        assertTrue("Crash reporting must default to true", settingsManager.isCrashReportingEnabled())
+        assertFalse("Crash reporting must default to false (opt-in)", settingsManager.isCrashReportingEnabled())
 
-        settingsManager.setCrashReportingEnabled(false)
-        assertFalse("Crash reporting opt-out must persist", settingsManager.isCrashReportingEnabled())
+        settingsManager.setCrashReportingEnabled(true)
+        assertTrue("Crash reporting opt-in must persist", settingsManager.isCrashReportingEnabled())
 
         // Verify preference survives switching account scopes and cold recreation
         settingsManager.setActiveAccountId("user-42")
-        assertFalse(settingsManager.isCrashReportingEnabled())
+        assertTrue(settingsManager.isCrashReportingEnabled())
 
         val recreated = SettingsManager(store)
+        assertTrue(recreated.isCrashReportingEnabled())
+
+        recreated.setCrashReportingEnabled(false)
         assertFalse(recreated.isCrashReportingEnabled())
 
-        recreated.setCrashReportingEnabled(true)
-        assertTrue(recreated.isCrashReportingEnabled())
+        val recreatedAfterOptOut = SettingsManager(store)
+        assertFalse(recreatedAfterOptOut.isCrashReportingEnabled())
 
         // Verify search index contains Crash Reporting entry
         val index = buildSettingsSearchIndex(isAuthenticated = false)

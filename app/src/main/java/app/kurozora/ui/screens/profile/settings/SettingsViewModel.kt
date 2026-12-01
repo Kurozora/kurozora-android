@@ -145,7 +145,7 @@ class SettingsViewModel(
             isOnline = (connectivityObserver?.status?.value ?: ConnectivityStatus.Online) == ConnectivityStatus.Online,
             sdkLogLevel = memoryBufferSink?.getMinLogLevel() ?: if (BuildConfig.DEBUG) LogLevel.INFO else LogLevel.WARN,
             debugLogCount = memoryBufferSink?.snapshot()?.size ?: 0,
-            crashReportingEnabled = settingsManager?.isCrashReportingEnabled() ?: true,
+            crashReportingEnabled = settingsManager?.isCrashReportingEnabled() ?: false,
         )
     )
     val state: StateFlow<SettingsState> = _state.asStateFlow()

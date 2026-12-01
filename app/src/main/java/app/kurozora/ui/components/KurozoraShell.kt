@@ -77,6 +77,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -98,6 +99,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -1620,7 +1622,7 @@ fun GlobalSearchOverlay(
                     colors.borderPrimary,
                     if (isDesktopXl) KurozoraDimens.ShapeXl else KurozoraDimens.ShapeBottomSheet
                 )
-                .clickable(enabled = false) {}
+                .pointerInput(Unit) {}
         ) {
             // Search Input Bar (h-12)
             Row(
@@ -1878,6 +1880,7 @@ fun FloatingMusicPlayerBar(
                 .clip(KurozoraDimens.Shape3Xl)
                 .background(colors.bgBlur)
                 .border(1.dp, colors.borderPrimary, KurozoraDimens.Shape3Xl)
+                .pointerInput(Unit) {}
         ) {
             // Thin top audio progress / buffering indicator (LTR-locked so media timelines always advance left-to-right)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -2396,10 +2399,17 @@ fun FullscreenLyricsOverlay(
         }
     }
 
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {},
+        color = colors.bgPrimary,
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(ambientBackground)
+            .pointerInput(Unit) {}
             .padding(horizontal = 20.dp, vertical = 14.dp)
     ) {
         // Header with prominent album artwork thumbnail, title/artist, close & stop controls
@@ -3208,6 +3218,7 @@ fun FullscreenLyricsOverlay(
                 }
             }
         }
+    }
     }
 }
 

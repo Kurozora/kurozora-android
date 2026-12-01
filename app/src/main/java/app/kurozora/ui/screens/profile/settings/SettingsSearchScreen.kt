@@ -831,46 +831,6 @@ fun buildSettingsSearchIndex(
     )
     add(
         SettingsSearchResult(
-            key = SettingsPrefKeys.ABOUT_TEAM,
-            title = "Kurozora Team",
-            subtitle = "Meet the people building Kurozora",
-            category = SettingsCategory.ABOUT,
-            groupTitle = "Kurozora",
-            keywords = listOf("team", "credits", "developers", "contributors"),
-        )
-    )
-    add(
-        SettingsSearchResult(
-            key = SettingsPrefKeys.ABOUT_PROJECTS,
-            title = "Open-Source Projects",
-            subtitle = "Explore Kurozora's open-source repositories",
-            category = SettingsCategory.ABOUT,
-            groupTitle = "Kurozora",
-            keywords = listOf("open source", "projects", "github", "licenses"),
-        )
-    )
-    add(
-        SettingsSearchResult(
-            key = SettingsPrefKeys.ABOUT_COMPARE,
-            title = "Compare Services",
-            subtitle = "See how Kurozora compares to other anime trackers",
-            category = SettingsCategory.ABOUT,
-            groupTitle = "Kurozora",
-            keywords = listOf("compare", "mal", "anilist", "kitsu"),
-        )
-    )
-    add(
-        SettingsSearchResult(
-            key = SettingsPrefKeys.ABOUT_PRESS_KIT,
-            title = "Press-Kit",
-            subtitle = "Official brand assets and guidelines",
-            category = SettingsCategory.ABOUT,
-            groupTitle = "Kurozora",
-            keywords = listOf("press", "brand", "logos", "media kit"),
-        )
-    )
-    add(
-        SettingsSearchResult(
             key = SettingsPrefKeys.ABOUT_CONTACT,
             title = "Contact Support",
             subtitle = "Get help or send feedback to the Kurozora team",

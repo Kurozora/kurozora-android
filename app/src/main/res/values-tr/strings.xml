@@ -360,9 +360,6 @@
     <string name="settings_about_privacy_policy">Gizlilik Politikası</string>
     <string name="settings_about_terms_of_use">Kullanım Koşulları</string>
     <string name="settings_about_team">Kurozora Ekibi</string>
-    <string name="settings_about_open_source">Açık Kaynak Projeler</string>
-    <string name="settings_about_compare">Hizmetleri Karşılaştır</string>
-    <string name="settings_about_press_kit">Basın Kiti</string>
     <string name="settings_about_contact">Destek ile İletişime Geç</string>
     <string name="settings_about_server_status">Sunucu Durumu</string>
     <string name="settings_about_developer_api">Geliştirici ve API</string>

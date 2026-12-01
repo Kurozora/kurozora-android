@@ -360,9 +360,6 @@
     <string name="settings_about_privacy_policy">سياسة الخصوصية</string>
     <string name="settings_about_terms_of_use">شروط الاستخدام</string>
     <string name="settings_about_team">فريق Kurozora</string>
-    <string name="settings_about_open_source">المشاريع مفتوحة المصدر</string>
-    <string name="settings_about_compare">مقارنة الخدمات</string>
-    <string name="settings_about_press_kit">الملف الصحفي</string>
     <string name="settings_about_contact">التواصل مع الدعم</string>
     <string name="settings_about_server_status">حالة الخوادم</string>
     <string name="settings_about_developer_api">المطورون و API</string>

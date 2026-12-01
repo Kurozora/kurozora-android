@@ -105,7 +105,7 @@ data class SettingsState(
     val isOnline: Boolean = true,
     val sdkLogLevel: LogLevel = LogLevel.INFO,
     val debugLogCount: Int = 0,
-    val crashReportingEnabled: Boolean = true,
+    val crashReportingEnabled: Boolean = false,
 
     // Danger Zone
     val deleteLibraryKind: String = "Anime",

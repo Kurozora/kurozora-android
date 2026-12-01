@@ -360,9 +360,6 @@
     <string name="settings_about_privacy_policy">Politique de confidentialité</string>
     <string name="settings_about_terms_of_use">Conditions d’utilisation</string>
     <string name="settings_about_team">Équipe Kurozora</string>
-    <string name="settings_about_open_source">Projets open-source</string>
-    <string name="settings_about_compare">Comparer les services</string>
-    <string name="settings_about_press_kit">Kit presse</string>
     <string name="settings_about_contact">Contacter le support</string>
     <string name="settings_about_server_status">État des serveurs</string>
     <string name="settings_about_developer_api">Développeurs et API</string>

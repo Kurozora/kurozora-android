@@ -360,9 +360,6 @@
     <string name="settings_about_privacy_policy">プライバシーポリシー</string>
     <string name="settings_about_terms_of_use">利用規約</string>
     <string name="settings_about_team">Kurozoraチーム</string>
-    <string name="settings_about_open_source">オープンソースプロジェクト</string>
-    <string name="settings_about_compare">他サービスとの比較</string>
-    <string name="settings_about_press_kit">プレスキット</string>
     <string name="settings_about_contact">サポートに問い合わせ</string>
     <string name="settings_about_server_status">サーバーステータス</string>
     <string name="settings_about_developer_api">開発者 &amp; API</string>

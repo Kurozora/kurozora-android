@@ -214,7 +214,7 @@ class PhaseU1UiAndIconsTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun aboutScreenSocialLinks_useAuthenticBrandVectorDrawablesForAllSevenPlatforms() {
+    fun aboutScreenSocialLinks_useAuthenticBrandVectorDrawablesForAllSixPlatforms() {
         val byLabel = KurozoraSocialLinks.associateBy { it.label }
 
         // Website uses Material Language vector icon
@@ -222,8 +222,9 @@ class PhaseU1UiAndIconsTest {
         assertNotNull(website)
         assertNotNull(website?.icon)
         assertNull(website?.drawableRes)
+        assertFalse("Instagram must be removed from KurozoraSocialLinks", byLabel.containsKey("Instagram"))
 
-        // All 7 brand platforms use dedicated monochrome VectorDrawables (no fallback Material icons)
+        // All 6 brand platforms use dedicated monochrome VectorDrawables (no fallback Material icons)
         val expectedDrawables = mapOf(
             "Discord" to R.drawable.ic_brand_discord,
             "GitHub" to R.drawable.ic_brand_github,
@@ -231,8 +232,8 @@ class PhaseU1UiAndIconsTest {
             "Reddit" to R.drawable.ic_brand_reddit,
             "YouTube" to R.drawable.ic_brand_youtube,
             "Mastodon" to R.drawable.ic_brand_mastodon,
-            "Instagram" to R.drawable.ic_brand_instagram,
         )
+        assertEquals(7, KurozoraSocialLinks.size)
         expectedDrawables.forEach { (label, expectedResId) ->
             val link = byLabel[label]
             assertNotNull("Missing social link '$label'", link)
@@ -240,14 +241,14 @@ class PhaseU1UiAndIconsTest {
             assertNull("Social link '$label' must not fall back to a generic Material icon", link?.icon)
         }
 
-        // Verify the 5 newly added brand XML vector files exist in res/drawable
+        // Verify the brand XML vector files exist in res/drawable and ic_brand_instagram.xml is removed
         val drawableDir = File(findResDir(), "drawable")
+        assertFalse("ic_brand_instagram.xml must be removed", File(drawableDir, "ic_brand_instagram.xml").exists())
         listOf(
             "ic_brand_github.xml",
             "ic_brand_x.xml",
             "ic_brand_youtube.xml",
             "ic_brand_mastodon.xml",
-            "ic_brand_instagram.xml",
         ).forEach { fileName ->
             val file = File(drawableDir, fileName)
             assertTrue("Missing vector drawable ${file.path}", file.exists())

@@ -57,7 +57,6 @@ internal val KurozoraSocialLinks = listOf(
     AboutSocialLink("Reddit", "https://reddit.com/r/Kurozora", drawableRes = R.drawable.ic_brand_reddit),
     AboutSocialLink("YouTube", "https://youtube.com/@KurozoraApp", drawableRes = R.drawable.ic_brand_youtube),
     AboutSocialLink("Mastodon", "https://mastodon.social/@Kurozora", drawableRes = R.drawable.ic_brand_mastodon),
-    AboutSocialLink("Instagram", "https://instagram.com/kurozoraapp", drawableRes = R.drawable.ic_brand_instagram),
 )
 
 /**
@@ -145,26 +144,6 @@ fun AboutSettingsScreen(
         Preference.PreferenceGroup(
             title = stringResource(R.string.app_name),
             preferenceItems = listOf(
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ABOUT_TEAM,
-                    title = stringResource(R.string.settings_about_team),
-                    onClick = { appState.navigate("/team") },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ABOUT_PROJECTS,
-                    title = stringResource(R.string.settings_about_open_source),
-                    onClick = { appState.navigate("/projects") },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ABOUT_COMPARE,
-                    title = stringResource(R.string.settings_about_compare),
-                    onClick = { appState.navigate("/compare") },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ABOUT_PRESS_KIT,
-                    title = stringResource(R.string.settings_about_press_kit),
-                    onClick = { appState.navigate("/press-kit") },
-                ),
                 Preference.PreferenceItem.TextPreference(
                     key = SettingsPrefKeys.ABOUT_CONTACT,
                     title = stringResource(R.string.settings_about_contact),

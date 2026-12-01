@@ -667,7 +667,7 @@ class SettingsManager(
     // --- Root-Level Device Preferences (survive account switches & Process Death) ---
 
     fun isCrashReportingEnabled(): Boolean {
-        val raw = rootStore.getStringOrNull(PREF_CRASH_REPORTING_ENABLED) ?: return true
+        val raw = rootStore.getStringOrNull(PREF_CRASH_REPORTING_ENABLED) ?: return false
         return raw.equals("true", ignoreCase = true) || raw == "1"
     }
 

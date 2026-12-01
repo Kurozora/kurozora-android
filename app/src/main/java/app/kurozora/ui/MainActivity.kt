@@ -1,18 +1,27 @@
 package app.kurozora.ui
 
+import android.animation.ObjectAnimator
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.animation.doOnEnd
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import app.kurozora.core.i18n.AppLocaleManager
 import app.kurozora.core.navigation.DeepLinkBus
 import app.kurozora.core.navigation.KurozoraDeepLinkParser
+import app.kurozora.core.settings.SettingsManager
 import app.kurozora.ui.screens.main.MainScreen
+import app.kurozora.ui.theme.KurozoraThemes
+import app.kurozora.ui.theme.shouldUseLightSystemBarIcons
 import org.koin.core.context.GlobalContext
 
 class MainActivity : ComponentActivity() {
@@ -22,20 +31,50 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+
+        val initialTheme = GlobalContext.getOrNull()
+            ?.getOrNull<SettingsManager>()
+            ?.restoreSelectedTheme()
+            ?: KurozoraThemes.KurozoraDefault
+        val initialBgColorInt = initialTheme.bgPrimary.toArgb()
+        val useLightSystemBarIcons = shouldUseLightSystemBarIcons(initialTheme.bgPrimary)
+
+        window.setBackgroundDrawable(ColorDrawable(initialBgColorInt))
+
+        val systemBarStyle = if (useLightSystemBarIcons) {
+            SystemBarStyle.light(
+                scrim = Color.TRANSPARENT,
+                darkScrim = Color.TRANSPARENT,
+            )
+        } else {
+            SystemBarStyle.dark(
+                scrim = Color.TRANSPARENT,
+            )
+        }
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(
-                lightScrim = Color.TRANSPARENT,
-                darkScrim = Color.TRANSPARENT,
-            ),
-            navigationBarStyle = SystemBarStyle.auto(
-                lightScrim = Color.TRANSPARENT,
-                darkScrim = Color.TRANSPARENT,
-            ),
+            statusBarStyle = systemBarStyle,
+            navigationBarStyle = systemBarStyle,
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+
+        splashScreen.setOnExitAnimationListener { splashViewProvider ->
+            try {
+                val splashView = splashViewProvider.view
+                splashView.setBackgroundColor(initialBgColorInt)
+                ObjectAnimator.ofFloat(splashView, View.ALPHA, 1f, 0f).apply {
+                    duration = SPLASH_EXIT_DURATION_MS
+                    doOnEnd { splashViewProvider.remove() }
+                    start()
+                }
+            } catch (_: Throwable) {
+                splashViewProvider.remove()
+            }
+        }
+
         if (savedInstanceState == null) {
             dispatchDeepLinkIntent(intent)
         }
@@ -71,6 +110,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_DEEP_LINK_ROUTE = "app.kurozora.extra.DEEP_LINK_ROUTE"
+        private const val SPLASH_EXIT_DURATION_MS = 180L
 
         fun isTrustedInternalRoute(route: String): Boolean =
             KurozoraDeepLinkParser.isTrustedInternalRoute(route)
