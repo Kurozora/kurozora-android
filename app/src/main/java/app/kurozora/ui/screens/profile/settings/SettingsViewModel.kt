@@ -921,7 +921,10 @@ class SettingsViewModel(
 
     // --- Live Theme Store (`themeStore().getThemeStore()` & `downloadTheme()`) ---
 
-    fun fetchThemeStore() {
+    fun fetchThemeStore(forceRefresh: Boolean = false) {
+        if (!forceRefresh && _state.value.storeThemes.isNotEmpty() && !_state.value.isLoadingThemeStore) {
+            return
+        }
         viewModelScope.launch {
             _state.update { it.copy(isLoadingThemeStore = true, themeStoreError = null) }
             when (val res = kurozoraKit.themeStore().getThemeStore()) {
@@ -1342,14 +1345,45 @@ class SettingsViewModel(
         val tokenId = targetAccount?.token?.let { SessionCleanupUtils.extractAccessTokenId(it) }
 
         fun applyLocalRemoval() {
-            manager.removeAccount(accountId)
-            _state.update {
-                it.copy(
-                    savedAccounts = manager.getAllAccounts(),
-                    activeAccountId = manager.activeAccount.value?.id,
-                    statusBannerMessage = "Saved account removed from this device.",
-                    statusBannerIsError = false,
-                )
+            val nextAccount = if (wasActive) {
+                manager.getAllAccounts().firstOrNull { it.id != accountId && it.token.isNotBlank() }
+            } else {
+                null
+            }
+            val switched = manager.removeAccount(
+                id = accountId,
+                clearSnapshots = true,
+                clearScopedPreferences = true,
+                switchToAccountId = nextAccount?.id,
+            )
+            if (switched != null) {
+                syncPreferencesFromSettings()
+                val restoredUser = manager.currentUser.value
+                _state.update {
+                    it.copy(
+                        savedAccounts = manager.getAllAccounts(),
+                        activeAccountId = switched.id,
+                        usernameInput = restoredUser?.attributes?.slug?.ifBlank { restoredUser.attributes.username }
+                            ?: switched.username,
+                        displayNameInput = restoredUser?.attributes?.username ?: switched.username,
+                        emailInput = restoredUser?.attributes?.email.orEmpty(),
+                        bioInput = restoredUser?.attributes?.biography.orEmpty(),
+                        profileImageUrl = restoredUser?.attributes?.profile?.url ?: switched.profileUrl,
+                        bannerImageUrl = restoredUser?.attributes?.banner?.url,
+                        statusBannerMessage = "Removed account and switched to ${switched.username}.",
+                        statusBannerIsError = false,
+                    )
+                }
+                fetchAccountSettings()
+            } else {
+                _state.update {
+                    it.copy(
+                        savedAccounts = manager.getAllAccounts(),
+                        activeAccountId = manager.activeAccount.value?.id,
+                        statusBannerMessage = "Saved account removed from this device.",
+                        statusBannerIsError = false,
+                    )
+                }
             }
             if (wasActive) {
                 onRemovedActive()

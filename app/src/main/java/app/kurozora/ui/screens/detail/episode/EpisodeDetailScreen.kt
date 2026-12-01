@@ -393,9 +393,7 @@ fun EpisodeDetailScreen(
         if (moreSuggestions.isNotEmpty()) {
             SectionHeaderRow(
                 title = stringResource(R.string.detail_more_episodes),
-                subtitle = stringResource(R.string.episode_suggested_subtitle),
-                seeAllText = stringResource(R.string.episode_top_episodes),
-                onSeeAllClick = { appState.navigate("/charts/episodes") }
+                subtitle = stringResource(R.string.episode_suggested_subtitle)
             )
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),

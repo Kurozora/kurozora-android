@@ -31,8 +31,14 @@ class EpisodeDetailViewModel(
     private val _state = MutableStateFlow(EpisodeDetailState())
     val state: StateFlow<EpisodeDetailState> = _state.asStateFlow()
 
+    private var lastRequestedId: String? = null
+
     fun fetchEpisodeDetails(episodeId: String, forceRefresh: Boolean = false) {
-        if (!forceRefresh && _state.value.episode?.id == episodeId && !_state.value.isLoading) {
+        if (!forceRefresh &&
+            _state.value.episode != null &&
+            (_state.value.episode?.id == episodeId || lastRequestedId == episodeId) &&
+            !_state.value.isLoading
+        ) {
             return
         }
         viewModelScope.launch {
@@ -55,6 +61,7 @@ class EpisodeDetailViewModel(
                 return@launch
             }
 
+            lastRequestedId = episodeId
             _state.update { it.copy(episode = sdkEp, isLoading = false, errorMessage = null) }
 
             val parentShowId = sdkEp.relationships?.shows?.data?.firstOrNull()?.id

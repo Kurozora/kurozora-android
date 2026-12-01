@@ -250,9 +250,9 @@ val appModule = module {
     viewModel { ItemListViewModel(get(), get()) }
     viewModel { TrailersViewModel(get(), get(), get()) }
 
-    viewModel { ShowDetailViewModel(get(), get(), get()) }
-    viewModel { LiteratureDetailViewModel(get(), get(), get()) }
-    viewModel { GameDetailViewModel(get(), get(), get()) }
+    viewModel { ShowDetailViewModel(get(), get(), get(), get()) }
+    viewModel { LiteratureDetailViewModel(get(), get(), get(), get()) }
+    viewModel { GameDetailViewModel(get(), get(), get(), get()) }
     viewModel { ParentsGuideViewModel(get()) }
     viewModel { SeasonDetailViewModel(get(), get(), get(), userActionHandler = get()) }
     viewModel { EpisodeDetailViewModel(get(), get(), userActionHandler = get()) }

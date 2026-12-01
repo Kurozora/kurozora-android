@@ -13,6 +13,7 @@ import app.kurozora.core.media.MusicStreamingService
 import app.kurozora.core.network.ConnectivityObserver
 import app.kurozora.core.network.ConnectivityStatus
 import app.kurozora.core.offline.OfflineActionQueue
+import app.kurozora.core.offline.QueuedAction
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
@@ -28,6 +29,9 @@ import app.kurozora.ui.screens.search.SearchTab
 import app.kurozora.ui.screens.search.SearchViewModel
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraThemes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +54,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicReference
 
 class PhaseW2AccountScopedSettingsTest {
 
@@ -211,8 +216,37 @@ class PhaseW2AccountScopedSettingsTest {
         assertEquals(MediaCardViewMode.Detailed, settingsManager.getDefaultLibraryViewMode())
         assertEquals(5, settingsManager.getDefaultLibraryGridColumns())
 
-        // Sign out -> instantaneously restores Guest preferences!
+        // Sign out of User B while User A is still saved -> automatically switches to User A & restores User A preferences!
         appState.signOut()
+        assertTrue(appState.isAuthenticated)
+        assertEquals("101", appState.currentUserId)
+        assertEquals("Alice", appState.currentUserDisplayName)
+        assertEquals("101", accountManager.activeAccount.value?.id)
+        assertNull("Revoked User B token must be removed from saved accounts", settingsManager.getAccountById("202"))
+        assertEquals(listOf("101"), accountManager.getAllAccounts().map { it.id })
+        assertEquals("user_101", settingsManager.activeScope.value)
+        assertEquals("user_101", appState.activeSettingsScope)
+        assertEquals(KurozoraThemes.Sakura.id, appState.currentTheme.id)
+        assertEquals("Alice Palette", appState.customThemeTokens.name)
+        assertEquals(iconA.id, appState.selectedAppIcon.id)
+        assertEquals("ja", appState.appLanguageCode)
+        assertEquals(MusicPlaybackMode.OPEN_PREFERRED_SERVICE, appState.musicPlaybackMode)
+        assertEquals(MusicStreamingService.SPOTIFY, appState.preferredMusicService)
+        assertEquals(MusicPreviewSource.APPLE_MUSIC, appState.musicPreviewSource)
+        assertFalse(appState.hapticsEnabled)
+        assertTrue(appState.showSpoilersByDefault)
+        assertTrue(appState.episodeReminderNotificationsEnabled)
+        assertEquals(30, appState.episodeReminderLeadMinutes)
+        assertEquals(KKLibrary.Kind.LITERATURES, settingsManager.getDefaultLibraryKind())
+        assertEquals(MediaCardViewMode.List, settingsManager.getDefaultLibraryViewMode())
+        assertEquals(4, settingsManager.getDefaultLibraryGridColumns())
+
+        // Sign out of User A (now the last saved account) -> drops cleanly to Guest & restores Guest preferences!
+        appState.signOut()
+        assertFalse(appState.isAuthenticated)
+        assertEquals("", appState.currentUserId)
+        assertNull(accountManager.activeAccount.value)
+        assertTrue(accountManager.getAllAccounts().isEmpty())
         assertEquals(SettingsManager.GUEST_SCOPE, settingsManager.activeScope.value)
         assertEquals(SettingsManager.GUEST_SCOPE, appState.activeSettingsScope)
         assertEquals(KurozoraThemes.DayLight.id, appState.currentTheme.id)
@@ -577,5 +611,154 @@ class PhaseW2AccountScopedSettingsTest {
         assertFalse(seasonVm.state.value.hideFillers)
         assertNotNull(settingsVm.state.value)
         listOf<ViewModel>(settingsVm, libraryVm, seasonVm, searchVm).forEach { it.viewModelScope.cancel() }
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. Phase Y-2: AccountManager.restoreUserCurrent Clears Stale User.current,
+    //    Async Sign-Out Revokes Active Token Before Auto-Switching & Syncing /v1/me,
+    //    and Account Deletion Auto-Switches While Wiping Deleted Account Data
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun accountManager_restoreUserCurrentClearsStaleUserCurrentWhenSwitchingToBlankUserJson() {
+        val kit = createMockKit()
+        val store = InMemoryKeyValueStore()
+        val sm = SettingsManager(store)
+        val am = AccountManager(sm)
+        val userA = fakeUser(kit, "101", "Alice")
+
+        am.updateCurrentUser(userA, token = "11|tokA")
+        assertEquals("101", am.currentUser.value?.id)
+        assertEquals("101", User.current?.id)
+
+        // Add User B with blank userJson and switch to it
+        am.addAccount(AccountUser(id = "202", token = "22|tokB", username = "Bob", profileUrl = null, userJson = ""))
+        assertEquals("202", am.activeAccount.value?.id)
+        assertNull("currentUser must be cleared when userJson is blank", am.currentUser.value)
+        assertNull("User.current must never retain previous account's User", User.current)
+    }
+
+    @Test
+    fun asyncSignOut_revokesActiveTokenBeforeSwitchingToNextAccountAndRefreshesMe() = runBlocking {
+        val revokedPath = AtomicReference<String?>(null)
+        val activeIdDuringRevoke = AtomicReference<String?>(null)
+        val meSyncedForId = AtomicReference<String?>(null)
+        val store = InMemoryKeyValueStore()
+        val sm = SettingsManager(store)
+        val am = AccountManager(sm)
+        val json = Json { encodeDefaults = true }
+
+        val seedKit = createMockKit()
+        val userA = fakeUser(seedKit, "101", "Alice")
+        val userAUpdated = userA.copy(
+            attributes = userA.attributes.copy(biography = "Fresh /v1/me bio for Alice"),
+        )
+        val userB = fakeUser(seedKit, "202", "Bob")
+
+        val kit = KurozoraKit.mock {
+            latencyMs = 0L
+            jitterMs = 0L
+            requireAuthForMeEndpoints = false
+            onRoute("me/access-tokens/42/delete") { request, _ ->
+                revokedPath.set(request.path)
+                activeIdDuringRevoke.set(am.activeAccount.value?.id)
+                MockRouteResponse(200, """{"data":[]}""")
+            }
+            onRoute("me") { _, _ ->
+                meSyncedForId.set(am.activeAccount.value?.id)
+                MockRouteResponse(200, json.encodeToString(UserResponse(data = listOf(userAUpdated))))
+            }
+        }
+
+        val queue = OfflineActionQueue(am)
+        val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val appState = KurozoraAppState(
+            initialAuthenticated = false,
+            kurozoraKit = kit,
+            accountManager = am,
+            scope = testScope,
+            settingsManager = sm,
+            offlineActionQueue = queue,
+        )
+
+        // Seed User A (with Sakura theme + 1 queued offline action), a blank-token stale entry, and active User B
+        appState.applyAuthenticatedUser(userA, "11|tokA")
+        appState.selectTheme(KurozoraThemes.Sakura, showPremiumPrompt = false)
+        queue.enqueue(QueuedAction.FavoriteToggle(kind = "shows", itemId = "1"))
+        sm.addOrUpdateAccount(AccountUser(id = "999", token = "", username = "EmptyToken", userJson = ""))
+        appState.applyAuthenticatedUser(userB, "42|tokB")
+        appState.selectTheme(KurozoraThemes.NightDark, showPremiumPrompt = false)
+        assertEquals(0, queue.pendingCount.value)
+
+        // Sign out of User B -> must revoke 42 while 202 is active, remove 202, skip blank-token, switch to 101, and sync /v1/me
+        appState.signOut()
+
+        withTimeout(5_000L) {
+            while (
+                revokedPath.get() == null ||
+                am.activeAccount.value?.id != "101" ||
+                appState.currentUserBio != "Fresh /v1/me bio for Alice"
+            ) {
+                delay(10L)
+            }
+        }
+
+        assertEquals("me/access-tokens/42/delete", revokedPath.get()?.trimStart('/'))
+        assertEquals("User B must still be active when deleteAccessToken executes", "202", activeIdDuringRevoke.get())
+        assertEquals("101", meSyncedForId.get())
+        assertTrue(appState.isAuthenticated)
+        assertEquals("101", appState.currentUserId)
+        assertEquals("user_101", appState.activeSettingsScope)
+        assertEquals(KurozoraThemes.Sakura.id, appState.currentTheme.id)
+        assertNull("Revoked User B entry must be removed from savedAccounts", sm.getAccountById("202"))
+        assertEquals(1, queue.pendingCount.value)
+        assertEquals("/", appState.currentRoute)
+        testScope.cancel()
+    }
+
+    @Test
+    fun completeAccountDeletion_autoSwitchesToRemainingSavedAccountAndWipesDeletedAccountDataOnly() {
+        val kit = createMockKit()
+        val store = InMemoryKeyValueStore()
+        val sm = SettingsManager(store)
+        val am = AccountManager(sm)
+        val queue = OfflineActionQueue(am)
+        store.putString(SearchViewModel.RECENT_SEARCHES_KEY, """["One Piece","Frieren"]""")
+
+        val appState = KurozoraAppState(
+            initialAuthenticated = false,
+            kurozoraKit = kit,
+            accountManager = am,
+            settingsManager = sm,
+            offlineActionQueue = queue,
+        )
+
+        val userA = fakeUser(kit, "101", "Alice")
+        val userB = fakeUser(kit, "202", "Bob")
+
+        appState.applyAuthenticatedUser(userA, "11|tokA")
+        appState.selectTheme(KurozoraThemes.Sakura, showPremiumPrompt = false)
+        queue.enqueue(QueuedAction.FavoriteToggle(kind = "shows", itemId = "1"))
+
+        appState.applyAuthenticatedUser(userB, "22|tokB")
+        appState.selectTheme(KurozoraThemes.NightDark, showPremiumPrompt = false)
+        queue.enqueue(QueuedAction.ReminderToggle(kind = "shows", itemId = "2"))
+        assertTrue(store.keys().any { it.startsWith("user_202__") })
+
+        // Delete active User B while User A is saved -> auto-switches to User A, wipes User B data, keeps recent searches!
+        appState.completeAccountDeletion(deletedAccountId = "202")
+
+        assertTrue(appState.isAuthenticated)
+        assertEquals("101", appState.currentUserId)
+        assertEquals("101", am.activeAccount.value?.id)
+        assertEquals("user_101", sm.activeScope.value)
+        assertEquals(KurozoraThemes.Sakura.id, appState.currentTheme.id)
+        assertNull(sm.getAccountById("202"))
+        assertFalse("Deleted User B scoped prefs must be wiped", store.keys().any { it.startsWith("user_202__") })
+        assertNull("Deleted User B offline queue must be wiped", sm.getAccountScopedSettings("202")[OfflineActionQueue.QUEUE_KEY])
+        assertTrue("Remaining User A scoped prefs must stay intact", store.keys().any { it.startsWith("user_101__") })
+        assertEquals("Remaining User A offline queue must stay intact", 1, queue.pendingCount.value)
+        assertNotNull("Recent searches must be preserved while another account remains", store.getStringOrNull(SearchViewModel.RECENT_SEARCHES_KEY))
+        assertEquals("/", appState.currentRoute)
     }
 }

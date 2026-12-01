@@ -329,7 +329,7 @@ fun NotificationScreen(
                 item(key = "notif_error") {
                     ErrorState(
                         message = paged.error.orEmpty(),
-                        onRetry = { viewModel.fetchNotifications() }
+                        onRetry = { viewModel.fetchNotifications(forceRefresh = true) }
                     )
                 }
             }

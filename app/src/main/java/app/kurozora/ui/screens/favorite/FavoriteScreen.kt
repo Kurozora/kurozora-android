@@ -118,6 +118,8 @@ class FavoriteViewModel(
     val state: StateFlow<FavoriteState> = _state.asStateFlow()
 
     private var fetchJob: Job? = null
+    private var lastLoadedScope: String? = null
+    private var lastLoadedKind: KKLibrary.Kind? = null
 
     init {
         if (offlineSyncCoordinator != null) {
@@ -138,16 +140,36 @@ class FavoriteViewModel(
         LocalSnapshotCache.scopeForAccount(accountManager?.activeAccount?.value?.id)
 
     fun refresh() {
-        loadFavorites(kind = _state.value.selectedKind, isRefresh = true)
+        loadFavorites(kind = _state.value.selectedKind, isRefresh = true, forceRefresh = true)
     }
 
     fun loadFavorites(
         kind: KKLibrary.Kind = _state.value.selectedKind,
         isRefresh: Boolean = false,
+        forceRefresh: Boolean = false,
     ) {
+        val currentState = _state.value
+        val scope = activeScope()
+        val hasActiveItems = when (kind) {
+            KKLibrary.Kind.SHOWS -> currentState.showsPage.items.isNotEmpty()
+            KKLibrary.Kind.LITERATURES -> currentState.literaturesPage.items.isNotEmpty()
+            KKLibrary.Kind.GAMES -> currentState.gamesPage.items.isNotEmpty()
+        }
+        if (!forceRefresh &&
+            !isRefresh &&
+            hasSession() &&
+            lastLoadedScope == scope &&
+            lastLoadedKind == kind &&
+            currentState.selectedKind == kind &&
+            hasActiveItems
+        ) {
+            return
+        }
         fetchJob?.cancel()
         _state.update { it.copy(selectedKind = kind, actionError = null) }
         if (!hasSession()) {
+            lastLoadedScope = null
+            lastLoadedKind = null
             _state.update {
                 it.copy(
                     showsPage = PagedState(),
@@ -159,7 +181,6 @@ class FavoriteViewModel(
             return
         }
 
-        val scope = activeScope()
         fetchJob = viewModelScope.launch {
             var hydratedFromCache = false
             if (localSnapshotCache != null) {
@@ -227,6 +248,8 @@ class FavoriteViewModel(
                 is Result.Success -> {
                     val data = res.data.data
                     val next = res.data.next
+                    lastLoadedScope = scope
+                    lastLoadedKind = kind
                     _state.update { cur ->
                         when (kind) {
                             KKLibrary.Kind.SHOWS -> cur.copy(
@@ -321,6 +344,8 @@ class FavoriteViewModel(
                 is Result.Success -> {
                     val data = res.data.data
                     val next = res.data.next
+                    lastLoadedScope = scope
+                    lastLoadedKind = kind
                     _state.update { cur ->
                         when (kind) {
                             KKLibrary.Kind.SHOWS -> cur.copy(
@@ -358,7 +383,7 @@ class FavoriteViewModel(
         }
     }
 
-    fun selectKind(kind: KKLibrary.Kind) = loadFavorites(kind)
+    fun selectKind(kind: KKLibrary.Kind) = loadFavorites(kind, forceRefresh = true)
 
     fun clearActionError() = _state.update { it.copy(actionError = null) }
 
@@ -618,7 +643,7 @@ fun FavoriteScreen(
                 item(key = "fav_error", span = { GridItemSpan(maxLineSpan) }) {
                     ErrorState(
                         message = state.errorMessage.orEmpty(),
-                        onRetry = { viewModel.loadFavorites() }
+                        onRetry = { viewModel.loadFavorites(forceRefresh = true) }
                     )
                 }
             }

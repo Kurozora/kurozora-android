@@ -107,6 +107,7 @@ class ReminderViewModel(
     val state: StateFlow<ReminderState> = _state.asStateFlow()
 
     private var fetchJob: Job? = null
+    private var lastLoadedScope: String? = null
 
     init {
         if (offlineSyncCoordinator != null) {
@@ -127,18 +128,27 @@ class ReminderViewModel(
         LocalSnapshotCache.scopeForAccount(accountManager?.activeAccount?.value?.id)
 
     fun refresh() {
-        loadReminders(isRefresh = true)
+        loadReminders(isRefresh = true, forceRefresh = true)
     }
 
-    fun loadReminders(isRefresh: Boolean = false) {
+    fun loadReminders(isRefresh: Boolean = false, forceRefresh: Boolean = false) {
+        val scope = activeScope()
+        if (!forceRefresh &&
+            !isRefresh &&
+            hasSession() &&
+            lastLoadedScope == scope &&
+            _state.value.showsPage.items.isNotEmpty()
+        ) {
+            return
+        }
         fetchJob?.cancel()
         _state.update { it.copy(actionError = null) }
         if (!hasSession()) {
+            lastLoadedScope = null
             _state.update { it.copy(showsPage = PagedState(), isRefreshing = false) }
             return
         }
 
-        val scope = activeScope()
         fetchJob = viewModelScope.launch {
             var hydratedFromCache = false
             val cached = localSnapshotCache?.readReminders(scope)
@@ -163,6 +173,7 @@ class ReminderViewModel(
                 is Result.Success -> {
                     val shows = res.data.data.shows.orEmpty()
                     val next = res.data.next
+                    lastLoadedScope = scope
                     _state.update { cur ->
                         cur.copy(
                             isRefreshing = false,
@@ -214,6 +225,7 @@ class ReminderViewModel(
                 is Result.Success -> {
                     val shows = res.data.data.shows.orEmpty()
                     val next = res.data.next
+                    lastLoadedScope = scope
                     _state.update { cur ->
                         cur.copy(showsPage = cur.showsPage.appendItems(shows, next) { it.id })
                     }
@@ -441,7 +453,7 @@ fun ReminderScreen(
                 item(key = "rem_error", span = { GridItemSpan(maxLineSpan) }) {
                     ErrorState(
                         message = state.errorMessage.orEmpty(),
-                        onRetry = { viewModel.loadReminders() }
+                        onRetry = { viewModel.loadReminders(forceRefresh = true) }
                     )
                 }
             }

@@ -73,13 +73,25 @@ class ProfileFollowListViewModel(
     val state: StateFlow<ProfileFollowListState> = _state.asStateFlow()
 
     private var loadJob: Job? = null
+    private var lastRequestedUserId: String? = null
+    private var lastLoadedScope: String? = null
 
     private fun hasSession(): Boolean =
         kurozoraKit.mockState != null || !accountManager?.activeAccount?.value?.token.isNullOrBlank()
 
+    private fun activeScope(): String =
+        accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
+            ?: if (kurozoraKit.mockState != null) "mock" else "guest"
+
     fun load(userId: String, mode: ProfileFollowMode, forceRefresh: Boolean = false) {
         val current = _state.value
-        if (!forceRefresh && current.userId == userId && current.mode == mode && current.users.isNotEmpty()) {
+        val scope = activeScope()
+        if (!forceRefresh &&
+            lastLoadedScope == scope &&
+            (current.userId == userId || lastRequestedUserId == userId) &&
+            current.mode == mode &&
+            current.users.isNotEmpty()
+        ) {
             return
         }
         loadJob?.cancel()
@@ -134,6 +146,8 @@ class ProfileFollowListViewModel(
 
                 when (idsRes) {
                     is Result.Success -> {
+                        lastRequestedUserId = userId
+                        lastLoadedScope = scope
                         val ids = idsRes.data.data.map { it.id }
                         val userMap = if (ids.isNotEmpty()) {
                             itemBatchFetcher.fetchTyped<User>(ItemType.User, ids)

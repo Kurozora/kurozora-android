@@ -29,13 +29,20 @@ class NotificationViewModel(
     private val _state = MutableStateFlow(NotificationState())
     val state: StateFlow<NotificationState> = _state.asStateFlow()
 
+    private var lastLoadedScope: String? = null
+
     private fun hasSession(): Boolean =
         kurozoraKit.mockState != null || !accountManager?.activeAccount?.value?.token.isNullOrBlank()
 
-    fun refresh() = fetchNotifications(isRefresh = true)
+    private fun activeScope(): String =
+        accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
+            ?: if (kurozoraKit.mockState != null) "mock" else "guest"
 
-    fun fetchNotifications(isRefresh: Boolean = false) {
+    fun refresh() = fetchNotifications(isRefresh = true, forceRefresh = true)
+
+    fun fetchNotifications(isRefresh: Boolean = false, forceRefresh: Boolean = false) {
         if (!hasSession()) {
+            lastLoadedScope = null
             _state.update {
                 it.copy(
                     paged = PagedState(),
@@ -45,6 +52,14 @@ class NotificationViewModel(
                     actionError = null,
                 )
             }
+            return
+        }
+        val scope = activeScope()
+        if (!forceRefresh &&
+            !isRefresh &&
+            lastLoadedScope == scope &&
+            _state.value.paged.items.isNotEmpty()
+        ) {
             return
         }
         viewModelScope.launch {
@@ -57,6 +72,7 @@ class NotificationViewModel(
             }
             when (val result = kurozoraKit.user().getMyNotifications(next = null, limit = 25)) {
                 is Result.Success -> {
+                    lastLoadedScope = scope
                     _state.update {
                         it.copy(
                             paged = it.paged.replaceItems(

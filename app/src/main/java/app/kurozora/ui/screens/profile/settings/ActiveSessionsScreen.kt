@@ -274,7 +274,7 @@ fun ActiveSessionsScreen(
                 item(key = "sessions_error") {
                     ErrorState(
                         message = paged.error.orEmpty(),
-                        onRetry = { viewModel.fetchSessions() }
+                        onRetry = { viewModel.fetchSessions(forceRefresh = true) }
                     )
                 }
             }

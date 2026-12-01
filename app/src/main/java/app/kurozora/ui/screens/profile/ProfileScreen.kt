@@ -164,7 +164,7 @@ fun ProfileScreen(
     if (state.errorMessage != null && state.user == null) {
         ErrorState(
             message = state.errorMessage.orEmpty(),
-            onRetry = { viewModel.fetchUserDetails(userId) }
+            onRetry = { viewModel.fetchUserDetails(userId, forceRefresh = true) }
         )
         return
     }

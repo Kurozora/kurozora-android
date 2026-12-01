@@ -3,14 +3,18 @@ package app.kurozora.ui.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import app.kurozora.ui.components.KurozoraAdaptiveShell
 import app.kurozora.ui.state.NavigationDirection
 import kotlin.math.roundToInt
@@ -139,12 +143,32 @@ fun KurozoraRouter(
         appState.navigateBack()
     }
 
-    val activeRoute = appState.currentRoute
-    val transitionKey = canonicalTransitionKey(activeRoute)
+    val saveableStateHolder = rememberSaveableStateHolder()
+    val seenEntryIds = remember { mutableSetOf<String>() }
+    val currentEntry = appState.currentEntry
+    SideEffect {
+        seenEntryIds.add(currentEntry.id)
+    }
+
+    val transition = updateTransition(
+        targetState = currentEntry,
+        label = "kurozora_route_transition",
+    )
+
+    val preservedEntryIds = appState.preservedEntryIds
+    LaunchedEffect(transition.currentState, transition.targetState, preservedEntryIds) {
+        if (transition.currentState == transition.targetState) {
+            val staleIds = seenEntryIds.filter { it !in preservedEntryIds }
+            staleIds.forEach { staleId ->
+                saveableStateHolder.removeState(staleId)
+                seenEntryIds.remove(staleId)
+            }
+        }
+    }
 
     KurozoraAdaptiveShell(appState = appState) {
-        AnimatedContent(
-            targetState = transitionKey,
+        transition.AnimatedContent(
+            contentKey = { it.id },
             transitionSpec = {
                 when (appState.lastNavigationDirection) {
                     NavigationDirection.TAB_SWITCH -> {
@@ -160,20 +184,23 @@ fun KurozoraRouter(
                     }
                 }
             },
-            label = "kurozoraRouteTransition",
-        ) { animatedKey ->
-            val rememberedRoute = remember(animatedKey) { mutableStateOf(activeRoute) }
-            if (animatedKey == transitionKey) {
-                rememberedRoute.value = activeRoute
+        ) { entry ->
+            SideEffect {
+                seenEntryIds.add(entry.id)
             }
-            val rawRoute = rememberedRoute.value
-            val path = rawRoute.substringBefore("?")
-            val queryString = rawRoute.substringAfter("?", "")
-            val queryParams = parseQueryParams(queryString)
-            val queryParamQ = queryParams["q"].orEmpty()
-            val queryParamTitle = queryParams["title"].orEmpty()
+            saveableStateHolder.SaveableStateProvider(key = entry.id) {
+                val rememberedRoute = remember(entry.id) { mutableStateOf(entry.route) }
+                if (entry.id == appState.currentEntry.id) {
+                    rememberedRoute.value = appState.currentEntry.route
+                }
+                val rawRoute = rememberedRoute.value
+                val path = rawRoute.substringBefore("?")
+                val queryString = rawRoute.substringAfter("?", "")
+                val queryParams = parseQueryParams(queryString)
+                val queryParamQ = queryParams["q"].orEmpty()
+                val queryParamTitle = queryParams["title"].orEmpty()
 
-            val segments = path.trim('/').split('/').filter { it.isNotEmpty() }
+                val segments = path.trim('/').split('/').filter { it.isNotEmpty() }
 
             when {
             // 1. Explore Landing (`/`)
@@ -760,6 +787,7 @@ fun KurozoraRouter(
                 WelcomeScreen(pageSlug = "404", appState = appState)
             }
         }
+            }
         }
     }
 }

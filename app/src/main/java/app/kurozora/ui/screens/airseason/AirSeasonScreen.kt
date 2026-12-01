@@ -78,7 +78,7 @@ fun AirSeasonScreen(
     initialYear: Int? = null,
     initialSeason: String? = null,
     appState: KurozoraAppState,
-    viewModel: AirSeasonViewModel = kurozoraViewModel(key = "airseason")
+    viewModel: AirSeasonViewModel = kurozoraViewModel(key = "airseason:$mediaType:${initialYear ?: ""}:${initialSeason.orEmpty()}")
 ) {
     val colors = LocalKurozoraColors.current
     val state by viewModel.state.collectAsState()

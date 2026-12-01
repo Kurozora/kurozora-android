@@ -31,6 +31,7 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.AndroidAppIconManager
 import app.kurozora.core.settings.SessionCleanupUtils
 import app.kurozora.core.settings.SettingsManager
+import app.kurozora.ui.screens.profile.settings.decodeSavedAccountUser
 import app.kurozora.ui.screens.search.SearchViewModel
 import app.kurozora.widget.WidgetSyncBridge
 import java.util.Locale
@@ -41,11 +42,13 @@ import app.kurozora.ui.components.isRouteActive
 import app.kurozora.ui.components.cards.MediaCardViewMode
 import app.kurozora.ui.model.AppIconOption
 import app.kurozora.ui.model.UiCatalogData
+import app.kurozora.ui.navigation.canonicalTransitionKey
 import app.kurozora.ui.theme.KurozoraColorTokens
 import app.kurozora.ui.theme.KurozoraThemes
 import app.kurozora.ui.theme.ThemeController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kurozorakit.api.AccountUser
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.BlockStatus
 import kurozorakit.data.enums.KKLibrary
@@ -82,6 +85,11 @@ enum class NavigationDirection {
     BACK,
     TAB_SWITCH,
 }
+
+data class NavBackStackEntry(
+    val id: String,
+    val route: String,
+)
 
 data class AlertDialogPayload(
     val title: String,
@@ -149,13 +157,69 @@ class KurozoraAppState(
         get() = isCurrentUserSubscribed || isCurrentUserPro
 
     // Navigation & History Stack (ID-based routes for all SDK entities)
+    private var sessionEpoch by mutableIntStateOf(0)
+    private var nextEntrySeq: Long = 1L
+
+    private fun tabId(tabName: String, epoch: Int = sessionEpoch): String = "tab:$epoch:$tabName"
+
+    private fun allTopLevelTabIds(epoch: Int = sessionEpoch): Set<String> = setOf(
+        tabId("explore", epoch),
+        tabId("library", epoch),
+        tabId("search", epoch),
+        tabId("feed", epoch),
+        tabId("schedule", epoch),
+    )
+
+    private fun resolveTopLevelTabName(normalizedRoute: String, resolvedRoute: String): String? {
+        val cleanNorm = normalizedRoute.substringBefore("?").trimEnd('/').ifEmpty { "/" }
+        val cleanRes = resolvedRoute.substringBefore("?").trimEnd('/').ifEmpty { "/" }
+        return when {
+            cleanNorm == "/" || cleanRes == "/" -> "explore"
+            cleanNorm == "/library" || cleanNorm == "/animelist" || cleanNorm == "/mangalist" || cleanNorm == "/gamelist" -> "library"
+            cleanRes == "/library" || cleanRes == "/animelist" || cleanRes == "/mangalist" || cleanRes == "/gamelist" -> "library"
+            cleanRes.matches(Regex("^/profile/[^/]+/(anime|manga|games)$")) -> "library"
+            cleanNorm == "/search" || cleanRes == "/search" -> "search"
+            cleanNorm == "/feed" || cleanRes == "/feed" -> "feed"
+            cleanNorm == "/schedule" || cleanRes == "/schedule" -> "schedule"
+            else -> null
+        }
+    }
+
+    private val entryStack = mutableStateListOf(
+        NavBackStackEntry(id = "tab:0:explore", route = "/")
+    )
+
+    var currentEntry by mutableStateOf(entryStack.first())
+        private set
+
     var currentRoute by mutableStateOf("/")
         private set
+
+    val preservedEntryIds: Set<String>
+        get() = buildSet {
+            addAll(allTopLevelTabIds(sessionEpoch))
+            entryStack.forEach { add(it.id) }
+        }
 
     var lastNavigationDirection by mutableStateOf(NavigationDirection.FORWARD)
         private set
 
-    private val historyStack = mutableStateListOf("/")
+    private fun syncCurrentEntry() {
+        if (entryStack.isEmpty()) {
+            entryStack.add(NavBackStackEntry(id = tabId("explore"), route = "/"))
+        }
+        val top = entryStack.last()
+        currentEntry = top
+        currentRoute = top.route
+    }
+
+    fun resetNavigationForSessionChange() {
+        sessionEpoch += 1
+        entryStack.clear()
+        entryStack.add(NavBackStackEntry(id = tabId("explore"), route = "/"))
+        lastNavigationDirection = NavigationDirection.TAB_SWITCH
+        syncCurrentEntry()
+    }
 
     // Responsive Shell State
     var isMobileNavDrawerOpen by mutableStateOf(false)
@@ -388,6 +452,7 @@ class KurozoraAppState(
                     accountManager?.logout()
                     settingsManager?.setActiveScope(SettingsManager.GUEST_SCOPE)
                     reloadPreferencesFromSettings()
+                    resetNavigationForSessionChange()
                 }
                 // Preserve persisted session on transient offline/timeout/5xx errors.
                 return
@@ -470,6 +535,7 @@ class KurozoraAppState(
     }
 
     fun applyAuthenticatedUser(user: User, token: String? = null) {
+        val previousUserId = currentUserId.takeIf { it.isNotBlank() }
         val accountChanged = currentUserId != user.id
         if (accountChanged) {
             clearUserMutationCaches()
@@ -486,6 +552,10 @@ class KurozoraAppState(
         accountManager?.updateCurrentUser(user, token)
         settingsManager?.setActiveScopeForAccount(user.id)
         reloadPreferencesFromSettings()
+        offlineActionQueue?.refreshPendingCount()
+        if (previousUserId != null && previousUserId != user.id) {
+            resetNavigationForSessionChange()
+        }
     }
 
     internal fun clearLocalSessionState() {
@@ -497,6 +567,35 @@ class KurozoraAppState(
         currentUserEmail = ""
         currentUserBio = ""
         clearUserMutationCaches()
+    }
+
+    private var signingOutAccountId: String? = null
+
+    private fun hydrateSessionFromAccount(
+        account: AccountUser,
+        context: Context? = null,
+    ) {
+        val restoredUser = accountManager?.currentUser?.value?.takeIf { it.id == account.id }
+            ?: decodeSavedAccountUser(account.userJson)?.takeIf { it.id == account.id }
+        clearUserMutationCaches()
+        isAuthenticated = true
+        currentUser = restoredUser
+        currentUserId = account.id
+        if (restoredUser != null) {
+            currentUserHandle = restoredUser.attributes.slug.ifBlank { restoredUser.attributes.username }
+            currentUserDisplayName = restoredUser.attributes.username.ifBlank { account.username.ifBlank { "Guest" } }
+            currentUserEmail = restoredUser.attributes.email.orEmpty()
+            currentUserBio = restoredUser.attributes.biography.orEmpty()
+        } else {
+            currentUserHandle = account.username
+            currentUserDisplayName = account.username.ifBlank { "Guest" }
+            currentUserEmail = ""
+            currentUserBio = ""
+        }
+        settingsManager?.setActiveScopeForAccount(account.id)
+        reloadPreferencesFromSettings(context = context)
+        offlineActionQueue?.refreshPendingCount()
+        resetNavigationForSessionChange()
     }
 
     fun requestSignOut() {
@@ -516,89 +615,176 @@ class KurozoraAppState(
         val activeAccountId = activeAccount?.id?.takeIf { it.isNotBlank() }
             ?: currentUserId.takeIf { it.isNotBlank() }
 
-        clearLocalSessionState()
-        settingsManager?.setActiveScope(SettingsManager.GUEST_SCOPE)
-        reloadPreferencesFromSettings(context = context)
-        WidgetSyncBridge.onRemindersLoaded(
-            shows = emptyList(),
-            isAuthenticated = false,
-            contextOverride = context,
-        )
-        if (removeAccountFromDevice) {
-            settingsManager?.removeRootKey(SearchViewModel.RECENT_SEARCHES_KEY)
+        // Guard against duplicate in-flight sign-out calls for the exact same account.
+        if (scope != null && !activeAccountId.isNullOrBlank() && signingOutAccountId == activeAccountId) {
+            return
         }
-        if (context != null) {
-            EpisodeReminderScheduler.cancelAllEpisodeReminders(context)
-            SessionCleanupUtils.clearWebViewSessionData()
-        }
+
+        // Immediately dismiss chrome & clear WebView session data on user confirmation.
         isUserDropdownOpen = false
         isMobileNavDrawerOpen = false
         isSignOutConfirmOpen = false
-
-        fun finalizeLocalCleanup(clearSnapshotsSync: Boolean) {
-            if (removeAccountFromDevice && !activeAccountId.isNullOrBlank()) {
-                accountManager?.removeAccount(activeAccountId, clearSnapshots = clearSnapshotsSync)
-            } else {
-                accountManager?.logout(clearSnapshots = clearSnapshotsSync)
-            }
-            offlineActionQueue?.refreshPendingCount()
+        if (context != null) {
+            SessionCleanupUtils.clearWebViewSessionData()
         }
 
+        fun finalizeSignOutTransition(clearSnapshotsSync: Boolean) {
+            val currentActiveId = accountManager?.activeAccount?.value?.id
+            val differentSignInOccurred = !activeAccountId.isNullOrBlank() &&
+                !currentActiveId.isNullOrBlank() &&
+                currentActiveId != activeAccountId
+
+            if (differentSignInOccurred) {
+                // Another sign-in or account switch occurred while token revocation was in flight.
+                // Remove only the signed-out account's revoked entry without clobbering the new session.
+                accountManager?.removeAccount(
+                    id = activeAccountId,
+                    clearSnapshots = clearSnapshotsSync,
+                    clearScopedPreferences = removeAccountFromDevice,
+                    switchToAccountId = null,
+                )
+                offlineActionQueue?.refreshPendingCount()
+                return
+            }
+
+            // Re-evaluate remaining saved accounts right before switching so mid-flight changes are respected.
+            val nextAccount = accountManager?.getAllAccounts()
+                ?.firstOrNull { it.id != activeAccountId && it.token.isNotBlank() }
+
+            clearUserMutationCaches()
+
+            val switchedAccount = if (!activeAccountId.isNullOrBlank() && accountManager != null) {
+                accountManager.removeAccount(
+                    id = activeAccountId,
+                    clearSnapshots = clearSnapshotsSync,
+                    clearScopedPreferences = removeAccountFromDevice,
+                    switchToAccountId = nextAccount?.id,
+                ) ?: if (nextAccount != null) {
+                    accountManager.switchAccount(nextAccount.id)
+                    accountManager.activeAccount.value?.takeIf { it.id == nextAccount.id && it.token.isNotBlank() }
+                } else {
+                    null
+                }
+            } else if (nextAccount != null) {
+                accountManager.switchAccount(nextAccount.id)
+                accountManager.activeAccount.value?.takeIf { it.id == nextAccount.id && it.token.isNotBlank() }
+            } else {
+                accountManager?.logout(clearSnapshots = clearSnapshotsSync)
+                null
+            }
+
+            if (switchedAccount != null) {
+                hydrateSessionFromAccount(switchedAccount, context = context)
+                if (context != null) {
+                    EpisodeReminderScheduler.syncPeriodicSchedule(
+                        context,
+                        enabled = episodeReminderNotificationsEnabled,
+                    )
+                    if (episodeReminderNotificationsEnabled) {
+                        EpisodeReminderScheduler.triggerImmediateSync(context)
+                    }
+                    WidgetSyncBridge.triggerImmediateWidgetRefresh(context)
+                }
+                navigate("/")
+                if (scope != null) {
+                    scope.launch {
+                        syncAuthenticatedUserFromKit()
+                    }
+                }
+            } else {
+                clearLocalSessionState()
+                settingsManager?.setActiveScope(SettingsManager.GUEST_SCOPE)
+                reloadPreferencesFromSettings(context = context)
+                WidgetSyncBridge.onRemindersLoaded(
+                    shows = emptyList(),
+                    isAuthenticated = false,
+                    contextOverride = context,
+                )
+                if (removeAccountFromDevice) {
+                    settingsManager?.removeRootKey(SearchViewModel.RECENT_SEARCHES_KEY)
+                }
+                if (context != null) {
+                    EpisodeReminderScheduler.cancelAllEpisodeReminders(context)
+                }
+                offlineActionQueue?.refreshPendingCount()
+                resetNavigationForSessionChange()
+                navigate("/")
+            }
+        }
+
+        val tokenIdToRevoke = activeToken?.let { SessionCleanupUtils.extractAccessTokenId(it) }
         if (scope != null) {
+            signingOutAccountId = activeAccountId
             scope.launch {
                 try {
-                    val tokenId = activeToken?.let { SessionCleanupUtils.extractAccessTokenId(it) }
-                    if (!tokenId.isNullOrBlank()) {
-                        kurozoraKit?.user()?.deleteAccessToken(tokenId)
+                    if (!tokenIdToRevoke.isNullOrBlank()) {
+                        kurozoraKit?.user()?.deleteAccessToken(tokenIdToRevoke)
                     }
                 } catch (_: Throwable) {
                     // Best-effort server token revocation; always proceed with local cleanup.
                 } finally {
+                    if (signingOutAccountId == activeAccountId) {
+                        signingOutAccountId = null
+                    }
                     if (!activeAccountId.isNullOrBlank()) {
                         localSnapshotCache?.clearScope(activeAccountId)
                     }
                     // Snapshots were already cleared asynchronously on Dispatchers.IO above;
                     // avoid running a duplicate synchronous clearScopeSync on the Main thread.
-                    finalizeLocalCleanup(clearSnapshotsSync = false)
+                    finalizeSignOutTransition(clearSnapshotsSync = false)
                 }
             }
         } else {
             if (!activeAccountId.isNullOrBlank()) {
                 localSnapshotCache?.clearScopeSync(activeAccountId)
             }
-            finalizeLocalCleanup(clearSnapshotsSync = false)
+            finalizeSignOutTransition(clearSnapshotsSync = false)
         }
-        navigate("/")
     }
 
     fun completeAccountDeletion(
         deletedAccountId: String?,
         context: Context? = null,
     ) {
-        val targetId = deletedAccountId?.trim()?.takeIf { it.isNotEmpty() }
-            ?: accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
-            ?: currentUserId.takeIf { it.isNotBlank() }
         val activeIdBeforeSignOut = accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
             ?: currentUserId.takeIf { it.isNotBlank() }
+        val targetId = deletedAccountId?.trim()?.takeIf { it.isNotEmpty() }
+            ?: activeIdBeforeSignOut
 
-        signOut(context = context, removeAccountFromDevice = true)
+        if (activeIdBeforeSignOut != null && (targetId == null || targetId == activeIdBeforeSignOut)) {
+            signOut(context = context, removeAccountFromDevice = true)
+            return
+        }
 
-        // Ensure the deleted account is removed even if activeAccount was already cleared
-        // prior to calling completeAccountDeletion.
-        if (!targetId.isNullOrBlank() && targetId != activeIdBeforeSignOut) {
+        // Active account was already cleared (or deleting a non-active account):
+        // remove targetId cleanly without unexpectedly switching sessions.
+        if (!targetId.isNullOrBlank()) {
             if (scope != null) {
-                accountManager?.removeAccount(targetId, clearSnapshots = false)
+                accountManager?.removeAccount(targetId, clearSnapshots = false, clearScopedPreferences = true)
                 scope.launch { localSnapshotCache?.clearScope(targetId) }
             } else {
-                accountManager?.removeAccount(targetId, clearSnapshots = true)
+                accountManager?.removeAccount(targetId, clearSnapshots = true, clearScopedPreferences = true)
             }
             offlineActionQueue?.refreshPendingCount()
-        } else if (!targetId.isNullOrBlank() && scope == null) {
-            // Already removed synchronously inside signOut; double-check if still present.
-            if (accountManager?.getAllAccounts()?.any { it.id == targetId } == true) {
-                accountManager.removeAccount(targetId, clearSnapshots = true)
-                offlineActionQueue?.refreshPendingCount()
+        }
+        if (activeIdBeforeSignOut == null) {
+            clearLocalSessionState()
+            settingsManager?.setActiveScope(SettingsManager.GUEST_SCOPE)
+            reloadPreferencesFromSettings(context = context)
+            WidgetSyncBridge.onRemindersLoaded(
+                shows = emptyList(),
+                isAuthenticated = false,
+                contextOverride = context,
+            )
+            if (accountManager?.getAllAccounts().orEmpty().isEmpty()) {
+                settingsManager?.removeRootKey(SearchViewModel.RECENT_SEARCHES_KEY)
             }
+            if (context != null) {
+                EpisodeReminderScheduler.cancelAllEpisodeReminders(context)
+                SessionCleanupUtils.clearWebViewSessionData()
+            }
+            resetNavigationForSessionChange()
+            navigate("/")
         }
     }
 
@@ -1057,20 +1243,31 @@ class KurozoraAppState(
         activePlayerSubmenu = null
 
         val resolvedRoute = resolveTargetRoute(normalized) ?: return
+        if (resolvedRoute == currentRoute) return
 
         lastNavigationDirection = NavigationDirection.FORWARD
-        if (historyStack.lastOrNull() != resolvedRoute) {
-            historyStack.add(resolvedRoute)
+        val top = entryStack.lastOrNull()
+        val newCanonicalKey = canonicalTransitionKey(resolvedRoute)
+        if (top != null && canonicalTransitionKey(top.route) == newCanonicalKey) {
+            entryStack[entryStack.lastIndex] = top.copy(route = resolvedRoute)
+        } else {
+            entryStack.add(
+                NavBackStackEntry(
+                    id = "entry:$sessionEpoch:${nextEntrySeq++}:$newCanonicalKey",
+                    route = resolvedRoute,
+                )
+            )
         }
-        currentRoute = resolvedRoute
+        syncCurrentEntry()
     }
 
     /**
      * Switches between top-level navigation destinations (BottomBar / NavigationRail):
      * - No-op if [route] is already active for [currentRoute].
      * - Sets [lastNavigationDirection] to [NavigationDirection.TAB_SWITCH].
-     * - Anchors the root back-stack to `"/"` so pressing Back from Schedule/Library/Feed/Search
-     *   returns cleanly to Explore `"/"`, while tapping Explore clears history back to root.
+     * - Anchors the root back-stack to `"/"` using deterministic per-session tab IDs so switching
+     *   tabs preserves each tab's `SaveableStateHolder` scroll state, while pressing Back from
+     *   Schedule/Library/Feed/Search returns cleanly to Explore `"/"`.
      */
     fun navigateTopLevel(route: String) {
         val normalized = normalizeRoute(route)
@@ -1089,12 +1286,18 @@ class KurozoraAppState(
         val resolvedRoute = resolveTargetRoute(normalized) ?: return
 
         lastNavigationDirection = NavigationDirection.TAB_SWITCH
-        historyStack.clear()
-        historyStack.add("/")
+        val targetTab = resolveTopLevelTabName(normalized, resolvedRoute)
+        entryStack.clear()
+        entryStack.add(NavBackStackEntry(id = tabId("explore"), route = "/"))
         if (resolvedRoute != "/") {
-            historyStack.add(resolvedRoute)
+            val targetId = if (targetTab != null && targetTab != "explore") {
+                tabId(targetTab)
+            } else {
+                "entry:$sessionEpoch:${nextEntrySeq++}:${canonicalTransitionKey(resolvedRoute)}"
+            }
+            entryStack.add(NavBackStackEntry(id = targetId, route = resolvedRoute))
         }
-        currentRoute = resolvedRoute
+        syncCurrentEntry()
     }
 
     /**
@@ -1102,8 +1305,9 @@ class KurozoraAppState(
      * so navigating Back skips the redirect screen).
      */
     fun navigateReplacingCurrent(route: String) {
-        if (historyStack.size > 1) {
-            historyStack.removeAt(historyStack.lastIndex)
+        if (entryStack.size > 1) {
+            entryStack.removeAt(entryStack.lastIndex)
+            syncCurrentEntry()
         }
         navigate(route)
     }
@@ -1130,18 +1334,18 @@ class KurozoraAppState(
             isMobileNavDrawerOpen = false
             return true
         }
-        if (historyStack.size > 1) {
-            historyStack.removeAt(historyStack.lastIndex)
+        if (entryStack.size > 1) {
+            entryStack.removeAt(entryStack.lastIndex)
             lastNavigationDirection = NavigationDirection.BACK
-            currentRoute = historyStack.last()
+            syncCurrentEntry()
             return true
         }
         return false
     }
 
-    fun canNavigateBack(): Boolean = historyStack.size > 1
+    fun canNavigateBack(): Boolean = entryStack.size > 1
 
-    fun navigationHistorySnapshot(): List<String> = historyStack.toList()
+    fun navigationHistorySnapshot(): List<String> = entryStack.map { it.route }
 
     /**
      * Restores the active route and back-stack after Android Process Death while preserving
@@ -1165,10 +1369,21 @@ class KurozoraAppState(
                 deduped.add(entry)
             }
         }
-        historyStack.clear()
-        historyStack.addAll(deduped)
-        currentRoute = deduped.last()
+        entryStack.clear()
+        deduped.forEachIndexed { index, r ->
+            val id = when {
+                index == 0 && r == "/" -> tabId("explore")
+                index == 1 -> {
+                    val tabName = resolveTopLevelTabName(r, r)
+                    if (tabName != null && tabName != "explore") tabId(tabName)
+                    else "entry:$sessionEpoch:${nextEntrySeq++}:${canonicalTransitionKey(r)}"
+                }
+                else -> "entry:$sessionEpoch:${nextEntrySeq++}:${canonicalTransitionKey(r)}"
+            }
+            entryStack.add(NavBackStackEntry(id = id, route = r))
+        }
         lastNavigationDirection = NavigationDirection.FORWARD
+        syncCurrentEntry()
     }
 
     private fun normalizeRoute(raw: String): String {

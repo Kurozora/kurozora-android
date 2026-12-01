@@ -30,8 +30,14 @@ class PersonDetailViewModel(
     private val _state = MutableStateFlow(PersonDetailState())
     val state: StateFlow<PersonDetailState> = _state.asStateFlow()
 
+    private var lastRequestedId: String? = null
+
     fun fetchPersonDetails(personId: String, forceRefresh: Boolean = false) {
-        if (!forceRefresh && _state.value.person?.id == personId && !_state.value.isLoading) {
+        if (!forceRefresh &&
+            _state.value.person != null &&
+            (_state.value.person?.id == personId || lastRequestedId == personId) &&
+            !_state.value.isLoading
+        ) {
             return
         }
         viewModelScope.launch {
@@ -51,6 +57,7 @@ class PersonDetailViewModel(
                 return@launch
             }
 
+            lastRequestedId = personId
             _state.update { it.copy(person = sdkPerson, isLoading = false, errorMessage = null) }
 
             val charsD = async {

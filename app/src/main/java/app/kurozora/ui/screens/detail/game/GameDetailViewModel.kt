@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.kurozora.core.actions.UserActionHandler
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.offline.isQueuedOffline
+import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.util.formatDisplayDate
 import app.kurozora.core.util.usableImageUrl
 import app.kurozora.ui.components.ErrorMessageProvider
@@ -41,11 +42,28 @@ class GameDetailViewModel(
     private val kurozoraKit: KurozoraKit,
     private val itemBatchFetcher: ItemBatchFetcher,
     private val userActionHandler: UserActionHandler? = null,
+    private val accountManager: AccountManager? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<GameDetailState>(GameDetailState.Loading)
     val state: StateFlow<GameDetailState> = _state.asStateFlow()
 
+    private var lastLoadedGameId: String? = null
+    private var lastLoadedAuthKey: String? = null
+
+    private fun currentAuthKey(): String =
+        accountManager?.activeAccount?.value?.let { "${it.id}:${it.token.hashCode()}" }
+            ?: if (kurozoraKit.mockState != null) "mock" else "guest"
+
     fun fetchGameDetails(gameId: String, forceRefresh: Boolean = false) {
+        val authKey = currentAuthKey()
+        val currentSuccess = _state.value as? GameDetailState.Success
+        if (!forceRefresh &&
+            currentSuccess != null &&
+            lastLoadedAuthKey == authKey &&
+            (lastLoadedGameId == gameId || currentSuccess.detail.id == gameId)
+        ) {
+            return
+        }
         viewModelScope.launch {
             _state.value = GameDetailState.Loading
             val gameRes = kurozoraKit.game().getGame(
@@ -153,6 +171,8 @@ class GameDetailViewModel(
                 relatedLiteratures = rels?.relatedLiteratures?.data.orEmpty(),
                 relatedGames = rels?.relatedGames?.data.orEmpty(),
             )
+            lastLoadedGameId = gameId
+            lastLoadedAuthKey = authKey
             _state.value = GameDetailState.Success(baseDetail)
 
             val castIds = rels?.cast?.data?.map { it.id }.orEmpty().take(15)

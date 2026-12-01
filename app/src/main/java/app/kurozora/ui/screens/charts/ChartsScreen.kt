@@ -25,6 +25,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,9 +86,14 @@ fun ChartsScreen(
         viewModel.selectTab(chartCategory)
     }
 
-    // Reset scroll position to top when switching chart tabs
+    var previousTabName by rememberSaveable { mutableStateOf(state.activeTab.name) }
+
+    // Reset scroll position to top only when switching chart tabs, not on Back navigation re-entry
     LaunchedEffect(state.activeTab) {
-        listState.scrollToItem(0)
+        if (previousTabName != state.activeTab.name) {
+            previousTabName = state.activeTab.name
+            listState.scrollToItem(0)
+        }
     }
 
     InfiniteListScrollHandler(

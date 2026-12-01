@@ -6,6 +6,7 @@ import app.kurozora.core.actions.UserActionHandler
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.notifications.EpisodeReminderScheduler
 import app.kurozora.core.offline.isQueuedOffline
+import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.util.formatDisplayDate
 import app.kurozora.core.util.usableImageUrl
 import app.kurozora.ui.components.ErrorMessageProvider
@@ -40,11 +41,28 @@ class ShowDetailViewModel(
     private val kurozoraKit: KurozoraKit,
     private val itemBatchFetcher: ItemBatchFetcher,
     private val userActionHandler: UserActionHandler? = null,
+    private val accountManager: AccountManager? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ShowDetailState>(ShowDetailState.Loading)
     val state: StateFlow<ShowDetailState> = _state.asStateFlow()
 
+    private var lastLoadedShowId: String? = null
+    private var lastLoadedAuthKey: String? = null
+
+    private fun currentAuthKey(): String =
+        accountManager?.activeAccount?.value?.let { "${it.id}:${it.token.hashCode()}" }
+            ?: if (kurozoraKit.mockState != null) "mock" else "guest"
+
     fun fetchShowDetails(showId: String, forceRefresh: Boolean = false) {
+        val authKey = currentAuthKey()
+        val currentSuccess = _state.value as? ShowDetailState.Success
+        if (!forceRefresh &&
+            currentSuccess != null &&
+            lastLoadedAuthKey == authKey &&
+            (lastLoadedShowId == showId || currentSuccess.detail.id == showId)
+        ) {
+            return
+        }
         viewModelScope.launch {
             _state.value = ShowDetailState.Loading
             val showRes = kurozoraKit.show().getShow(
@@ -173,6 +191,8 @@ class ShowDetailViewModel(
                 relatedLiteratures = rels?.relatedLiteratures?.data.orEmpty(),
                 relatedGames = rels?.relatedGames?.data.orEmpty(),
             )
+            lastLoadedShowId = showId
+            lastLoadedAuthKey = authKey
             _state.value = ShowDetailState.Success(baseDetail)
 
             val seasonIds = rels?.seasons?.data?.map { it.id }.orEmpty().take(15)

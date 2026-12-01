@@ -30,8 +30,14 @@ class CharacterDetailViewModel(
     private val _state = MutableStateFlow(CharacterDetailState())
     val state: StateFlow<CharacterDetailState> = _state.asStateFlow()
 
+    private var lastRequestedId: String? = null
+
     fun fetchCharacterDetails(characterId: String, forceRefresh: Boolean = false) {
-        if (!forceRefresh && _state.value.character?.id == characterId && !_state.value.isLoading) {
+        if (!forceRefresh &&
+            _state.value.character != null &&
+            (_state.value.character?.id == characterId || lastRequestedId == characterId) &&
+            !_state.value.isLoading
+        ) {
             return
         }
         viewModelScope.launch {
@@ -51,6 +57,7 @@ class CharacterDetailViewModel(
                 return@launch
             }
 
+            lastRequestedId = characterId
             _state.update { it.copy(character = sdkChar, isLoading = false, errorMessage = null) }
 
             val showsD = async {

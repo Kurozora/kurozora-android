@@ -34,8 +34,14 @@ class ActiveSessionsViewModel(
     private val _state = MutableStateFlow(ActiveSessionsState())
     val state: StateFlow<ActiveSessionsState> = _state.asStateFlow()
 
+    private var lastLoadedScope: String? = null
+
     private fun hasSession(): Boolean =
         kurozoraKit.mockState != null || !accountManager?.activeAccount?.value?.token.isNullOrBlank()
+
+    private fun activeScope(): String =
+        accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
+            ?: if (kurozoraKit.mockState != null) "mock" else "guest"
 
     private fun currentTokenId(): String? =
         accountManager?.activeAccount?.value?.token?.substringBefore("|")?.takeIf { it.isNotBlank() }
@@ -60,8 +66,9 @@ class ActiveSessionsViewModel(
         )
     }
 
-    fun fetchSessions() {
+    fun fetchSessions(isRefresh: Boolean = false, forceRefresh: Boolean = false) {
         if (!hasSession()) {
+            lastLoadedScope = null
             _state.update {
                 it.copy(
                     paged = PagedState(),
@@ -73,6 +80,14 @@ class ActiveSessionsViewModel(
                     actionError = null,
                 )
             }
+            return
+        }
+        val scope = activeScope()
+        if (!forceRefresh &&
+            !isRefresh &&
+            lastLoadedScope == scope &&
+            _state.value.paged.items.isNotEmpty()
+        ) {
             return
         }
         viewModelScope.launch {
@@ -130,6 +145,7 @@ class ActiveSessionsViewModel(
                 val tokenNext = (tokensRes as? Result.Success)?.data?.next
                 val combinedNext = webNext ?: tokenNext
 
+                lastLoadedScope = scope
                 _state.update {
                     it.copy(
                         paged = it.paged.replaceItems(

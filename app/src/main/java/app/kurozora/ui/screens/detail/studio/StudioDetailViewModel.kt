@@ -30,8 +30,14 @@ class StudioDetailViewModel(
     private val _state = MutableStateFlow(StudioDetailState())
     val state: StateFlow<StudioDetailState> = _state.asStateFlow()
 
+    private var lastRequestedId: String? = null
+
     fun fetchStudioDetails(studioId: String, forceRefresh: Boolean = false) {
-        if (!forceRefresh && _state.value.studio?.id == studioId && !_state.value.isLoading) {
+        if (!forceRefresh &&
+            _state.value.studio != null &&
+            (_state.value.studio?.id == studioId || lastRequestedId == studioId) &&
+            !_state.value.isLoading
+        ) {
             return
         }
         viewModelScope.launch {
@@ -54,6 +60,7 @@ class StudioDetailViewModel(
                 return@launch
             }
 
+            lastRequestedId = studioId
             _state.update { it.copy(studio = sdkStudio, isLoading = false, errorMessage = null) }
 
             val showsD = async {

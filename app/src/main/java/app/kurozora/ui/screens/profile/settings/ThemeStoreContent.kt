@@ -217,7 +217,7 @@ fun ThemeStoreScreen(
                             modifier = Modifier
                                 .clip(KurozoraDimens.ShapeMd)
                                 .background(colors.tint)
-                                .clickable { viewModel.fetchThemeStore() }
+                                .clickable { viewModel.fetchThemeStore(forceRefresh = true) }
                                 .padding(horizontal = 14.dp, vertical = 7.dp),
                         ) {
                             Text(

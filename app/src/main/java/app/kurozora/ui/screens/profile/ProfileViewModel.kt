@@ -55,6 +55,9 @@ class ProfileViewModel(
     val state: StateFlow<ProfileState> = _state.asStateFlow()
 
     private var lastRequestedUserId: String? = null
+    private var lastLoadedRequestedId: String? = null
+    private var lastLoadedUserId: String? = null
+    private var lastLoadedScope: String? = null
 
     init {
         if (offlineSyncCoordinator != null) {
@@ -75,14 +78,24 @@ class ProfileViewModel(
     private fun activeScope(): String =
         LocalSnapshotCache.scopeForAccount(accountManager?.activeAccount?.value?.id)
 
-    fun refresh(userId: String) = fetchUserDetails(userId = userId, isRefresh = true)
+    fun refresh(userId: String) = fetchUserDetails(userId = userId, isRefresh = true, forceRefresh = true)
 
-    fun fetchUserDetails(userId: String, isRefresh: Boolean = false) {
+    fun fetchUserDetails(userId: String, isRefresh: Boolean = false, forceRefresh: Boolean = false) {
+        val scope = activeScope()
+        val currentState = _state.value
+        if (!forceRefresh &&
+            !isRefresh &&
+            currentState.user != null &&
+            !currentState.isLoading &&
+            lastLoadedScope == scope &&
+            (lastLoadedRequestedId == userId || lastLoadedUserId == userId || currentState.user.id == userId)
+        ) {
+            return
+        }
         lastRequestedUserId = userId
         viewModelScope.launch {
             val activeId = accountManager?.activeAccount?.value?.id
             val isSelf = hasSession() && (userId.isBlank() || userId == activeId || userId == "me")
-            val scope = activeScope()
 
             // Stale-while-revalidate: hydrate own profile from LocalSnapshotCache or AccountManager.currentUser immediately
             val cachedProfileSnapshot = if (isSelf) localSnapshotCache?.readSelfProfile(scope)?.data else null
@@ -171,6 +184,9 @@ class ProfileViewModel(
 
             val resolvedIsSelf = isSelf || (hasSession() && activeId != null && sdkUser.id == activeId)
             val clear = !isRefresh && cachedProfileSnapshot == null
+            lastLoadedRequestedId = userId
+            lastLoadedUserId = sdkUser.id
+            lastLoadedScope = scope
 
             _state.update {
                 it.copy(

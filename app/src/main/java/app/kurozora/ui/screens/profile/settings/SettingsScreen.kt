@@ -231,11 +231,15 @@ fun SettingsScreen(
                     appState.applyAuthenticatedUser(user, activeAccount?.token)
                     appState.reloadPreferencesFromSettings(context = context)
                 } else if (activeAccount != null) {
+                    val previousUserId = appState.currentUserId.takeIf { it.isNotBlank() }
                     appState.clearUserMutationCaches()
                     appState.isAuthenticated = true
                     appState.currentUserId = activeAccount.id
                     appState.currentUserDisplayName = activeAccount.username
                     appState.reloadPreferencesFromSettings(context = context)
+                    if (previousUserId != null && previousUserId != activeAccount.id) {
+                        appState.resetNavigationForSessionChange()
+                    }
                     scope.launch { appState.syncAuthenticatedUserFromKit() }
                 }
             }
@@ -244,8 +248,13 @@ fun SettingsScreen(
 
     val handleRemoveAccount: (String) -> Unit = remember(viewModel, appState, context) {
         { accountId ->
-            viewModel.removeSavedAccount(accountId) {
+            val isRemovingActive = appState.currentUserId == accountId ||
+                viewModel.state.value.activeAccountId == accountId
+            if (isRemovingActive) {
+                showAccountSwitcherDialog = false
                 appState.signOut(context = context, removeAccountFromDevice = true)
+            } else {
+                viewModel.removeSavedAccount(accountId)
             }
         }
     }

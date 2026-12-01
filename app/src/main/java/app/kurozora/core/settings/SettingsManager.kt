@@ -308,18 +308,31 @@ class SettingsManager(
         putAccounts(accounts)
     }
 
-    fun removeAccount(id: String) {
+    fun removeAccount(
+        id: String,
+        clearScopedPreferences: Boolean = true,
+        nextActiveAccountId: String? = null,
+    ) {
         val accounts = getAccounts().filterNot { it.id == id }
         putAccounts(accounts)
         val wasActive = getActiveAccountId() == id
-        if (wasActive) {
-            rootStore.remove(ACTIVE_ACCOUNT_ID_KEY)
+        val resolvedNextId = nextActiveAccountId
+            ?.takeIf { candidate ->
+                candidate != id && accounts.any { it.id == candidate && it.token.isNotBlank() }
+            }
+        if (clearScopedPreferences) {
+            accountFlows.remove(id)?.values?.forEach { it.value = null }
+            getAccountScopedSettings(id).clear()
+            clearScopePreferences(scopeForAccount(id))
         }
-        accountFlows.remove(id)?.values?.forEach { it.value = null }
-        getAccountScopedSettings(id).clear()
-        clearScopePreferences(scopeForAccount(id))
         if (wasActive) {
-            _activeScope.value = GUEST_SCOPE
+            if (resolvedNextId != null) {
+                rootStore.putString(ACTIVE_ACCOUNT_ID_KEY, resolvedNextId)
+                _activeScope.value = scopeForAccount(resolvedNextId)
+            } else {
+                rootStore.remove(ACTIVE_ACCOUNT_ID_KEY)
+                _activeScope.value = GUEST_SCOPE
+            }
         }
     }
 

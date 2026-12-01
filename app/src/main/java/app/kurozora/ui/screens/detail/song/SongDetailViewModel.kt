@@ -29,8 +29,14 @@ class SongDetailViewModel(
     private val _state = MutableStateFlow(SongDetailState())
     val state: StateFlow<SongDetailState> = _state.asStateFlow()
 
+    private var lastRequestedId: String? = null
+
     fun fetchSongDetails(songId: String, forceRefresh: Boolean = false) {
-        if (!forceRefresh && _state.value.song?.id == songId && !_state.value.isLoading) {
+        if (!forceRefresh &&
+            _state.value.song != null &&
+            (_state.value.song?.id == songId || lastRequestedId == songId) &&
+            !_state.value.isLoading
+        ) {
             return
         }
         viewModelScope.launch {
@@ -56,6 +62,7 @@ class SongDetailViewModel(
                 return@launch
             }
 
+            lastRequestedId = songId
             _state.update { it.copy(song = sdkSong, isLoading = false, errorMessage = null) }
 
             val lyricsD = async { kurozoraKit.song().getSongLyrics(sdkSong.id) }

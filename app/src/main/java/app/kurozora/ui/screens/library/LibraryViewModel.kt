@@ -59,6 +59,12 @@ class LibraryViewModel(
 
     private var fetchJob: Job? = null
     private var searchDebounceJob: Job? = null
+    private var lastLoadedScope: String? = null
+    private var lastLoadedKind: KKLibrary.Kind? = null
+    private var lastLoadedStatus: KKLibrary.Status? = null
+    private var lastLoadedSortType: KKLibrary.SortType? = null
+    private var lastLoadedSortOption: KKLibrary.Option? = null
+    private var lastLoadedQuery: String? = null
 
     init {
         if (offlineSyncCoordinator != null) {
@@ -98,6 +104,7 @@ class LibraryViewModel(
             sortType = _state.value.sortType,
             sortOption = _state.value.sortOption,
             isRefresh = true,
+            forceRefresh = true,
         )
     }
 
@@ -107,7 +114,30 @@ class LibraryViewModel(
         sortType: KKLibrary.SortType = _state.value.sortType,
         sortOption: KKLibrary.Option = _state.value.sortOption,
         isRefresh: Boolean = false,
+        forceRefresh: Boolean = false,
     ) {
+        val currentState = _state.value
+        val currentQuery = currentState.query.trim()
+        val scope = activeScope()
+        val hasActiveItems = when (kind) {
+            KKLibrary.Kind.SHOWS -> currentState.showsPage.items.isNotEmpty()
+            KKLibrary.Kind.LITERATURES -> currentState.literaturesPage.items.isNotEmpty()
+            KKLibrary.Kind.GAMES -> currentState.gamesPage.items.isNotEmpty()
+        }
+        if (!forceRefresh &&
+            !isRefresh &&
+            hasSession() &&
+            lastLoadedScope == scope &&
+            lastLoadedKind == kind &&
+            lastLoadedStatus == status &&
+            lastLoadedSortType == sortType &&
+            lastLoadedSortOption == sortOption &&
+            lastLoadedQuery == currentQuery &&
+            currentState.selectedKind == kind &&
+            hasActiveItems
+        ) {
+            return
+        }
         fetchJob?.cancel()
         searchDebounceJob?.cancel()
         _state.update {
@@ -120,6 +150,7 @@ class LibraryViewModel(
             )
         }
         if (!hasSession()) {
+            lastLoadedScope = null
             _state.update {
                 it.copy(
                     showsPage = PagedState(),
@@ -131,14 +162,12 @@ class LibraryViewModel(
             return
         }
 
-        val currentQuery = _state.value.query.trim()
         if (currentQuery.isNotEmpty()) {
             executeLibrarySearch(kind = kind, query = currentQuery, nextUrl = null, isRefresh = isRefresh)
             return
         }
 
         val isDefaultView = sortType == KKLibrary.SortType.NONE
-        val scope = activeScope()
 
         fetchJob = viewModelScope.launch {
             // Stale-while-revalidate: hydrate from local snapshot immediately for default view
@@ -209,6 +238,12 @@ class LibraryViewModel(
                 is Result.Success -> {
                     val lib = res.data.data
                     val next = res.data.next
+                    lastLoadedScope = scope
+                    lastLoadedKind = kind
+                    lastLoadedStatus = status
+                    lastLoadedSortType = sortType
+                    lastLoadedSortOption = sortOption
+                    lastLoadedQuery = ""
                     _state.update { cur ->
                         when (kind) {
                             KKLibrary.Kind.SHOWS -> cur.copy(
@@ -313,6 +348,12 @@ class LibraryViewModel(
                 is Result.Success -> {
                     val lib = res.data.data
                     val next = res.data.next
+                    lastLoadedScope = scope
+                    lastLoadedKind = kind
+                    lastLoadedStatus = status
+                    lastLoadedSortType = sortType
+                    lastLoadedSortOption = snapshot.sortOption
+                    lastLoadedQuery = ""
                     _state.update { cur ->
                         when (kind) {
                             KKLibrary.Kind.SHOWS -> cur.copy(
@@ -350,9 +391,9 @@ class LibraryViewModel(
         }
     }
 
-    fun selectKind(kind: KKLibrary.Kind) = loadLibrary(kind = kind, status = _state.value.selectedStatus)
+    fun selectKind(kind: KKLibrary.Kind) = loadLibrary(kind = kind, status = _state.value.selectedStatus, forceRefresh = true)
 
-    fun selectStatus(status: KKLibrary.Status) = loadLibrary(kind = _state.value.selectedKind, status = status)
+    fun selectStatus(status: KKLibrary.Status) = loadLibrary(kind = _state.value.selectedKind, status = status, forceRefresh = true)
 
     fun selectSort(sortType: KKLibrary.SortType, sortOption: KKLibrary.Option? = null) {
         val resolvedOption = sortOption
@@ -363,6 +404,7 @@ class LibraryViewModel(
             status = _state.value.selectedStatus,
             sortType = sortType,
             sortOption = resolvedOption,
+            forceRefresh = true,
         )
     }
 
@@ -380,7 +422,7 @@ class LibraryViewModel(
         if (!hasSession()) return
         val trimmed = newQuery.trim()
         if (trimmed.isEmpty()) {
-            loadLibrary(kind = _state.value.selectedKind, status = _state.value.selectedStatus)
+            loadLibrary(kind = _state.value.selectedKind, status = _state.value.selectedStatus, forceRefresh = true)
             return
         }
         searchDebounceJob = viewModelScope.launch {
@@ -392,7 +434,7 @@ class LibraryViewModel(
     fun clearQuery() {
         searchDebounceJob?.cancel()
         _state.update { it.copy(query = "", actionError = null) }
-        loadLibrary(kind = _state.value.selectedKind, status = _state.value.selectedStatus)
+        loadLibrary(kind = _state.value.selectedKind, status = _state.value.selectedStatus, forceRefresh = true)
     }
 
     private fun executeLibrarySearch(
@@ -437,6 +479,12 @@ class LibraryViewModel(
             )) {
                 is Result.Success -> {
                     val data = res.data.data
+                    lastLoadedScope = activeScope()
+                    lastLoadedKind = kind
+                    lastLoadedStatus = _state.value.selectedStatus
+                    lastLoadedSortType = _state.value.sortType
+                    lastLoadedSortOption = _state.value.sortOption
+                    lastLoadedQuery = query
                     when (kind) {
                         KKLibrary.Kind.SHOWS -> {
                             val ids = data.shows?.data?.map { it.id }.orEmpty()

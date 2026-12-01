@@ -503,7 +503,7 @@ fun LibraryScreen(
                 ) {
                     ErrorState(
                         message = state.errorMessage.orEmpty(),
-                        onRetry = { viewModel.loadLibrary() }
+                        onRetry = { viewModel.loadLibrary(forceRefresh = true) }
                     )
                 }
             }

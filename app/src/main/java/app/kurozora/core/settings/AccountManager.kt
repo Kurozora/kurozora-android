@@ -47,9 +47,13 @@ class AccountManager(
     fun hasActiveSession(): Boolean = !_activeAccount.value?.token.isNullOrBlank()
 
     private fun restoreUserCurrent() {
-        val account = _activeAccount.value ?: return
-        val userJson = account.userJson
-        if (userJson.isBlank()) return
+        val account = _activeAccount.value
+        val userJson = account?.userJson.orEmpty()
+        if (userJson.isBlank()) {
+            _currentUser.value = null
+            User.current = null
+            return
+        }
         try {
             val restored = json.decodeFromString<User>(userJson)
             _currentUser.value = restored
@@ -76,16 +80,40 @@ class AccountManager(
         restoreUserCurrent()
     }
 
-    fun removeAccount(id: String, clearSnapshots: Boolean = true) {
-        settingsManager.removeAccount(id)
+    fun removeAccount(
+        id: String,
+        clearSnapshots: Boolean = true,
+        clearScopedPreferences: Boolean = true,
+        switchToAccountId: String? = null,
+    ): AccountUser? {
+        val wasActive = _activeAccount.value?.id == id
+        val nextCandidateId = if (wasActive) {
+            switchToAccountId?.takeIf { it != id }
+        } else {
+            null
+        }
+        settingsManager.removeAccount(
+            id = id,
+            clearScopedPreferences = clearScopedPreferences,
+            nextActiveAccountId = nextCandidateId,
+        )
         if (clearSnapshots) {
             localSnapshotCache?.clearScopeSync(id)
         }
-        if (_activeAccount.value?.id == id) {
-            _activeAccount.value = null
-            _currentUser.value = null
-            User.current = null
+        if (wasActive) {
+            val nextAccount = nextCandidateId?.let { settingsManager.getAccountById(it) }
+                ?.takeIf { it.token.isNotBlank() }
+            if (nextAccount != null) {
+                _activeAccount.value = nextAccount
+                restoreUserCurrent()
+                return nextAccount
+            } else {
+                _activeAccount.value = null
+                _currentUser.value = null
+                User.current = null
+            }
         }
+        return null
     }
 
     fun getScopedSettings(): AccountScopedSettings? {

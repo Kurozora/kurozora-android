@@ -143,7 +143,7 @@ fun RecapItemScreen(
     isExploreArchive: Boolean = false,
     initialYear: Int? = null,
     initialMonth: Int? = null,
-    viewModel: RecapItemViewModel = kurozoraViewModel(),
+    viewModel: RecapItemViewModel = kurozoraViewModel(key = "recap:$isExploreArchive:${initialYear ?: ""}:${initialMonth ?: ""}"),
 ) {
     LaunchedEffect(isExploreArchive, initialYear, initialMonth, appState.isAuthenticated) {
         if (appState.isAuthenticated) {

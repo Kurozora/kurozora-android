@@ -126,13 +126,24 @@ class ProfileReviewsViewModel(
     val state: StateFlow<ProfileReviewsState> = _state.asStateFlow()
 
     private var loadJob: Job? = null
+    private var lastRequestedUserId: String? = null
+    private var lastLoadedScope: String? = null
 
     private fun hasSession(): Boolean =
         kurozoraKit.mockState != null || !accountManager?.activeAccount?.value?.token.isNullOrBlank()
 
+    private fun activeScope(): String =
+        accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
+            ?: if (kurozoraKit.mockState != null) "mock" else "guest"
+
     fun loadReviews(userId: String, forceRefresh: Boolean = false) {
         val current = _state.value
-        if (!forceRefresh && current.userId == userId && current.reviews.isNotEmpty()) {
+        val scope = activeScope()
+        if (!forceRefresh &&
+            lastLoadedScope == scope &&
+            (current.userId == userId || lastRequestedUserId == userId) &&
+            current.reviews.isNotEmpty()
+        ) {
             return
         }
         loadJob?.cancel()
@@ -177,6 +188,8 @@ class ProfileReviewsViewModel(
 
                 when (reviewsRes) {
                     is Result.Success -> {
+                        lastRequestedUserId = userId
+                        lastLoadedScope = scope
                         val loadedReviews = reviewsRes.data.data
                         _state.update { cur ->
                             cur.copy(

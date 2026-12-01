@@ -32,29 +32,41 @@ class WelcomeViewModel(
     private val _state = MutableStateFlow(WelcomeState())
     val state: StateFlow<WelcomeState> = _state.asStateFlow()
 
-    fun setPageSlug(slug: String) {
+    private var lastLoadedLegalSlug: String? = null
+
+    fun setPageSlug(slug: String, forceRefresh: Boolean = false) {
         val isLegalSlug = slug == "privacy-policy" || slug == "terms-of-use"
+        val current = _state.value
+        if (!forceRefresh && current.pageSlug == slug) {
+            if (!isLegalSlug || (lastLoadedLegalSlug == slug && !current.legalContent.isNullOrBlank() && !current.isLegalLoading)) {
+                return
+            }
+        }
         _state.update {
             it.copy(
                 pageSlug = slug,
-                expandedFaqIndex = 0,
+                expandedFaqIndex = if (it.pageSlug != slug) 0 else it.expandedFaqIndex,
                 legalContent = if (isLegalSlug && it.pageSlug != slug) null else it.legalContent,
                 legalError = if (isLegalSlug) null else it.legalError,
             )
         }
         if (isLegalSlug) {
-            fetchLegalDocument(slug)
+            fetchLegalDocument(slug, forceRefresh = forceRefresh)
         }
     }
 
     fun retryLegalDocument() {
         val slug = _state.value.pageSlug
         if (slug == "privacy-policy" || slug == "terms-of-use") {
-            fetchLegalDocument(slug)
+            fetchLegalDocument(slug, forceRefresh = true)
         }
     }
 
-    fun fetchLegalDocument(slug: String) {
+    fun fetchLegalDocument(slug: String, forceRefresh: Boolean = false) {
+        val current = _state.value
+        if (!forceRefresh && lastLoadedLegalSlug == slug && !current.legalContent.isNullOrBlank() && !current.isLegalLoading) {
+            return
+        }
         viewModelScope.launch {
             _state.update { it.copy(isLegalLoading = true, legalError = null) }
             val res = if (slug == "terms-of-use") {
@@ -64,6 +76,7 @@ class WelcomeViewModel(
             }
             when (res) {
                 is Result.Success -> {
+                    lastLoadedLegalSlug = slug
                     _state.update {
                         it.copy(
                             legalContent = res.data.data.attributes.text,

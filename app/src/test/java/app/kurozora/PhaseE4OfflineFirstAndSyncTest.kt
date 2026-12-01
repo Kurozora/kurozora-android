@@ -704,6 +704,10 @@ class PhaseE4OfflineFirstAndSyncTest {
         // 1. ScheduleViewModel: load online -> cache -> load offline -> renders cached schedule!
         val onlineScheduleVm = ScheduleViewModel(kit, accountManager, cache)
         awaitUntil { !onlineScheduleVm.state.value.isLoading && onlineScheduleVm.state.value.shows.isNotEmpty() }
+        awaitUntil {
+            cache.readSchedule(user1.id, KKScheduleType.shows, onlineScheduleVm.state.value.selectedDate)
+                ?.data?.shows?.isNotEmpty() == true
+        }
         val expectedScheduleIds = onlineScheduleVm.state.value.shows.map { it.id }
 
         isOnlineFlag.set(false)

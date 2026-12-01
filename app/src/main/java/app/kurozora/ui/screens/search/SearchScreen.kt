@@ -134,7 +134,7 @@ fun SearchScreen(
     subtitle: String? = null,
     initialQuery: String = "",
     appState: KurozoraAppState,
-    viewModel: SearchViewModel = kurozoraViewModel(key = "search:$catalogType"),
+    viewModel: SearchViewModel = kurozoraViewModel(key = "search:$catalogType:${initialQuery.trim()}"),
 ) {
     val colors = LocalKurozoraColors.current
     val state by viewModel.state.collectAsState()

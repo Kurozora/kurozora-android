@@ -84,13 +84,24 @@ class ProfileAchievementsViewModel(
     val state: StateFlow<ProfileAchievementsState> = _state.asStateFlow()
 
     private var loadJob: Job? = null
+    private var lastRequestedUserId: String? = null
+    private var lastLoadedScope: String? = null
 
     private fun hasSession(): Boolean =
         kurozoraKit.mockState != null || !accountManager?.activeAccount?.value?.token.isNullOrBlank()
 
+    private fun activeScope(): String =
+        accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
+            ?: if (kurozoraKit.mockState != null) "mock" else "guest"
+
     fun load(userId: String, forceRefresh: Boolean = false) {
         val current = _state.value
-        if (!forceRefresh && current.userId == userId && current.achievements.isNotEmpty()) {
+        val scope = activeScope()
+        if (!forceRefresh &&
+            lastLoadedScope == scope &&
+            (current.userId == userId || lastRequestedUserId == userId) &&
+            current.achievements.isNotEmpty()
+        ) {
             return
         }
         loadJob?.cancel()
@@ -132,6 +143,10 @@ class ProfileAchievementsViewModel(
                 val userRes = userDeferred.await()
                 val achRes = achDeferred.await()
                 val fetchedUser = (userRes as? Result.Success)?.data?.data?.firstOrNull()
+                if (achRes is Result.Success) {
+                    lastRequestedUserId = userId
+                    lastLoadedScope = scope
+                }
 
                 _state.update { cur ->
                     val resolvedId = fetchedUser?.id ?: userId

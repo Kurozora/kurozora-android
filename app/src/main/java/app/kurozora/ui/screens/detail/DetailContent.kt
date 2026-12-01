@@ -105,10 +105,10 @@ import kurozorakit.data.models.review.Review
  * 9. Songs (`SHOWS`/`GAMES`)
  * 10. Staff
  * 11. Studios
- * 12. Related Anime
- * 13. Related Manga
- * 14. Related Games
- * 15. More by {Studio}
+ * 12. More by {Studio}
+ * 13. Related Anime
+ * 14. Related Manga
+ * 15. Related Games
  * 16. `KurozoraGlobalFooter`
  */
 /**
@@ -1021,97 +1021,7 @@ fun DetailContent(
             }
         }
 
-        // 12. Related Anime Shelf
-        if (detail.relatedShows.isNotEmpty()) {
-            SectionHeaderRow(
-                title = stringResource(R.string.detail_related_anime),
-                onSeeAllClick = { appState.navigate(buildSubRoute("related-shows", "Related Anime")) }
-            )
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                itemsIndexed(
-                    items = detail.relatedShows,
-                    key = { idx, rel -> "rel-show-${rel.show.id}_$idx" },
-                    contentType = { _, _ -> "show_card" },
-                ) { _, rel ->
-                    AnimeCard(
-                        show = rel.show,
-                        libraryStatus = appState.getLibraryStatus(KKLibrary.Kind.SHOWS, rel.show.id, rel.show.attributes.library?.status),
-                        onStatusSelected = {
-                            if (requireAuthOrNavigate("update your library")) {
-                                appState.setLibraryStatus(KKLibrary.Kind.SHOWS, rel.show.id, it)
-                            }
-                        },
-                        onClick = { appState.navigate("/anime/${rel.show.id}") },
-                        relationLabel = rel.attributes.relation.name
-                    )
-                }
-            }
-        }
-
-        // 13. Related Manga Shelf
-        if (detail.relatedLiteratures.isNotEmpty()) {
-            SectionHeaderRow(
-                title = stringResource(R.string.detail_related_manga),
-                onSeeAllClick = { appState.navigate(buildSubRoute("related-literatures", "Related Manga")) }
-            )
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                itemsIndexed(
-                    items = detail.relatedLiteratures,
-                    key = { idx, rel -> "rel-lit-${rel.literature.id}_$idx" },
-                    contentType = { _, _ -> "lit_card" },
-                ) { _, rel ->
-                    LiteratureCard(
-                        literature = rel.literature,
-                        libraryStatus = appState.getLibraryStatus(KKLibrary.Kind.LITERATURES, rel.literature.id, rel.literature.attributes.library?.status),
-                        onStatusSelected = {
-                            if (requireAuthOrNavigate("update your library")) {
-                                appState.setLibraryStatus(KKLibrary.Kind.LITERATURES, rel.literature.id, it)
-                            }
-                        },
-                        onClick = { appState.navigate("/manga/${rel.literature.id}") },
-                        relationLabel = rel.attributes.relation.name
-                    )
-                }
-            }
-        }
-
-        // 14. Related Games Shelf
-        if (detail.relatedGames.isNotEmpty()) {
-            SectionHeaderRow(
-                title = stringResource(R.string.detail_related_games),
-                onSeeAllClick = { appState.navigate(buildSubRoute("related-games", "Related Games")) }
-            )
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                itemsIndexed(
-                    items = detail.relatedGames,
-                    key = { idx, rel -> "rel-game-${rel.game.id}_$idx" },
-                    contentType = { _, _ -> "game_card" },
-                ) { _, rel ->
-                    GameCard(
-                        game = rel.game,
-                        libraryStatus = appState.getLibraryStatus(KKLibrary.Kind.GAMES, rel.game.id, rel.game.attributes.library?.status),
-                        onStatusSelected = {
-                            if (requireAuthOrNavigate("update your library")) {
-                                appState.setLibraryStatus(KKLibrary.Kind.GAMES, rel.game.id, it)
-                            }
-                        },
-                        onClick = { appState.navigate("/games/${rel.game.id}") },
-                        relationLabel = rel.attributes.relation.name
-                    )
-                }
-            }
-        }
-
-        // 15. More by {Studio} Shelf
+        // 12. More by {Studio} Shelf
         if (detail.hasMoreByStudio) {
             val moreByStudioTitle = if (detail.primaryStudioName.isNotBlank()) {
                 stringResource(R.string.detail_more_by_studio, detail.primaryStudioName)
@@ -1184,6 +1094,96 @@ fun DetailContent(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // 13. Related Anime Shelf
+        if (detail.relatedShows.isNotEmpty()) {
+            SectionHeaderRow(
+                title = stringResource(R.string.detail_related_anime),
+                onSeeAllClick = { appState.navigate(buildSubRoute("related-shows", "Related Anime")) }
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                itemsIndexed(
+                    items = detail.relatedShows,
+                    key = { idx, rel -> "rel-show-${rel.show.id}_$idx" },
+                    contentType = { _, _ -> "show_card" },
+                ) { _, rel ->
+                    AnimeCard(
+                        show = rel.show,
+                        libraryStatus = appState.getLibraryStatus(KKLibrary.Kind.SHOWS, rel.show.id, rel.show.attributes.library?.status),
+                        onStatusSelected = {
+                            if (requireAuthOrNavigate("update your library")) {
+                                appState.setLibraryStatus(KKLibrary.Kind.SHOWS, rel.show.id, it)
+                            }
+                        },
+                        onClick = { appState.navigate("/anime/${rel.show.id}") },
+                        relationLabel = rel.attributes.relation.name
+                    )
+                }
+            }
+        }
+
+        // 14. Related Manga Shelf
+        if (detail.relatedLiteratures.isNotEmpty()) {
+            SectionHeaderRow(
+                title = stringResource(R.string.detail_related_manga),
+                onSeeAllClick = { appState.navigate(buildSubRoute("related-literatures", "Related Manga")) }
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                itemsIndexed(
+                    items = detail.relatedLiteratures,
+                    key = { idx, rel -> "rel-lit-${rel.literature.id}_$idx" },
+                    contentType = { _, _ -> "lit_card" },
+                ) { _, rel ->
+                    LiteratureCard(
+                        literature = rel.literature,
+                        libraryStatus = appState.getLibraryStatus(KKLibrary.Kind.LITERATURES, rel.literature.id, rel.literature.attributes.library?.status),
+                        onStatusSelected = {
+                            if (requireAuthOrNavigate("update your library")) {
+                                appState.setLibraryStatus(KKLibrary.Kind.LITERATURES, rel.literature.id, it)
+                            }
+                        },
+                        onClick = { appState.navigate("/manga/${rel.literature.id}") },
+                        relationLabel = rel.attributes.relation.name
+                    )
+                }
+            }
+        }
+
+        // 15. Related Games Shelf
+        if (detail.relatedGames.isNotEmpty()) {
+            SectionHeaderRow(
+                title = stringResource(R.string.detail_related_games),
+                onSeeAllClick = { appState.navigate(buildSubRoute("related-games", "Related Games")) }
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                itemsIndexed(
+                    items = detail.relatedGames,
+                    key = { idx, rel -> "rel-game-${rel.game.id}_$idx" },
+                    contentType = { _, _ -> "game_card" },
+                ) { _, rel ->
+                    GameCard(
+                        game = rel.game,
+                        libraryStatus = appState.getLibraryStatus(KKLibrary.Kind.GAMES, rel.game.id, rel.game.attributes.library?.status),
+                        onStatusSelected = {
+                            if (requireAuthOrNavigate("update your library")) {
+                                appState.setLibraryStatus(KKLibrary.Kind.GAMES, rel.game.id, it)
+                            }
+                        },
+                        onClick = { appState.navigate("/games/${rel.game.id}") },
+                        relationLabel = rel.attributes.relation.name
+                    )
                 }
             }
         }

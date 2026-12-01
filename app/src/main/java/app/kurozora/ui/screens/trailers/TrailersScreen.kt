@@ -67,13 +67,13 @@ import app.kurozora.ui.components.ShimmerCard
 import app.kurozora.ui.components.trailerGridColumns
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
+import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.theme.LocalKurozoraColors
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import kurozorakit.data.enums.KKLibrary
 import kurozorakit.data.models.show.Show
 import kurozorakit.data.models.video.Video
-import org.koin.androidx.compose.koinViewModel
 
 /**
  * Native In-App Anime Trailers screen:
@@ -88,7 +88,7 @@ fun TrailersScreen(
     initialShowId: String? = null,
     initialVideoUrl: String? = null,
     initialTitle: String? = null,
-    viewModel: TrailersViewModel = koinViewModel(),
+    viewModel: TrailersViewModel = kurozoraViewModel(key = "trailers:${initialShowId.orEmpty()}:${initialVideoUrl.orEmpty()}"),
 ) {
     val colors = LocalKurozoraColors.current
     val context = LocalContext.current
