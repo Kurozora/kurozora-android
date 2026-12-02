@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -70,8 +72,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kurozora.core.util.currentAppLocale
 import app.kurozora.ui.components.SectionHeaderRow
 import app.kurozora.ui.theme.LocalKurozoraColors
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 import kurozorakit.data.enums.ParentalGuideRating
 
 /**
@@ -428,6 +437,147 @@ fun DetailCollapsibleTextSection(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clickable { isExpanded = !isExpanded }
             )
+        }
+    }
+}
+
+/**
+ * Single column model for [ScheduleWeekStrip].
+ */
+data class ScheduleWeekDay(
+    val dayOfWeek: DayOfWeek,
+    val shortLabel: String,
+    val dayOfMonth: Int,
+    val isToday: Boolean,
+    val isReleaseDay: Boolean,
+    val dayOffsetFromToday: Int,
+)
+
+/**
+ * Returns the whole-day offset from `today` to the `nextReleaseEpochSeconds` local date in [zoneId],
+ * or `null` when [nextReleaseEpochSeconds] is `null`.
+ */
+fun scheduleReleaseDayOffset(
+    nextReleaseEpochSeconds: Long?,
+    nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): Int? {
+    val targetEpoch = nextReleaseEpochSeconds ?: return null
+    val today = Instant.ofEpochSecond(nowEpochSeconds).atZone(zoneId).toLocalDate()
+    val releaseDate = Instant.ofEpochSecond(targetEpoch).atZone(zoneId).toLocalDate()
+    return ChronoUnit.DAYS.between(today, releaseDate).toInt()
+}
+
+/**
+ * Builds the 7-day rolling schedule strip starting from today (`offset = 0..6`), marking today
+ * and highlighting the next release day (either the exact date if within 0..6 days, or the
+ * matching weekday if 7+ days in the future).
+ */
+fun buildScheduleWeekDays(
+    nextReleaseEpochSeconds: Long?,
+    nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
+    zoneId: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.getDefault(),
+): List<ScheduleWeekDay> {
+    val today = Instant.ofEpochSecond(nowEpochSeconds).atZone(zoneId).toLocalDate()
+    val releaseDate = nextReleaseEpochSeconds?.let {
+        Instant.ofEpochSecond(it).atZone(zoneId).toLocalDate()
+    }
+    val dayOffset = releaseDate?.let { ChronoUnit.DAYS.between(today, it).toInt() }
+
+    return (0..6).map { offset ->
+        val date = today.plusDays(offset.toLong())
+        val isRelease = when {
+            releaseDate == null || dayOffset == null || dayOffset < 0 -> false
+            dayOffset in 0..6 -> offset == dayOffset
+            else -> date.dayOfWeek == releaseDate.dayOfWeek
+        }
+        ScheduleWeekDay(
+            dayOfWeek = date.dayOfWeek,
+            shortLabel = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
+            dayOfMonth = date.dayOfMonth,
+            isToday = offset == 0,
+            isReleaseDay = isRelease,
+            dayOffsetFromToday = offset,
+        )
+    }
+}
+
+/**
+ * 7-column rolling weekday schedule strip displayed directly below the episode/chapter countdown:
+ * - Today displays a subtle outline ring
+ * - The next release day displays a filled `colors.tint` circle with bold contrast text
+ */
+@Composable
+fun ScheduleWeekStrip(
+    nextReleaseEpochSeconds: Long?,
+    modifier: Modifier = Modifier,
+    nowEpochSeconds: Long = System.currentTimeMillis() / 1000L,
+) {
+    val colors = LocalKurozoraColors.current
+    val locale = currentAppLocale()
+    val dayBucket = nowEpochSeconds / 60L
+    val days = remember(nextReleaseEpochSeconds, dayBucket, locale) {
+        buildScheduleWeekDays(
+            nextReleaseEpochSeconds = nextReleaseEpochSeconds,
+            nowEpochSeconds = nowEpochSeconds,
+            locale = locale,
+        )
+    }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        days.forEach { day ->
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = day.shortLabel.take(3).uppercase(locale),
+                    color = if (day.isReleaseDay) colors.tint else colors.textSecondary,
+                    fontSize = 10.sp,
+                    fontWeight = if (day.isReleaseDay || day.isToday) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .then(
+                            when {
+                                day.isReleaseDay -> Modifier
+                                    .background(colors.tint)
+                                    .then(
+                                        if (day.isToday) {
+                                            Modifier.border(1.5.dp, colors.textPrimary.copy(alpha = 0.7f), CircleShape)
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                day.isToday -> Modifier
+                                    .background(colors.bgTertiary)
+                                    .border(1.5.dp, colors.tint.copy(alpha = 0.65f), CircleShape)
+                                else -> Modifier
+                            }
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = day.dayOfMonth.toString(),
+                        color = when {
+                            day.isReleaseDay -> colors.btnTintedText
+                            day.isToday -> colors.textPrimary
+                            else -> colors.textSecondary
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = if (day.isReleaseDay || day.isToday) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

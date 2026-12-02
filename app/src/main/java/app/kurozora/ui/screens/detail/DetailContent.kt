@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -602,7 +603,7 @@ fun DetailContent(
         // 2. Reference-App Horizontal Stats Strip (no vertical dividers)
         DetailStatsStrip(stats = detailStats)
 
-        // 3. Live 1-Second Ticking Next Broadcast Countdown Banner
+        // 3. Live 1-Second Ticking Next Broadcast Countdown Banner + 7-Day ScheduleWeekStrip
         val remainingSeconds = detail.nextReleaseEpochSeconds?.let { target ->
             target - nowEpochSeconds
         }?.takeIf { it > 0 }
@@ -611,7 +612,7 @@ fun DetailContent(
             val hours = (remainingSeconds % 86400) / 3600
             val mins = (remainingSeconds % 3600) / 60
             val secs = remainingSeconds % 60
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 10.dp)
@@ -619,49 +620,59 @@ fun DetailContent(
                     .background(colors.bgSecondary)
                     .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeLg)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(modifier = Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = if (detail.kind == KKLibrary.Kind.LITERATURES) {
-                            stringResource(R.string.countdown_next_chapter)
-                        } else {
-                            stringResource(R.string.countdown_next_episode)
-                        },
-                        color = colors.textSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = detail.nextReleaseLabel ?: stringResource(R.string.countdown_scheduled_broadcast),
-                        color = colors.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                listOf(
-                    String.format(locale, "%d", days) to stringResource(R.string.countdown_unit_days),
-                    String.format(locale, "%02d", hours) to stringResource(R.string.countdown_unit_hrs),
-                    String.format(locale, "%02d", mins) to stringResource(R.string.countdown_unit_min),
-                    String.format(locale, "%02d", secs) to stringResource(R.string.countdown_unit_sec)
-                ).forEachIndexed { idx, (num, unit) ->
-                    if (idx > 0) {
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(34.dp)
-                                .background(colors.borderPrimary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (detail.kind == KKLibrary.Kind.LITERATURES) {
+                                stringResource(R.string.countdown_next_chapter)
+                            } else {
+                                stringResource(R.string.countdown_next_episode)
+                            },
+                            color = colors.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = detail.nextReleaseLabel ?: stringResource(R.string.countdown_scheduled_broadcast),
+                            color = colors.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(num, color = colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(unit, color = colors.textSecondary, fontSize = 10.sp)
+                    listOf(
+                        String.format(locale, "%d", days) to stringResource(R.string.countdown_unit_days),
+                        String.format(locale, "%02d", hours) to stringResource(R.string.countdown_unit_hrs),
+                        String.format(locale, "%02d", mins) to stringResource(R.string.countdown_unit_min),
+                        String.format(locale, "%02d", secs) to stringResource(R.string.countdown_unit_sec)
+                    ).forEachIndexed { idx, (num, unit) ->
+                        if (idx > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(34.dp)
+                                    .background(colors.borderPrimary)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(num, color = colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(unit, color = colors.textSecondary, fontSize = 10.sp)
+                        }
                     }
                 }
+                HorizontalDivider(color = colors.borderPrimary)
+                ScheduleWeekStrip(
+                    nextReleaseEpochSeconds = detail.nextReleaseEpochSeconds,
+                    nowEpochSeconds = nowEpochSeconds,
+                )
             }
         }
 
