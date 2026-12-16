@@ -1105,4 +1105,17 @@
     <string name="settings_crash_reporting">تقارير الأعطال</string>
     <string name="settings_crash_reporting_sub">إرسال تشخيصات أعطال مجهولة الهوية بدون بيانات شخصية للمساعدة في إصلاح الأخطاء</string>
     <string name="settings_file_too_large">الملف المحدد كبير جدًا (الحد الأقصى %1$d ميجابايت).</string>
+
+    <!-- Supported Languages Bottom Sheet -->
+    <string name="detail_supported_languages_title">اللغات المدعومة</string>
+    <string name="detail_supported_languages_subtitle_single">%1$s · %2$d لغة</string>
+    <string name="detail_supported_languages_subtitle_plural">%1$s · %2$d لغات</string>
+    <string name="detail_supported_languages_loading">جارٍ تحميل اللغات…</string>
+    <string name="detail_supported_languages_empty">لا تتوفر تفاصيل حول اللغات.</string>
+    <string name="detail_supported_languages_your_language">لغتك</string>
+    <string name="detail_supported_languages_original">الأصلية</string>
+    <string name="detail_language_support_audio">الصوت</string>
+    <string name="detail_language_support_subtitles">الترجمة</string>
+    <string name="detail_language_support_interface">الواجهة</string>
+    <string name="detail_language_support_text">النص</string>
 </resources>

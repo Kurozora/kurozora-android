@@ -259,6 +259,11 @@ class ShowDetailViewModel(
             }
             val reviewsD = async { kurozoraKit.show().getShowReviews(sdkShow.id, limit = 15) }
             val pgD = async { kurozoraKit.parentalGuide().getShowParentalGuide(sdkShow.id) }
+            val languagesD = async {
+                runCatching {
+                    (kurozoraKit.show().getShowLanguages(sdkShow.id, limit = 50) as? Result.Success)?.data?.data
+                }.getOrNull()
+            }
 
             val seasons = seasonsD.await()
             val cast = castD.await()
@@ -271,6 +276,7 @@ class ShowDetailViewModel(
             val moreByStudio = moreByStudioD.await()
             val reviewsRes = reviewsD.await()
             val pgRes = pgD.await()
+            val supportedLanguages = languagesD.await()
 
             val reviews = (reviewsRes as? Result.Success)?.data?.data.orEmpty()
             val reviewsError = (reviewsRes as? Result.Error)?.let { ErrorMessageProvider.getMessage(it.error) }
@@ -300,9 +306,38 @@ class ShowDetailViewModel(
                             reviewsError = reviewsError,
                             parentalGuide = parentalGuide,
                             parentalGuideError = parentalGuideError,
+                            supportedLanguages = supportedLanguages ?: current.detail.supportedLanguages,
+                            languagesLoaded = supportedLanguages != null || current.detail.languagesLoaded,
                         )
                     )
                 } else current
+            }
+        }
+    }
+
+    fun loadSupportedLanguages() {
+        val current = _state.value as? ShowDetailState.Success ?: return
+        if (current.detail.languagesLoaded || current.detail.isLoadingLanguages) return
+        val mediaId = current.detail.id
+        _state.update {
+            if (it is ShowDetailState.Success && it.detail.id == mediaId) {
+                it.copy(detail = it.detail.copy(isLoadingLanguages = true))
+            } else it
+        }
+        viewModelScope.launch {
+            val fetched = runCatching {
+                (kurozoraKit.show().getShowLanguages(mediaId, limit = 50) as? Result.Success)?.data?.data
+            }.getOrNull()
+            _state.update {
+                if (it is ShowDetailState.Success && it.detail.id == mediaId) {
+                    it.copy(
+                        detail = it.detail.copy(
+                            supportedLanguages = fetched ?: it.detail.supportedLanguages,
+                            isLoadingLanguages = false,
+                            languagesLoaded = true,
+                        )
+                    )
+                } else it
             }
         }
     }

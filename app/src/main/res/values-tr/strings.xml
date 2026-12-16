@@ -1069,4 +1069,17 @@
     <string name="settings_crash_reporting">Çökme Bildirimi</string>
     <string name="settings_crash_reporting_sub">Hataları gidermeye yardımcı olmak için kişisel veriler olmadan anonim çökme tanılama verileri gönder</string>
     <string name="settings_file_too_large">Seçilen dosya çok büyük (en fazla %1$d MB).</string>
+
+    <!-- Supported Languages Bottom Sheet -->
+    <string name="detail_supported_languages_title">Desteklenen Diller</string>
+    <string name="detail_supported_languages_subtitle_single">%1$s · %2$d dil</string>
+    <string name="detail_supported_languages_subtitle_plural">%1$s · %2$d dil</string>
+    <string name="detail_supported_languages_loading">Diller yükleniyor…</string>
+    <string name="detail_supported_languages_empty">Dil bilgisi mevcut değil.</string>
+    <string name="detail_supported_languages_your_language">Senin Dilin</string>
+    <string name="detail_supported_languages_original">Orijinal</string>
+    <string name="detail_language_support_audio">Ses</string>
+    <string name="detail_language_support_subtitles">Altyazı</string>
+    <string name="detail_language_support_interface">Arayüz</string>
+    <string name="detail_language_support_text">Metin</string>
 </resources>

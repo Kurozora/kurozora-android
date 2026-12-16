@@ -50,6 +50,7 @@ fun ShowDetailScreen(
             onOwnReviewDeleted = { viewModel.updateOwnRatingAndReview(null, null) },
             onVoteReview = { reviewId, isHelpful -> viewModel.voteReview(reviewId, isHelpful) },
             onDeleteReview = { reviewId -> viewModel.deleteReview(reviewId) },
+            onLanguagesClick = { viewModel.loadSupportedLanguages() },
         )
     }
 }

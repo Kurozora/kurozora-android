@@ -3,6 +3,7 @@ package app.kurozora.ui.screens.detail
 import kurozorakit.data.enums.KKLibrary
 import kurozorakit.data.models.character.Character
 import kurozorakit.data.models.game.Game
+import kurozorakit.data.models.language.MediaLanguage
 import kurozorakit.data.models.literature.Literature
 import kurozorakit.data.models.parentalguide.ParentalGuideEntry
 import kurozorakit.data.models.parentalguide.ParentalGuideResponseData
@@ -92,6 +93,9 @@ data class DetailData(
     val reviewsError: String? = null,
     val parentalGuide: ParentalGuideResponseData? = null,
     val parentalGuideError: String? = null,
+    val supportedLanguages: List<MediaLanguage> = emptyList(),
+    val isLoadingLanguages: Boolean = false,
+    val languagesLoaded: Boolean = false,
 ) {
     val primaryStudioName: String
         get() = studioName.takeIf { it.isNotBlank() }

@@ -1069,4 +1069,17 @@
     <string name="settings_crash_reporting">Informes de errores</string>
     <string name="settings_crash_reporting_sub">Envía diagnósticos de fallos anónimos sin datos personales para ayudar a corregir errores</string>
     <string name="settings_file_too_large">El archivo seleccionado es demasiado grande (máximo %1$d MB).</string>
+
+    <!-- Supported Languages Bottom Sheet -->
+    <string name="detail_supported_languages_title">Idiomas compatibles</string>
+    <string name="detail_supported_languages_subtitle_single">%1$s · %2$d idioma</string>
+    <string name="detail_supported_languages_subtitle_plural">%1$s · %2$d idiomas</string>
+    <string name="detail_supported_languages_loading">Cargando idiomas…</string>
+    <string name="detail_supported_languages_empty">No hay detalles de idiomas disponibles.</string>
+    <string name="detail_supported_languages_your_language">Tu idioma</string>
+    <string name="detail_supported_languages_original">Original</string>
+    <string name="detail_language_support_audio">Audio</string>
+    <string name="detail_language_support_subtitles">Subtítulos</string>
+    <string name="detail_language_support_interface">Interfaz</string>
+    <string name="detail_language_support_text">Texto</string>
 </resources>

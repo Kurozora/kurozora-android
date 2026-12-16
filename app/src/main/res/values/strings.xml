@@ -1070,4 +1070,17 @@
     <string name="settings_crash_reporting">Crash Reporting</string>
     <string name="settings_crash_reporting_sub">Send anonymous crash diagnostics without personal data to help fix bugs</string>
     <string name="settings_file_too_large">Selected file is too large (maximum %1$d MB).</string>
+
+    <!-- Supported Languages Bottom Sheet -->
+    <string name="detail_supported_languages_title">Supported Languages</string>
+    <string name="detail_supported_languages_subtitle_single">%1$s · %2$d language</string>
+    <string name="detail_supported_languages_subtitle_plural">%1$s · %2$d languages</string>
+    <string name="detail_supported_languages_loading">Loading languages…</string>
+    <string name="detail_supported_languages_empty">No language details available.</string>
+    <string name="detail_supported_languages_your_language">Your Language</string>
+    <string name="detail_supported_languages_original">Original</string>
+    <string name="detail_language_support_audio">Audio</string>
+    <string name="detail_language_support_subtitles">Subtitles</string>
+    <string name="detail_language_support_interface">Interface</string>
+    <string name="detail_language_support_text">Text</string>
 </resources>

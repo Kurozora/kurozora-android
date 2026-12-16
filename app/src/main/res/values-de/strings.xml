@@ -1070,4 +1070,17 @@
     <string name="settings_crash_reporting">Absturzberichte</string>
     <string name="settings_crash_reporting_sub">Anonyme Absturzdiagnosen ohne persönliche Daten senden, um Fehler zu beheben</string>
     <string name="settings_file_too_large">Die ausgewählte Datei ist zu groß (maximal %1$d MB).</string>
+
+    <!-- Supported Languages Bottom Sheet -->
+    <string name="detail_supported_languages_title">Unterstützte Sprachen</string>
+    <string name="detail_supported_languages_subtitle_single">%1$s · %2$d Sprache</string>
+    <string name="detail_supported_languages_subtitle_plural">%1$s · %2$d Sprachen</string>
+    <string name="detail_supported_languages_loading">Sprachen werden geladen…</string>
+    <string name="detail_supported_languages_empty">Keine Sprachdetails verfügbar.</string>
+    <string name="detail_supported_languages_your_language">Deine Sprache</string>
+    <string name="detail_supported_languages_original">Original</string>
+    <string name="detail_language_support_audio">Audio</string>
+    <string name="detail_language_support_subtitles">Untertitel</string>
+    <string name="detail_language_support_interface">Oberfläche</string>
+    <string name="detail_language_support_text">Text</string>
 </resources>

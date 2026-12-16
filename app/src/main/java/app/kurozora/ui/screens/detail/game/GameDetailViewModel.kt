@@ -253,6 +253,11 @@ class GameDetailViewModel(
             }
             val reviewsD = async { kurozoraKit.game().getGameReviews(sdkGame.id, limit = 15) }
             val pgD = async { kurozoraKit.parentalGuide().getGameParentalGuide(sdkGame.id) }
+            val languagesD = async {
+                runCatching {
+                    (kurozoraKit.game().getGameLanguages(sdkGame.id, limit = 50) as? Result.Success)?.data?.data
+                }.getOrNull()
+            }
 
             val cast = castD.await()
             val characters = charsD.await()
@@ -267,6 +272,7 @@ class GameDetailViewModel(
             val moreByStudio = moreByStudioD.await()
             val reviewsRes = reviewsD.await()
             val pgRes = pgD.await()
+            val supportedLanguages = languagesD.await()
 
             val reviews = (reviewsRes as? Result.Success)?.data?.data.orEmpty()
             val reviewsError = (reviewsRes as? Result.Error)?.let { ErrorMessageProvider.getMessage(it.error) }
@@ -298,9 +304,38 @@ class GameDetailViewModel(
                             reviewsError = reviewsError,
                             parentalGuide = parentalGuide,
                             parentalGuideError = parentalGuideError,
+                            supportedLanguages = supportedLanguages ?: current.detail.supportedLanguages,
+                            languagesLoaded = supportedLanguages != null || current.detail.languagesLoaded,
                         )
                     )
                 } else current
+            }
+        }
+    }
+
+    fun loadSupportedLanguages() {
+        val current = _state.value as? GameDetailState.Success ?: return
+        if (current.detail.languagesLoaded || current.detail.isLoadingLanguages) return
+        val mediaId = current.detail.id
+        _state.update {
+            if (it is GameDetailState.Success && it.detail.id == mediaId) {
+                it.copy(detail = it.detail.copy(isLoadingLanguages = true))
+            } else it
+        }
+        viewModelScope.launch {
+            val fetched = runCatching {
+                (kurozoraKit.game().getGameLanguages(mediaId, limit = 50) as? Result.Success)?.data?.data
+            }.getOrNull()
+            _state.update {
+                if (it is GameDetailState.Success && it.detail.id == mediaId) {
+                    it.copy(
+                        detail = it.detail.copy(
+                            supportedLanguages = fetched ?: it.detail.supportedLanguages,
+                            isLoadingLanguages = false,
+                            languagesLoaded = true,
+                        )
+                    )
+                } else it
             }
         }
     }

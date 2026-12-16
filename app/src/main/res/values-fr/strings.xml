@@ -1069,4 +1069,17 @@
     <string name="settings_crash_reporting">Rapports de plantage</string>
     <string name="settings_crash_reporting_sub">Envoyer des diagnostics de plantage anonymes sans données personnelles pour aider à corriger les bugs</string>
     <string name="settings_file_too_large">Le fichier sélectionné est trop volumineux (maximum %1$d Mo).</string>
+
+    <!-- Supported Languages Bottom Sheet -->
+    <string name="detail_supported_languages_title">Langues prises en charge</string>
+    <string name="detail_supported_languages_subtitle_single">%1$s · %2$d langue</string>
+    <string name="detail_supported_languages_subtitle_plural">%1$s · %2$d langues</string>
+    <string name="detail_supported_languages_loading">Chargement des langues…</string>
+    <string name="detail_supported_languages_empty">Aucun détail de langue disponible.</string>
+    <string name="detail_supported_languages_your_language">Votre langue</string>
+    <string name="detail_supported_languages_original">Original</string>
+    <string name="detail_language_support_audio">Audio</string>
+    <string name="detail_language_support_subtitles">Sous-titres</string>
+    <string name="detail_language_support_interface">Interface</string>
+    <string name="detail_language_support_text">Texte</string>
 </resources>

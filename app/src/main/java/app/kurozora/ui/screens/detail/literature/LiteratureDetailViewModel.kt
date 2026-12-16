@@ -246,6 +246,11 @@ class LiteratureDetailViewModel(
             }
             val reviewsD = async { kurozoraKit.literature().getLiteratureReviews(sdkLit.id, limit = 15) }
             val pgD = async { kurozoraKit.parentalGuide().getLiteratureParentalGuide(sdkLit.id) }
+            val languagesD = async {
+                runCatching {
+                    (kurozoraKit.literature().getLiteratureLanguages(sdkLit.id, limit = 50) as? Result.Success)?.data?.data
+                }.getOrNull()
+            }
 
             val characters = charsD.await()
             val staff = staffD.await()
@@ -257,6 +262,7 @@ class LiteratureDetailViewModel(
             val moreByStudio = moreByStudioD.await()
             val reviewsRes = reviewsD.await()
             val pgRes = pgD.await()
+            val supportedLanguages = languagesD.await()
 
             val reviews = (reviewsRes as? Result.Success)?.data?.data.orEmpty()
             val reviewsError = (reviewsRes as? Result.Error)?.let { ErrorMessageProvider.getMessage(it.error) }
@@ -286,9 +292,38 @@ class LiteratureDetailViewModel(
                             reviewsError = reviewsError,
                             parentalGuide = parentalGuide,
                             parentalGuideError = parentalGuideError,
+                            supportedLanguages = supportedLanguages ?: current.detail.supportedLanguages,
+                            languagesLoaded = supportedLanguages != null || current.detail.languagesLoaded,
                         )
                     )
                 } else current
+            }
+        }
+    }
+
+    fun loadSupportedLanguages() {
+        val current = _state.value as? LiteratureDetailState.Success ?: return
+        if (current.detail.languagesLoaded || current.detail.isLoadingLanguages) return
+        val mediaId = current.detail.id
+        _state.update {
+            if (it is LiteratureDetailState.Success && it.detail.id == mediaId) {
+                it.copy(detail = it.detail.copy(isLoadingLanguages = true))
+            } else it
+        }
+        viewModelScope.launch {
+            val fetched = runCatching {
+                (kurozoraKit.literature().getLiteratureLanguages(mediaId, limit = 50) as? Result.Success)?.data?.data
+            }.getOrNull()
+            _state.update {
+                if (it is LiteratureDetailState.Success && it.detail.id == mediaId) {
+                    it.copy(
+                        detail = it.detail.copy(
+                            supportedLanguages = fetched ?: it.detail.supportedLanguages,
+                            isLoadingLanguages = false,
+                            languagesLoaded = true,
+                        )
+                    )
+                } else it
             }
         }
     }

@@ -152,6 +152,7 @@ fun DetailContent(
     onOwnReviewDeleted: (() -> Unit)? = null,
     onVoteReview: (suspend (reviewId: String, isHelpful: Boolean) -> String?)? = null,
     onDeleteReview: (suspend (reviewId: String) -> String?)? = null,
+    onLanguagesClick: (() -> Unit)? = null,
 ) {
     val colors = LocalKurozoraColors.current
     val resources = LocalResources.current
@@ -173,6 +174,7 @@ fun DetailContent(
     var pendingBlockTarget by remember(detail.id) { mutableStateOf<Pair<String, String>?>(null) }
     var isBlockingUser by remember(detail.id) { mutableStateOf(false) }
     var libraryRequiredAction by remember(detail.id) { mutableStateOf<LibraryRequiredAction?>(null) }
+    var isLanguagesSheetOpen by remember(detail.id) { mutableStateOf(false) }
 
     // Live 1-second ticking clock for Next Episode / Next Chapter countdown
     var nowEpochSeconds by remember(detail.id, detail.nextReleaseEpochSeconds) {
@@ -269,6 +271,7 @@ fun DetailContent(
         studioStatLabel,
         countryStatLabel,
         languagesStatLabel,
+        onLanguagesClick,
     ) {
         buildList {
             add(
@@ -339,10 +342,8 @@ fun DetailContent(
                         value = detail.languages,
                         iconKey = "language",
                         onClick = {
-                            appState.presentAlert(
-                                title = languagesStatLabel,
-                                message = "${detail.title}: ${detail.languages}"
-                            )
+                            onLanguagesClick?.invoke()
+                            isLanguagesSheetOpen = true
                         }
                     )
                 )
@@ -350,17 +351,23 @@ fun DetailContent(
         }
     }
 
-    val infoCardModels = remember(detail.infos, parentsGuideRoute) {
+    val infoCardModels = remember(detail.infos, parentsGuideRoute, onLanguagesClick) {
         detail.infos.map { info ->
             val isRatingCard = info.title.equals("TV Rating", ignoreCase = true) ||
                 info.title.equals("Rating", ignoreCase = true)
+            val isLanguagesCard = info.title.equals("Languages", ignoreCase = true)
             DetailInfoCardModel(
                 title = info.title,
                 value = info.value,
                 subtitle = info.subtitle,
-                onClick = if (isRatingCard) {
-                    { appState.navigate(parentsGuideRoute) }
-                } else null
+                onClick = when {
+                    isRatingCard -> ({ appState.navigate(parentsGuideRoute) })
+                    isLanguagesCard -> ({
+                        onLanguagesClick?.invoke()
+                        isLanguagesSheetOpen = true
+                    })
+                    else -> null
+                }
             )
         }
     }
@@ -1325,6 +1332,16 @@ fun DetailContent(
                     }
                 }
             },
+        )
+    }
+
+    if (isLanguagesSheetOpen) {
+        SupportedLanguagesSheet(
+            title = detail.title,
+            languages = detail.supportedLanguages,
+            fallbackLanguagesText = detail.languages,
+            isLoading = detail.isLoadingLanguages,
+            onDismiss = { isLanguagesSheetOpen = false },
         )
     }
 }

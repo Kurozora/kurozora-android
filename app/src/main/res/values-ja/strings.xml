@@ -1060,4 +1060,17 @@
     <string name="settings_crash_reporting">クラッシュレポート</string>
     <string name="settings_crash_reporting_sub">不具合修正のため、個人情報を含まない匿名のクラッシュ診断情報を送信します</string>
     <string name="settings_file_too_large">選択したファイルが大きすぎます（最大 %1$d MB）。</string>
+
+    <!-- Supported Languages Bottom Sheet -->
+    <string name="detail_supported_languages_title">対応言語</string>
+    <string name="detail_supported_languages_subtitle_single">%1$s · %2$d言語</string>
+    <string name="detail_supported_languages_subtitle_plural">%1$s · %2$d言語</string>
+    <string name="detail_supported_languages_loading">言語を読み込み中…</string>
+    <string name="detail_supported_languages_empty">言語の詳細情報はありません。</string>
+    <string name="detail_supported_languages_your_language">あなたの言語</string>
+    <string name="detail_supported_languages_original">オリジナル</string>
+    <string name="detail_language_support_audio">音声</string>
+    <string name="detail_language_support_subtitles">字幕</string>
+    <string name="detail_language_support_interface">インターフェース</string>
+    <string name="detail_language_support_text">テキスト</string>
 </resources>
