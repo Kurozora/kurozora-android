@@ -303,6 +303,7 @@
     <string name="settings_upload_banner">Subir banner</string>
     <string name="settings_password_reset">Enviar correo de restablecimiento</string>
     <string name="settings_two_factor">Autenticación en dos pasos ↗</string>
+    <string name="settings_two_factor_subtitle">Administra la autenticación en dos pasos y los códigos de recuperación en Kurozora Web</string>
     <string name="settings_account_switcher">Cambio de cuentas</string>
     <string name="settings_active_sessions">Sesiones activas</string>
     <string name="settings_blocked_accounts">Cuentas bloqueadas</string>
@@ -954,6 +955,13 @@
     <string name="auth_otp_code">Código de 6 dígitos</string>
     <string name="auth_use_otp_code">Usar código autenticador</string>
     <string name="auth_use_recovery_code">Usar código de recuperación</string>
+    <string name="auth_two_factor_paste">Pegar</string>
+    <string name="auth_two_factor_error_invalid_totp_format">Introduce un código de autenticación válido de 6 dígitos.</string>
+    <string name="auth_two_factor_error_invalid_recovery_format">Introduce un código de recuperación válido de 20 caracteres.</string>
+    <string name="auth_two_factor_error_invalid_totp">Código de verificación no válido. Revisa tu aplicación de autenticación e inténtalo de nuevo.</string>
+    <string name="auth_two_factor_error_invalid_recovery">Código de recuperación no válido. Revisa tu código e inténtalo de nuevo.</string>
+    <string name="auth_two_factor_error_session_expired">Tu sesión de verificación ha caducado. Inicia sesión de nuevo.</string>
+    <string name="auth_two_factor_error_unexpected_response">Respuesta de autenticación inesperada. Inicia sesión de nuevo.</string>
     <string name="auth_sign_up_subtitle">Crea una cuenta para seguir anime, manga y juegos.</string>
     <string name="auth_placeholder_username">Elige un nombre de usuario</string>
     <string name="auth_placeholder_email">Introduce tu correo electrónico</string>

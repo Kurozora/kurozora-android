@@ -303,6 +303,7 @@
     <string name="settings_upload_banner">Banner hochladen</string>
     <string name="settings_password_reset">Passwort-Reset-E-Mail senden</string>
     <string name="settings_two_factor">Zwei-Faktor-Authentifizierung ↗</string>
+    <string name="settings_two_factor_subtitle">Zwei-Faktor-Authentifizierung &amp; Wiederherstellungscodes im Kurozora Web verwalten</string>
     <string name="settings_account_switcher">Kontowechsler</string>
     <string name="settings_active_sessions">Aktive Sitzungen</string>
     <string name="settings_blocked_accounts">Blockierte Konten</string>
@@ -954,6 +955,13 @@
     <string name="auth_otp_code">6-stelliger Code</string>
     <string name="auth_use_otp_code">Authenticator-Code verwenden</string>
     <string name="auth_use_recovery_code">Wiederherstellungscode verwenden</string>
+    <string name="auth_two_factor_paste">Einfügen</string>
+    <string name="auth_two_factor_error_invalid_totp_format">Bitte gib einen gültigen 6-stelligen Authentifizierungscode ein.</string>
+    <string name="auth_two_factor_error_invalid_recovery_format">Bitte gib einen gültigen 20-stelligen Wiederherstellungscode ein.</string>
+    <string name="auth_two_factor_error_invalid_totp">Ungültiger Bestätigungscode. Bitte prüfe deine Authentifizierungs-App und versuche es erneut.</string>
+    <string name="auth_two_factor_error_invalid_recovery">Ungültiger Wiederherstellungscode. Bitte prüfe deinen Code und versuche es erneut.</string>
+    <string name="auth_two_factor_error_session_expired">Deine Verifizierungssitzung ist abgelaufen. Bitte melde dich erneut an.</string>
+    <string name="auth_two_factor_error_unexpected_response">Unerwartete Authentifizierungsantwort. Bitte melde dich erneut an.</string>
     <string name="auth_sign_up_subtitle">Erstelle ein Konto, um Anime, Manga und Spiele zu verfolgen.</string>
     <string name="auth_placeholder_username">Benutzernamen wählen</string>
     <string name="auth_placeholder_email">E-Mail-Adresse eingeben</string>

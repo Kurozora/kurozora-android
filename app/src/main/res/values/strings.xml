@@ -303,6 +303,7 @@
     <string name="settings_upload_banner">Upload Banner</string>
     <string name="settings_password_reset">Send Password Reset Email</string>
     <string name="settings_two_factor">Two-Factor Authentication ↗</string>
+    <string name="settings_two_factor_subtitle">Manage two-factor authentication &amp; recovery codes on Kurozora Web</string>
     <string name="settings_account_switcher">Multi-Account Switcher</string>
     <string name="settings_active_sessions">Active Sessions</string>
     <string name="settings_blocked_accounts">Blocked Accounts</string>
@@ -954,6 +955,13 @@
     <string name="auth_otp_code">6-Digit Code</string>
     <string name="auth_use_otp_code">Use authenticator code</string>
     <string name="auth_use_recovery_code">Use recovery code</string>
+    <string name="auth_two_factor_paste">Paste</string>
+    <string name="auth_two_factor_error_invalid_totp_format">Please enter a valid 6-digit authenticator code.</string>
+    <string name="auth_two_factor_error_invalid_recovery_format">Please enter a valid 20-character recovery code.</string>
+    <string name="auth_two_factor_error_invalid_totp">Invalid verification code. Please check your authenticator app and try again.</string>
+    <string name="auth_two_factor_error_invalid_recovery">Invalid recovery code. Please check your code and try again.</string>
+    <string name="auth_two_factor_error_session_expired">Your verification session has expired. Please sign in again.</string>
+    <string name="auth_two_factor_error_unexpected_response">Unexpected authentication response. Please sign in again.</string>
     <string name="auth_sign_up_subtitle">Create an account to track anime, manga, and games.</string>
     <string name="auth_placeholder_username">Choose a username</string>
     <string name="auth_placeholder_email">Enter your email address</string>

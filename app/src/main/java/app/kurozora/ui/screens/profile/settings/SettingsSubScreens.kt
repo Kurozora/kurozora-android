@@ -529,7 +529,7 @@ private fun AccountSettingsSubScreen(
                     Preference.PreferenceItem.TextPreference(
                         key = SettingsPrefKeys.ACCOUNT_2FA,
                         title = stringResource(R.string.settings_two_factor),
-                        subtitle = "Configure 2FA security on Kurozora Web",
+                        subtitle = stringResource(R.string.settings_two_factor_subtitle),
                         icon = Icons.Outlined.Security,
                         onClick = {
                             openExternalOrAlert(context, appState, "Two-Factor Authentication", "https://kurozora.app/profile/settings")

@@ -102,12 +102,20 @@ class SanitizingMemoryBufferSink(
             """(\b(?:Set-)?Cookie\s*[:=]\s*)([^\r\n]+)""",
             RegexOption.IGNORE_CASE,
         )
+        private val OTPAUTH_URI_PATTERN = Regex(
+            """otpauth://[^\s"'<>]+""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val SECRET_ARRAY_FIELD_PATTERN = Regex(
+            """(["']?(?:recovery[_-]?codes)["']?\s*[:=]\s*)\[[^\]]*]""",
+            RegexOption.IGNORE_CASE,
+        )
         private val QUOTED_SECRET_FIELD_PATTERN = Regex(
-            """(["']?(?:password|passwd|pwd|otp|otp[_-]?code|recovery[_-]?code|challenge[_-]?token|access[_-]?token|refresh[_-]?token|api[_-]?key|token|secret)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*')""",
+            """(["']?(?:password|passwd|pwd|otp|otp[_-]?code|two[_-]?factor[_-]?secret|recovery[_-]?codes?|challenge[_-]?token|access[_-]?token|refresh[_-]?token|api[_-]?key|token|secret)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*')""",
             RegexOption.IGNORE_CASE,
         )
         private val UNQUOTED_SECRET_PARAM_PATTERN = Regex(
-            """(\b(?:password|passwd|pwd|otp|otp[_-]?code|recovery[_-]?code|challenge[_-]?token|access[_-]?token|refresh[_-]?token|api[_-]?key|token|secret)\s*[:=]\s*)([^\s&;,}"'\r\n]+)""",
+            """(\b(?:password|passwd|pwd|otp|otp[_-]?code|two[_-]?factor[_-]?secret|recovery[_-]?codes?|challenge[_-]?token|access[_-]?token|refresh[_-]?token|api[_-]?key|token|secret)\s*[:=]\s*)([^\s&;,}"'\[\r\n]+)""",
             RegexOption.IGNORE_CASE,
         )
         private val EMAIL_FIELD_PATTERN = Regex(
@@ -121,10 +129,12 @@ class SanitizingMemoryBufferSink(
         fun sanitize(raw: String): String {
             if (raw.isEmpty()) return raw
             var result = raw
+            result = OTPAUTH_URI_PATTERN.replace(result, "[REDACTED_OTPAUTH]")
             result = COOKIE_HEADER_PATTERN.replace(result) { "${it.groupValues[1]}[REDACTED]" }
             result = AUTHORIZATION_HEADER_PATTERN.replace(result) { "${it.groupValues[1]}[REDACTED...]" }
             result = BEARER_PATTERN.replace(result) { "${it.groupValues[1]}[REDACTED...]" }
             result = X_API_KEY_HEADER_PATTERN.replace(result) { "${it.groupValues[1]}[REDACTED...]" }
+            result = SECRET_ARRAY_FIELD_PATTERN.replace(result) { "${it.groupValues[1]}[\"[REDACTED...]\"]" }
             result = QUOTED_SECRET_FIELD_PATTERN.replace(result) { "${it.groupValues[1]}\"[REDACTED...]\"" }
             result = UNQUOTED_SECRET_PARAM_PATTERN.replace(result) { "${it.groupValues[1]}[REDACTED...]" }
             result = EMAIL_FIELD_PATTERN.replace(result) { "${it.groupValues[1]}[REDACTED]" }

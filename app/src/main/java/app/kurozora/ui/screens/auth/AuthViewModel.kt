@@ -4,14 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.ui.components.ErrorMessageProvider
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.models.misc.SignInResult
 import kurozorakit.data.models.user.User
+import kurozorakit.shared.KurozoraError
 import kurozorakit.shared.Result
 
 /**
@@ -25,48 +28,117 @@ class AuthViewModel(
     private val _state = MutableStateFlow(AuthState())
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
+    private var twoFactorJob: Job? = null
+
     private val isMockMode: Boolean
         get() = kurozoraKit.mockState != null
 
     fun setMode(mode: String) {
+        twoFactorJob?.cancel()
+        twoFactorJob = null
         _state.update {
             it.copy(
                 mode = mode,
+                twoFactorChallenge = null,
+                isLoading = false,
                 errorMessage = null,
+                errorType = null,
                 statusMessage = null,
-                twoFactorChallengeToken = null,
-                otpCode = "",
             )
         }
     }
 
-    fun updateUsername(value: String) = _state.update { it.copy(username = value, errorMessage = null) }
-    fun updateEmail(value: String) = _state.update { it.copy(email = value, errorMessage = null) }
-    fun updatePassword(value: String) = _state.update { it.copy(password = value, errorMessage = null) }
-    fun updateConfirmPassword(value: String) = _state.update { it.copy(confirmPassword = value, errorMessage = null) }
-    fun updateOtpCode(value: String) = _state.update { it.copy(otpCode = value, errorMessage = null) }
-    fun toggleUseRecoveryCode() = _state.update { it.copy(useRecoveryCode = !it.useRecoveryCode, otpCode = "", errorMessage = null) }
-    fun cancelTwoFactor() = _state.update { it.copy(twoFactorChallengeToken = null, otpCode = "", errorMessage = null) }
+    fun updateUsername(value: String) = _state.update { it.copy(username = value, errorMessage = null, errorType = null) }
+    fun updateEmail(value: String) = _state.update { it.copy(email = value, errorMessage = null, errorType = null) }
+    fun updatePassword(value: String) = _state.update { it.copy(password = value, errorMessage = null, errorType = null) }
+    fun updateConfirmPassword(value: String) = _state.update { it.copy(confirmPassword = value, errorMessage = null, errorType = null) }
+
+    fun updateTwoFactorInput(value: String) {
+        _state.update { current ->
+            val active = current.twoFactorChallenge ?: return@update current
+            val sanitized = when (active.inputMode) {
+                TwoFactorInputMode.TOTP -> TwoFactorFormatter.sanitizeTotpInput(value)
+                TwoFactorInputMode.RECOVERY -> TwoFactorFormatter.sanitizeRecoveryInput(value)
+            }
+            current.copy(
+                twoFactorChallenge = active.copy(
+                    rawInput = sanitized,
+                    errorMessage = null,
+                    errorType = null,
+                ),
+            )
+        }
+    }
+
+    fun updateOtpCode(value: String) = updateTwoFactorInput(value)
+
+    fun toggleUseRecoveryCode() {
+        _state.update { current ->
+            val active = current.twoFactorChallenge ?: return@update current
+            val nextMode = when (active.inputMode) {
+                TwoFactorInputMode.TOTP -> TwoFactorInputMode.RECOVERY
+                TwoFactorInputMode.RECOVERY -> TwoFactorInputMode.TOTP
+            }
+            current.copy(
+                twoFactorChallenge = active.copy(
+                    inputMode = nextMode,
+                    rawInput = "",
+                    errorMessage = null,
+                    errorType = null,
+                ),
+            )
+        }
+    }
+
+    fun cancelTwoFactor() {
+        twoFactorJob?.cancel()
+        twoFactorJob = null
+        _state.update {
+            it.copy(
+                twoFactorChallenge = null,
+                isLoading = false,
+                errorMessage = null,
+                errorType = null,
+                statusMessage = null,
+            )
+        }
+    }
 
     fun signIn(onAuthenticated: (User, String) -> Unit) {
+        twoFactorJob?.cancel()
+        twoFactorJob = null
+
         val current = _state.value
         val email = current.email.trim().ifBlank { if (isMockMode) "mock@kurozora.app" else "" }
         val password = current.password.ifBlank { if (isMockMode) "password123" else "" }
 
         if (email.isBlank() || password.isBlank()) {
-            _state.update { it.copy(errorMessage = "Please enter both your email address and password.") }
+            _state.update {
+                it.copy(
+                    errorMessage = "Please enter both your email address and password.",
+                    errorType = null,
+                )
+            }
             return
         }
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, errorMessage = null, statusMessage = null) }
+            _state.update { it.copy(isLoading = true, errorMessage = null, errorType = null, statusMessage = null) }
             when (val result = kurozoraKit.auth().signIn(email, password)) {
                 is Result.Success -> {
                     when (val signInResult = result.data) {
                         is SignInResult.SignedIn -> {
                             val user = signInResult.response.data.firstOrNull()
                             val token = signInResult.response.authenticationToken
-                            _state.update { it.copy(isLoading = false, twoFactorChallengeToken = null) }
+                            _state.update {
+                                it.copy(
+                                    isLoading = false,
+                                    twoFactorChallenge = null,
+                                    errorMessage = null,
+                                    errorType = null,
+                                    statusMessage = null,
+                                )
+                            }
                             if (user != null) {
                                 accountManager?.updateCurrentUser(user, token)
                                 onAuthenticated(user, token)
@@ -76,8 +148,13 @@ class AuthViewModel(
                             _state.update {
                                 it.copy(
                                     isLoading = false,
-                                    twoFactorChallengeToken = signInResult.challengeToken,
-                                    statusMessage = "Two-factor authentication required. Enter your 6-digit code.",
+                                    twoFactorChallenge = TwoFactorChallengeState(
+                                        challengeToken = signInResult.challengeToken,
+                                        inputMode = TwoFactorInputMode.TOTP,
+                                    ),
+                                    errorMessage = null,
+                                    errorType = null,
+                                    statusMessage = null,
                                 )
                             }
                         }
@@ -88,6 +165,7 @@ class AuthViewModel(
                         it.copy(
                             isLoading = false,
                             errorMessage = ErrorMessageProvider.getMessage(result.error),
+                            errorType = null,
                         )
                     }
                 }
@@ -96,36 +174,135 @@ class AuthViewModel(
     }
 
     fun submitTwoFactor(onAuthenticated: (User, String) -> Unit) {
-        val current = _state.value
-        val token = current.twoFactorChallengeToken ?: return
-        val code = current.otpCode.trim()
-        if (code.isBlank()) {
-            _state.update { it.copy(errorMessage = "Please enter your verification code.") }
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, errorMessage = null) }
-            val result = if (current.useRecoveryCode) {
-                kurozoraKit.auth().submitTwoFactorChallenge(challengeToken = token, recoveryCode = code)
-            } else {
-                kurozoraKit.auth().submitTwoFactorChallenge(challengeToken = token, otp = code)
+        val challenge = _state.value.twoFactorChallenge ?: return
+        if (challenge.isLoading) return
+
+        val mode = challenge.inputMode
+        when (mode) {
+            TwoFactorInputMode.TOTP -> {
+                if (!TwoFactorFormatter.isValidTotp(challenge.rawInput)) {
+                    _state.update { current ->
+                        val active = current.twoFactorChallenge ?: return@update current
+                        current.copy(
+                            twoFactorChallenge = active.copy(
+                                errorMessage = "Please enter a valid 6-digit authenticator code.",
+                                errorType = TwoFactorErrorType.INVALID_TOTP_FORMAT,
+                            ),
+                        )
+                    }
+                    return
+                }
             }
+            TwoFactorInputMode.RECOVERY -> {
+                if (!TwoFactorFormatter.isValidRecoveryCode(challenge.rawInput)) {
+                    _state.update { current ->
+                        val active = current.twoFactorChallenge ?: return@update current
+                        current.copy(
+                            twoFactorChallenge = active.copy(
+                                errorMessage = "Please enter a valid 20-character recovery code.",
+                                errorType = TwoFactorErrorType.INVALID_RECOVERY_FORMAT,
+                            ),
+                        )
+                    }
+                    return
+                }
+            }
+        }
+
+        val token = challenge.challengeToken
+        val otp = if (mode == TwoFactorInputMode.TOTP) {
+            TwoFactorFormatter.sanitizeTotpInput(challenge.rawInput)
+        } else {
+            null
+        }
+        val recoveryCode = if (mode == TwoFactorInputMode.RECOVERY) {
+            TwoFactorFormatter.formatRecoveryCode(challenge.rawInput)
+        } else {
+            null
+        }
+
+        twoFactorJob = viewModelScope.launch {
+            _state.update { current ->
+                val active = current.twoFactorChallenge
+                if (active == null || active.challengeToken != token) {
+                    current
+                } else {
+                    current.copy(
+                        twoFactorChallenge = active.copy(
+                            isLoading = true,
+                            errorMessage = null,
+                            errorType = null,
+                        ),
+                    )
+                }
+            }
+
+            val result = kurozoraKit.auth().submitTwoFactorChallenge(
+                challengeToken = token,
+                otp = otp,
+                recoveryCode = recoveryCode,
+            )
+
+            if (!isActive || _state.value.twoFactorChallenge?.challengeToken != token) {
+                return@launch
+            }
+
             when (result) {
                 is Result.Success -> {
                     val user = result.data.data.firstOrNull()
                     val authToken = result.data.authenticationToken
-                    _state.update { it.copy(isLoading = false, twoFactorChallengeToken = null, otpCode = "") }
                     if (user != null) {
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                twoFactorChallenge = null,
+                                errorMessage = null,
+                                errorType = null,
+                                statusMessage = null,
+                            )
+                        }
                         accountManager?.updateCurrentUser(user, authToken)
                         onAuthenticated(user, authToken)
+                    } else {
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                twoFactorChallenge = null,
+                                errorMessage = "Unexpected authentication response. Please sign in again.",
+                                errorType = TwoFactorErrorType.UNEXPECTED_RESPONSE,
+                                statusMessage = null,
+                            )
+                        }
                     }
                 }
                 is Result.Error -> {
-                    _state.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = ErrorMessageProvider.getMessage(result.error),
-                        )
+                    if (isTwoFactorChallengeExpired(result.error)) {
+                        _state.update {
+                            it.copy(
+                                isLoading = false,
+                                twoFactorChallenge = null,
+                                errorMessage = EXPIRED_SESSION_MESSAGE,
+                                errorType = TwoFactorErrorType.SESSION_EXPIRED,
+                                statusMessage = null,
+                            )
+                        }
+                    } else {
+                        val (inlineMessage, inlineErrorType) = resolveTwoFactorInlineError(result.error, mode)
+                        _state.update { current ->
+                            val active = current.twoFactorChallenge
+                            if (active == null || active.challengeToken != token) {
+                                current
+                            } else {
+                                current.copy(
+                                    twoFactorChallenge = active.copy(
+                                        isLoading = false,
+                                        failedAttempts = active.failedAttempts + 1,
+                                        errorMessage = inlineMessage,
+                                        errorType = inlineErrorType,
+                                    ),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -139,16 +316,21 @@ class AuthViewModel(
         val password = current.password.ifBlank { if (isMockMode) "password123" else "" }
 
         if (username.isBlank() || email.isBlank() || password.isBlank()) {
-            _state.update { it.copy(errorMessage = "Please complete username, email, and password.") }
+            _state.update {
+                it.copy(
+                    errorMessage = "Please complete username, email, and password.",
+                    errorType = null,
+                )
+            }
             return
         }
         if (current.confirmPassword.isNotBlank() && current.password != current.confirmPassword) {
-            _state.update { it.copy(errorMessage = "Passwords do not match.") }
+            _state.update { it.copy(errorMessage = "Passwords do not match.", errorType = null) }
             return
         }
 
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, errorMessage = null) }
+            _state.update { it.copy(isLoading = true, errorMessage = null, errorType = null) }
             when (val result = kurozoraKit.auth().signUp(username, email, password)) {
                 is Result.Success -> {
                     val user = result.data.data.firstOrNull()
@@ -164,6 +346,7 @@ class AuthViewModel(
                         it.copy(
                             isLoading = false,
                             errorMessage = ErrorMessageProvider.getMessage(result.error),
+                            errorType = null,
                         )
                     }
                 }
@@ -174,11 +357,11 @@ class AuthViewModel(
     fun resetPassword() {
         val email = _state.value.email.trim()
         if (email.isBlank()) {
-            _state.update { it.copy(errorMessage = "Please enter your email address.") }
+            _state.update { it.copy(errorMessage = "Please enter your email address.", errorType = null) }
             return
         }
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, errorMessage = null, statusMessage = null) }
+            _state.update { it.copy(isLoading = true, errorMessage = null, errorType = null, statusMessage = null) }
             when (val result = kurozoraKit.auth().resetPassword(email)) {
                 is Result.Success -> {
                     _state.update {
@@ -193,10 +376,40 @@ class AuthViewModel(
                         it.copy(
                             isLoading = false,
                             errorMessage = ErrorMessageProvider.getMessage(result.error),
+                            errorType = null,
                         )
                     }
                 }
             }
+        }
+    }
+
+    companion object {
+        const val ERROR_CODE_EXPIRED_CHALLENGE = "40001"
+        const val ERROR_CODE_INVALID_TWO_FACTOR = "40022"
+        const val EXPIRED_SESSION_MESSAGE = "Your verification session has expired. Please sign in again."
+
+        fun isTwoFactorChallengeExpired(error: KurozoraError): Boolean =
+            (error as? KurozoraError.ApiError)?.code == ERROR_CODE_EXPIRED_CHALLENGE ||
+                error is KurozoraError.AuthenticationError
+
+        fun resolveTwoFactorInlineError(
+            error: KurozoraError,
+            mode: TwoFactorInputMode,
+        ): Pair<String, TwoFactorErrorType?> {
+            val apiError = error as? KurozoraError.ApiError
+            if (apiError?.code == ERROR_CODE_INVALID_TWO_FACTOR) {
+                val serverMsg = apiError.message.trim()
+                if (serverMsg.isNotBlank() && !serverMsg.equals("API error", ignoreCase = true)) {
+                    return serverMsg to null
+                }
+                return if (mode == TwoFactorInputMode.RECOVERY) {
+                    "Invalid recovery code. Please check your code and try again." to TwoFactorErrorType.INVALID_RECOVERY_CODE
+                } else {
+                    "Invalid verification code. Please check your authenticator app and try again." to TwoFactorErrorType.INVALID_TOTP_CODE
+                }
+            }
+            return ErrorMessageProvider.getMessage(error) to null
         }
     }
 }

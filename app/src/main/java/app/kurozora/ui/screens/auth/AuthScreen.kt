@@ -100,108 +100,56 @@ fun AuthScreen(
         ) {
             KurozoraAppIconSquircle(icon = appState.selectedAppIcon, size = 56.dp)
 
-            state.errorMessage?.let { err ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(KurozoraDimens.ShapeMd)
-                        .background(Color(0xFFEF4444).copy(alpha = 0.14f))
-                        .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.45f), KurozoraDimens.ShapeMd)
-                        .padding(10.dp),
-                ) {
-                    Text(err, color = Color(0xFFFCA5A5), fontSize = 12.sp)
-                }
-            }
+            val activeTwoFactor = state.twoFactorChallenge
+            val topLevelError = resolveTwoFactorErrorMessage(state.errorType, state.errorMessage)
+            val errorTextColor = if (colors.isLight) Color(0xFFB91C1C) else Color(0xFFFCA5A5)
+            val statusTextColor = if (colors.isLight) Color(0xFF15803D) else Color(0xFF86EFAC)
 
-            state.statusMessage?.let { status ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(KurozoraDimens.ShapeMd)
-                        .background(Color(0xFF22C55E).copy(alpha = 0.14f))
-                        .border(1.dp, Color(0xFF22C55E).copy(alpha = 0.45f), KurozoraDimens.ShapeMd)
-                        .padding(10.dp),
-                ) {
-                    Text(status, color = Color(0xFF86EFAC), fontSize = 12.sp)
-                }
-            }
-
-            when {
-                state.twoFactorChallengeToken != null -> {
-                    Text(
-                        text = stringResource(R.string.auth_two_factor_title),
-                        color = colors.textPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        text = if (state.useRecoveryCode) {
-                            stringResource(R.string.auth_two_factor_recovery_desc)
-                        } else {
-                            stringResource(R.string.auth_two_factor_otp_desc)
-                        },
-                        color = colors.textSecondary,
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.Center,
-                    )
-                    AuthInputField(
-                        label = if (state.useRecoveryCode) {
-                            stringResource(R.string.auth_recovery_code)
-                        } else {
-                            stringResource(R.string.auth_otp_code)
-                        },
-                        placeholder = if (state.useRecoveryCode) "XXXX-XXXX" else "123456",
-                        value = state.otpCode,
-                        onValueChange = { viewModel.updateOtpCode(it) },
-                    )
+            if (activeTwoFactor == null) {
+                topLevelError?.let { err ->
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(KurozoraDimens.ShapeMd)
-                            .background(colors.tint)
-                            .clickable(enabled = !state.isLoading) {
-                                viewModel.submitTwoFactor { user, token ->
-                                    appState.applyAuthenticatedUser(user, token)
-                                    appState.navigate("/")
+                            .background(colors.dangerRed.copy(alpha = 0.14f))
+                            .border(1.dp, colors.dangerRed.copy(alpha = 0.45f), KurozoraDimens.ShapeMd)
+                            .padding(10.dp),
+                    ) {
+                        Text(err, color = errorTextColor, fontSize = 12.sp)
+                    }
+                }
+
+                state.statusMessage?.let { status ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(KurozoraDimens.ShapeMd)
+                            .background(colors.successGreen.copy(alpha = 0.14f))
+                            .border(1.dp, colors.successGreen.copy(alpha = 0.45f), KurozoraDimens.ShapeMd)
+                            .padding(10.dp),
+                    ) {
+                        Text(status, color = statusTextColor, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            when {
+                activeTwoFactor != null -> {
+                    TwoFactorChallengeSection(
+                        challenge = activeTwoFactor,
+                        onInputChange = { viewModel.updateTwoFactorInput(it) },
+                        onToggleMode = { viewModel.toggleUseRecoveryCode() },
+                        onSubmit = {
+                            viewModel.submitTwoFactor { user, token ->
+                                appState.applyAuthenticatedUser(user, token)
+                                if (state.email.isNotBlank()) {
+                                    appState.currentUserEmail = state.email.trim()
                                 }
+                                appState.navigate("/")
                             }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = if (state.isLoading) {
-                                stringResource(R.string.auth_verifying)
-                            } else {
-                                stringResource(R.string.auth_verify_sign_in)
-                            },
-                            color = colors.btnTintedText,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = if (state.useRecoveryCode) {
-                                stringResource(R.string.auth_use_otp_code)
-                            } else {
-                                stringResource(R.string.auth_use_recovery_code)
-                            },
-                            color = colors.tint,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clickable { viewModel.toggleUseRecoveryCode() },
-                        )
-                        Text(
-                            text = stringResource(R.string.action_cancel),
-                            color = colors.textSecondary,
-                            fontSize = 12.sp,
-                            modifier = Modifier.clickable { viewModel.cancelTwoFactor() },
-                        )
-                    }
+                        },
+                        onCancel = { viewModel.cancelTwoFactor() },
+                    )
                 }
 
                 state.mode == "sign-up" -> {

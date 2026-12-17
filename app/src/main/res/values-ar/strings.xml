@@ -303,6 +303,7 @@
     <string name="settings_upload_banner">رفع صورة غلاف</string>
     <string name="settings_password_reset">إرسال رابط إعادة تعيين كلمة المرور</string>
     <string name="settings_two_factor">المصادقة الثنائية ↖</string>
+    <string name="settings_two_factor_subtitle">إدارة المصادقة الثنائية ورموز الاسترداد على ويب Kurozora</string>
     <string name="settings_account_switcher">تبديل الحسابات</string>
     <string name="settings_active_sessions">الجلسات النشطة</string>
     <string name="settings_blocked_accounts">الحسابات المحظورة</string>
@@ -990,6 +991,13 @@
     <string name="auth_otp_code">رمز من 6 أرقام</string>
     <string name="auth_use_otp_code">استخدام رمز المصادقة</string>
     <string name="auth_use_recovery_code">استخدام رمز الاسترداد</string>
+    <string name="auth_two_factor_paste">لصق</string>
+    <string name="auth_two_factor_error_invalid_totp_format">يرجى إدخال رمز مصادقة صالح مكوّن من 6 أرقام.</string>
+    <string name="auth_two_factor_error_invalid_recovery_format">يرجى إدخال رمز استرداد صالح مكوّن من 20 حرفًا.</string>
+    <string name="auth_two_factor_error_invalid_totp">رمز التحقق غير صالح. يرجى التحقق من تطبيق المصادقة والمحاولة مرة أخرى.</string>
+    <string name="auth_two_factor_error_invalid_recovery">رمز الاسترداد غير صالح. يرجى التحقق من الرمز والمحاولة مرة أخرى.</string>
+    <string name="auth_two_factor_error_session_expired">انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول مرة أخرى.</string>
+    <string name="auth_two_factor_error_unexpected_response">استجابة مصادقة غير متوقعة. يرجى تسجيل الدخول مرة أخرى.</string>
     <string name="auth_sign_up_subtitle">أنشئ حساباً لتتبع الأنمي والمانجا والألعاب.</string>
     <string name="auth_placeholder_username">اختر اسم مستخدم</string>
     <string name="auth_placeholder_email">أدخل بريدك الإلكتروني</string>

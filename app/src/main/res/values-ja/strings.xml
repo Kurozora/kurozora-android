@@ -303,6 +303,7 @@
     <string name="settings_upload_banner">バナーをアップロード</string>
     <string name="settings_password_reset">パスワードリセットメールを送信</string>
     <string name="settings_two_factor">二要素認証 ↗</string>
+    <string name="settings_two_factor_subtitle">Kurozora Webで二要素認証とリカバリーコードを管理</string>
     <string name="settings_account_switcher">マルチアカウント切替</string>
     <string name="settings_active_sessions">アクティブなセッション</string>
     <string name="settings_blocked_accounts">ブロック中のアカウント</string>
@@ -945,6 +946,13 @@
     <string name="auth_otp_code">6桁のコード</string>
     <string name="auth_use_otp_code">認証アプリコードを使う</string>
     <string name="auth_use_recovery_code">リカバリーコードを使う</string>
+    <string name="auth_two_factor_paste">貼り付け</string>
+    <string name="auth_two_factor_error_invalid_totp_format">有効な6桁の認証コードを入力してください。</string>
+    <string name="auth_two_factor_error_invalid_recovery_format">有効な20文字のリカバリーコードを入力してください。</string>
+    <string name="auth_two_factor_error_invalid_totp">認証コードが無効です。認証アプリを確認してもう一度お試しください。</string>
+    <string name="auth_two_factor_error_invalid_recovery">リカバリーコードが無効です。コードを確認してもう一度お試しください。</string>
+    <string name="auth_two_factor_error_session_expired">認証セッションの有効期限が切れました。もう一度サインインしてください。</string>
+    <string name="auth_two_factor_error_unexpected_response">予期しない認証レスポンスです。もう一度サインインしてください。</string>
     <string name="auth_sign_up_subtitle">アカウントを作成してアニメ・マンガ・ゲームを記録しましょう。</string>
     <string name="auth_placeholder_username">ユーザー名を入力</string>
     <string name="auth_placeholder_email">メールアドレスを入力</string>

@@ -303,6 +303,7 @@
     <string name="settings_upload_banner">Kapak Görseli Yükle</string>
     <string name="settings_password_reset">Şifre Sıfırlama E-postası Gönder</string>
     <string name="settings_two_factor">İki Aşamalı Doğrulama ↗</string>
+    <string name="settings_two_factor_subtitle">Kurozora Web üzerinde iki faktörlü doğrulamayı ve kurtarma kodlarını yönetin</string>
     <string name="settings_account_switcher">Çoklu Hesap Değiştirici</string>
     <string name="settings_active_sessions">Aktif Oturumlar</string>
     <string name="settings_blocked_accounts">Engellenen Hesaplar</string>
@@ -954,6 +955,13 @@
     <string name="auth_otp_code">6 Haneli Kod</string>
     <string name="auth_use_otp_code">Doğrulayıcı kodu kullan</string>
     <string name="auth_use_recovery_code">Kurtarma kodu kullan</string>
+    <string name="auth_two_factor_paste">Yapıştır</string>
+    <string name="auth_two_factor_error_invalid_totp_format">Lütfen geçerli bir 6 haneli doğrulama kodu girin.</string>
+    <string name="auth_two_factor_error_invalid_recovery_format">Lütfen geçerli bir 20 karakterlik kurtarma kodu girin.</string>
+    <string name="auth_two_factor_error_invalid_totp">Geçersiz doğrulama kodu. Lütfen doğrulama uygulamanızı kontrol edip tekrar deneyin.</string>
+    <string name="auth_two_factor_error_invalid_recovery">Geçersiz kurtarma kodu. Lütfen kodunuzu kontrol edip tekrar deneyin.</string>
+    <string name="auth_two_factor_error_session_expired">Doğrulama oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.</string>
+    <string name="auth_two_factor_error_unexpected_response">Beklenmeyen kimlik doğrulama yanıtı. Lütfen tekrar giriş yapın.</string>
     <string name="auth_sign_up_subtitle">Anime, manga ve oyunlarını takip etmek için hesap oluştur.</string>
     <string name="auth_placeholder_username">Kullanıcı adı seç</string>
     <string name="auth_placeholder_email">E-posta adresini gir</string>

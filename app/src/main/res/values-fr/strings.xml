@@ -303,6 +303,7 @@
     <string name="settings_upload_banner">Importer une bannière</string>
     <string name="settings_password_reset">Envoyer un e-mail de réinitialisation</string>
     <string name="settings_two_factor">Authentification à deux facteurs ↗</string>
+    <string name="settings_two_factor_subtitle">Gérer l’authentification à deux facteurs et les codes de récupération sur Kurozora Web</string>
     <string name="settings_account_switcher">Sélecteur multi-comptes</string>
     <string name="settings_active_sessions">Sessions actives</string>
     <string name="settings_blocked_accounts">Comptes bloqués</string>
@@ -954,6 +955,13 @@
     <string name="auth_otp_code">Code à 6 chiffres</string>
     <string name="auth_use_otp_code">Utiliser le code d’authentification</string>
     <string name="auth_use_recovery_code">Utiliser un code de récupération</string>
+    <string name="auth_two_factor_paste">Coller</string>
+    <string name="auth_two_factor_error_invalid_totp_format">Veuillez saisir un code d’authentification valide à 6 chiffres.</string>
+    <string name="auth_two_factor_error_invalid_recovery_format">Veuillez saisir un code de récupération valide de 20 caractères.</string>
+    <string name="auth_two_factor_error_invalid_totp">Code de vérification invalide. Vérifiez votre application d’authentification et réessayez.</string>
+    <string name="auth_two_factor_error_invalid_recovery">Code de récupération invalide. Vérifiez votre code et réessayez.</string>
+    <string name="auth_two_factor_error_session_expired">Votre session de vérification a expiré. Veuillez vous reconnecter.</string>
+    <string name="auth_two_factor_error_unexpected_response">Réponse d’authentification inattendue. Veuillez vous reconnecter.</string>
     <string name="auth_sign_up_subtitle">Créez un compte pour suivre vos anime, mangas et jeux.</string>
     <string name="auth_placeholder_username">Choisissez un nom d’utilisateur</string>
     <string name="auth_placeholder_email">Saisissez votre adresse e-mail</string>
