@@ -3,11 +3,21 @@ package app.kurozora
 import app.kurozora.core.media.MusicStreamingService
 import app.kurozora.ui.R
 import app.kurozora.ui.components.brandIconRes
+import app.kurozora.ui.screens.detail.parentalguide.ParentsGuideSortOrder
+import app.kurozora.ui.screens.detail.parentalguide.formatRelativeEntryAge
 import app.kurozora.ui.screens.detail.parentalguide.parentalGuideCategoryIcon
+import app.kurozora.ui.screens.detail.parentalguide.parentalGuideDepictionIcon
+import app.kurozora.ui.screens.detail.parentalguide.parentalGuideFrequencyIcon
+import app.kurozora.ui.screens.detail.parentalguide.parentalGuideSeverityColor
 import app.kurozora.ui.screens.detail.parentalguide.parentalGuideSeverityIcon
+import app.kurozora.ui.screens.detail.parentalguide.sortParentalGuideEntries
 import app.kurozora.ui.screens.settings.components.Preference
+import app.kurozora.ui.theme.KurozoraThemes
 import kurozorakit.data.enums.ParentalGuideCategory
+import kurozorakit.data.enums.ParentalGuideDepiction
+import kurozorakit.data.enums.ParentalGuideFrequency
 import kurozorakit.data.enums.ParentalGuideRating
+import kurozorakit.data.models.parentalguide.ParentalGuideEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -155,24 +165,92 @@ class PhaseW1IconsAndParentalGuideTest {
             parentalGuideSeverityIcon(ParentalGuideRating.severe),
         )
 
-        // Static structural checks on ParentsGuideScreen.kt
-        val pgSource = File(
-            findMainDir(),
-            "java/app/kurozora/ui/screens/detail/parentalguide/ParentsGuideScreen.kt",
-        ).readText()
-        assertTrue("Must render ParentalGuideDistributionBar", pgSource.contains("ParentalGuideDistributionBar("))
-        assertTrue("Must use category icon helper", pgSource.contains("parentalGuideCategoryIcon("))
-        assertTrue("Must use severity icon helper", pgSource.contains("parentalGuideSeverityIcon("))
-        assertTrue("Must render ThumbsUp icon in entry footer", pgSource.contains("Icons.Filled.ThumbUp") && pgSource.contains("Icons.Outlined.ThumbUp"))
-        assertTrue("Must render ThumbsDown icon in entry footer", pgSource.contains("Icons.Filled.ThumbDown") && pgSource.contains("Icons.Outlined.ThumbDown"))
-        assertTrue("Must render MoreHoriz overflow menu", pgSource.contains("Icons.Rounded.MoreHoriz") && pgSource.contains("DropdownMenu("))
-        assertTrue("Must preserve InlineTranslateActionRow(translateLabelRes = R.string.translate_entry)", pgSource.contains("translateLabelRes = R.string.translate_entry"))
-        assertTrue("Must fix footer external links with ExternalLinkUtils.openExternalUrl", pgSource.contains("ExternalLinkUtils.openExternalUrl(context, u)"))
-        assertFalse("Must not retain legacy placeholder alert for external links", pgSource.contains("External destination:"))
+        // Every frequency and depiction level has a distinct Material icon
+        val freqIcons = ParentalGuideFrequency.entries.map { parentalGuideFrequencyIcon(it) }
+        assertEquals(
+            "All 3 ParentalGuideFrequency values must map to distinct icons",
+            ParentalGuideFrequency.entries.size,
+            freqIcons.toSet().size,
+        )
+        val depIcons = ParentalGuideDepiction.entries.map { parentalGuideDepictionIcon(it) }
+        assertEquals(
+            "All 3 ParentalGuideDepiction values must map to distinct icons",
+            ParentalGuideDepiction.entries.size,
+            depIcons.toSet().size,
+        )
+
+        // Theme-aware severity colors: light vs dark mild contrast and unrated neutral state
+        val lightMild = parentalGuideSeverityColor(ParentalGuideRating.mild, KurozoraThemes.DayLight)
+        val darkMild = parentalGuideSeverityColor(ParentalGuideRating.mild, KurozoraThemes.NightDark)
+        assertNotEquals("Mild severity color should adapt between light and dark themes", lightMild, darkMild)
+        assertEquals(
+            KurozoraThemes.NightDark.textSecondary,
+            parentalGuideSeverityColor(ParentalGuideRating.none, KurozoraThemes.NightDark, hasVotes = false),
+        )
+
+        // Static structural checks across the modularized parentalguide package
+        val pgDir = File(findMainDir(), "java/app/kurozora/ui/screens/detail/parentalguide")
+        val pgSources = pgDir.listFiles { f -> f.extension == "kt" }
+            ?.joinToString("\n") { it.readText() }
+            .orEmpty()
+        assertTrue("Must render ParentalGuideDistributionBar", pgSources.contains("ParentalGuideDistributionBar("))
+        assertTrue("Must use category icon helper", pgSources.contains("parentalGuideCategoryIcon("))
+        assertTrue("Must use severity icon helper", pgSources.contains("parentalGuideSeverityIcon("))
+        assertTrue("Must use frequency icon helper", pgSources.contains("parentalGuideFrequencyIcon("))
+        assertTrue("Must use depiction icon helper", pgSources.contains("parentalGuideDepictionIcon("))
+        assertTrue("Must render ThumbsUp icon in entry footer", pgSources.contains("Icons.Filled.ThumbUp") && pgSources.contains("Icons.Outlined.ThumbUp"))
+        assertTrue("Must render ThumbsDown icon in entry footer", pgSources.contains("Icons.Filled.ThumbDown") && pgSources.contains("Icons.Outlined.ThumbDown"))
+        assertTrue("Must render MoreHoriz overflow menu", pgSources.contains("Icons.Rounded.MoreHoriz") && pgSources.contains("DropdownMenu("))
+        assertTrue("Must preserve InlineTranslateActionRow(translateLabelRes = R.string.translate_entry)", pgSources.contains("translateLabelRes = R.string.translate_entry"))
+        assertTrue("Must fix footer external links with ExternalLinkUtils.openExternalUrl", pgSources.contains("ExternalLinkUtils.openExternalUrl(context, u)"))
+        assertFalse("Must not retain legacy placeholder alert for external links", pgSources.contains("External destination:"))
+    }
+
+    @Test
+    fun parentsGuideSortingAndRelativeAge_behaveDeterministically() {
+        val e1 = ParentalGuideEntry(
+            id = "1",
+            attributes = ParentalGuideEntry.Attributes(
+                rating = ParentalGuideRating.mild,
+                helpfulCount = 10,
+                unhelpfulCount = 1,
+                createdAtTimestamp = 1000L,
+            )
+        )
+        val e2 = ParentalGuideEntry(
+            id = "2",
+            attributes = ParentalGuideEntry.Attributes(
+                rating = ParentalGuideRating.severe,
+                helpfulCount = 3,
+                unhelpfulCount = 0,
+                createdAtTimestamp = 5000L,
+            )
+        )
+        val e3 = ParentalGuideEntry(
+            id = "3",
+            attributes = ParentalGuideEntry.Attributes(
+                rating = ParentalGuideRating.moderate,
+                helpfulCount = 2,
+                unhelpfulCount = 4,
+                createdAtTimestamp = 3000L,
+            )
+        )
+        val all = listOf(e3, e2, e1)
+
+        assertEquals(listOf("1", "2", "3"), sortParentalGuideEntries(all, ParentsGuideSortOrder.MOST_HELPFUL).map { it.id })
+        assertEquals(listOf("2", "3", "1"), sortParentalGuideEntries(all, ParentsGuideSortOrder.NEWEST).map { it.id })
+        assertEquals(listOf("2", "3", "1"), sortParentalGuideEntries(all, ParentsGuideSortOrder.HIGHEST_SEVERITY).map { it.id })
+
+        val now = 10_000_000L
+        assertEquals(null, formatRelativeEntryAge(null, now))
+        assertEquals("now", formatRelativeEntryAge(now - 20L, now))
+        assertEquals("5m", formatRelativeEntryAge(now - 300L, now))
+        assertEquals("2h", formatRelativeEntryAge(now - 7_200L, now))
+        assertEquals("3d", formatRelativeEntryAge(now - 3 * 86_400L, now))
     }
 
     // -------------------------------------------------------------------------
-    // 4. All 11 New pg_* Strings Across All 7 Locales
+    // 4. All pg_* Strings Across All 7 Locales
     // -------------------------------------------------------------------------
 
     @Test
@@ -189,6 +267,22 @@ class PhaseW1IconsAndParentalGuideTest {
             "pg_spoiler_badge",
             "pg_entry_copied",
             "pg_all_categories",
+            "pg_unrated",
+            "pg_sort_helpful",
+            "pg_sort_newest",
+            "pg_sort_severity",
+            "pg_show_spoilers",
+            "pg_hide_spoilers",
+            "pg_edit_entry_title",
+            "pg_delete_confirm_title",
+            "pg_delete_confirm_message",
+            "pg_entry_deleted",
+            "pg_entry_updated",
+            "pg_show_more",
+            "pg_show_less",
+            "pg_votes_count_fmt",
+            "pg_entries_count_fmt",
+            "pg_breakdown_title",
         )
         val localeDirs = listOf(
             "values",
@@ -210,6 +304,8 @@ class PhaseW1IconsAndParentalGuideTest {
             }
             assertTrue("$dir pg_rated_fmt must contain %1\$s", map["pg_rated_fmt"]!!.contains("%1\$s"))
             assertTrue("$dir pg_no_entries_desc must contain %1\$s", map["pg_no_entries_desc"]!!.contains("%1\$s"))
+            assertTrue("$dir pg_votes_count_fmt must contain %1\$d", map["pg_votes_count_fmt"]!!.contains("%1\$d"))
+            assertTrue("$dir pg_entries_count_fmt must contain %1\$d", map["pg_entries_count_fmt"]!!.contains("%1\$d"))
             val consensus = map["pg_consensus_fmt"]!!
             assertTrue(
                 "$dir pg_consensus_fmt must contain %1\$d, %2\$d, %3\$s",

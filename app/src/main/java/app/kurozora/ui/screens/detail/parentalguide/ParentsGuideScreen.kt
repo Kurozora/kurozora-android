@@ -7,12 +7,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,35 +19,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ThumbDown
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.GppMaybe
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.LocalBar
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.SpeakerNotesOff
-import androidx.compose.material.icons.outlined.ThumbDown
-import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -63,12 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,16 +58,13 @@ import app.kurozora.core.util.toKitParentalGuideReportReason
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
 import app.kurozora.ui.components.ErrorState
-import app.kurozora.ui.components.InlineTranslateActionRow
 import app.kurozora.ui.components.KurozoraGlobalFooter
 import app.kurozora.ui.components.LocalTopBannerState
 import app.kurozora.ui.components.ShimmerDetailBanner
-import app.kurozora.ui.components.rememberInlineTranslation
 import app.kurozora.ui.components.rememberKurozoraHaptics
 import app.kurozora.ui.screens.detail.AddParentalGuideEntryModal
 import app.kurozora.ui.screens.detail.ParentalGuideReportReasons
 import app.kurozora.ui.screens.detail.ReportReviewModal
-import app.kurozora.ui.screens.detail.parentalGuideRatingColor
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
@@ -101,26 +76,10 @@ import kurozorakit.data.models.parentalguide.ParentalGuideEntry
 import kurozorakit.data.models.parentalguide.ParentalGuideStats
 import kotlin.time.Duration.Companion.seconds
 
-internal fun parentalGuideCategoryIcon(category: ParentalGuideCategory): ImageVector = when (category) {
-    ParentalGuideCategory.sexAndNudity -> Icons.Outlined.FavoriteBorder
-    ParentalGuideCategory.violenceAndGore -> Icons.Outlined.LocalFireDepartment
-    ParentalGuideCategory.profanity -> Icons.Outlined.SpeakerNotesOff
-    ParentalGuideCategory.alcoholDrugsAndSmoking -> Icons.Outlined.LocalBar
-    ParentalGuideCategory.frighteningAndIntenseScenes -> Icons.Outlined.Psychology
-}
-
-internal fun parentalGuideSeverityIcon(rating: ParentalGuideRating): ImageVector = when (rating) {
-    ParentalGuideRating.none -> Icons.Outlined.CheckCircle
-    ParentalGuideRating.mild -> Icons.Outlined.Info
-    ParentalGuideRating.moderate -> Icons.Outlined.WarningAmber
-    ParentalGuideRating.severe -> Icons.Outlined.GppMaybe
-}
-
 /**
  * Dedicated standalone `ParentsGuideScreen` for Anime, Manga, and Games:
  * `/anime/{id}/parents-guide`, `/manga/{id}/parents-guide`, `/games/{id}/parents-guide`.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ParentsGuideScreen(
     kind: KKLibrary.Kind,
@@ -134,6 +93,7 @@ fun ParentsGuideScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = rememberKurozoraHaptics()
+    val topBannerState = LocalTopBannerState.current
 
     LaunchedEffect(kind, entityId) {
         viewModel.load(
@@ -146,9 +106,17 @@ fun ParentsGuideScreen(
 
     val state by viewModel.state.collectAsState()
     var isAddGuideModalOpen by remember(kind, entityId) { mutableStateOf(false) }
+    var editingGuideEntry by remember(kind, entityId) { mutableStateOf<ParentalGuideEntry?>(null) }
+    var deletingGuideEntry by remember(kind, entityId) { mutableStateOf<ParentalGuideEntry?>(null) }
     var reportingGuideEntry by remember(kind, entityId) { mutableStateOf<ParentalGuideEntry?>(null) }
     var selectedCategory by remember(kind, entityId) { mutableStateOf<ParentalGuideCategory?>(null) }
-    val revealedSpoilers = remember(kind, entityId) { mutableStateMapOf<String, Boolean>() }
+    var sortOrder by remember(kind, entityId) { mutableStateOf(ParentsGuideSortOrder.MOST_HELPFUL) }
+    var isSortMenuOpen by remember(kind, entityId) { mutableStateOf(false) }
+    var revealAllSpoilers by remember(kind, entityId) { mutableStateOf(appState.showSpoilersByDefault) }
+    val spoilerOverrides = remember(kind, entityId) { mutableStateMapOf<String, Boolean>() }
+
+    val entryDeletedMessage = stringResource(R.string.pg_entry_deleted)
+    val entryUpdatedMessage = stringResource(R.string.pg_entry_updated)
 
     fun requireAuthOrNavigate(actionLabel: String): Boolean {
         if (appState.isAuthenticated || appState.isMockKitMode) return true
@@ -172,6 +140,14 @@ fun ParentsGuideScreen(
         if (requireAuthOrNavigate("submit a Parents Guide entry")) {
             isAddGuideModalOpen = true
         }
+    }
+
+    fun isOwnEntry(entry: ParentalGuideEntry): Boolean {
+        val ownerId = entry.attributes.userID
+        return appState.isAuthenticated &&
+            appState.currentUserId.isNotBlank() &&
+            ownerId.isNotBlank() &&
+            ownerId == appState.currentUserId
     }
 
     when (val current = state) {
@@ -198,10 +174,18 @@ fun ParentsGuideScreen(
                     }
                 }
             }
-            val groupedEntries = remember(pg.entries, current.revision) {
+            val totalVotes = remember(pg.stats.categories, current.revision) {
+                pg.stats.categories.sumOf { it.totalCount }
+            }
+            val hasAnySpoilers = remember(pg.entries, current.revision) {
+                pg.entries.any { it.attributes.isSpoiler }
+            }
+            val groupedEntries = remember(pg.entries, sortOrder, current.revision) {
                 val raw = pg.entries.groupBy { it.attributes.category }
                 allCategories.mapNotNull { cat ->
-                    raw[cat]?.takeIf { it.isNotEmpty() }?.let { cat to it }
+                    raw[cat]?.takeIf { it.isNotEmpty() }?.let { list ->
+                        cat to sortParentalGuideEntries(list, sortOrder)
+                    }
                 }.toMap()
             }
             val visibleGroups = remember(groupedEntries, selectedCategory) {
@@ -215,378 +199,320 @@ fun ParentsGuideScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Top Bar: Back + Title/Subtitle + ADD button with + icon
+                // Top Navigation & CTA Bar
                 item(key = "pg-header") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .clip(KurozoraDimens.ShapeMd)
-                                .clickable { handleBack() }
-                                .padding(vertical = 4.dp, horizontal = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.action_back),
-                                tint = colors.tint,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.action_back),
-                                color = colors.tint,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.parents_guide_title),
-                                    color = colors.textPrimary,
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Text(
-                                    text = current.entityTitle,
-                                    color = colors.textSecondary,
-                                    fontSize = 13.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .padding(start = 12.dp)
-                                    .clip(KurozoraDimens.ShapeFull)
-                                    .background(colors.tint)
-                                    .clickable {
-                                        haptics.tap()
-                                        openAddModal()
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                    tint = colors.btnTintedText,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.action_add).uppercase(),
-                                    color = colors.btnTintedText,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Upgraded Summary Card: Category Icons, Severity Pills, Consensus & 4-Part Distribution Bar
-                item(key = "pg-summary") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(KurozoraDimens.ShapeXl)
-                            .background(colors.bgSecondary)
-                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.bgSecondary)
+                                    .border(1.dp, colors.borderPrimary, CircleShape)
+                                    .clickable {
+                                        haptics.tap()
+                                        handleBack()
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Shield,
-                                    contentDescription = null,
-                                    tint = colors.tint,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.pg_summary),
-                                    color = colors.textPrimary,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = stringResource(R.string.action_back),
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
-                            if (current.tvRating.isNotBlank()) {
-                                Row(
-                                    modifier = Modifier
-                                        .clip(KurozoraDimens.ShapeMd)
-                                        .background(colors.bgTertiary)
-                                        .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Tv,
-                                        contentDescription = null,
-                                        tint = colors.textSecondary,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.pg_rated_fmt, current.tvRating),
-                                        color = colors.textPrimary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
+                            Text(
+                                text = stringResource(R.string.parents_guide_title),
+                                color = colors.textPrimary,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
-                        if (pg.stats.categories.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.pg_no_votes_yet),
-                                color = colors.textSecondary,
-                                fontSize = 13.sp
-                            )
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                pg.stats.categories.forEachIndexed { idx, catStats ->
-                                    val category = allCategories.getOrNull(idx) ?: return@forEachIndexed
-                                    val isSelected = selectedCategory == category
-                                    val severityColor = parentalGuideRatingColor(
-                                        rating = catStats.averageRating,
-                                        green = colors.successGreen,
-                                        orange = colors.tint,
-                                        red = colors.dangerRed
-                                    )
-                                    val metaParts = listOfNotNull(
-                                        catStats.averageFrequency?.displayName,
-                                        catStats.averageDepiction?.displayName
-                                    )
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(KurozoraDimens.ShapeLg)
-                                            .background(
-                                                if (isSelected) colors.tint.copy(alpha = 0.12f)
-                                                else colors.bgTertiary.copy(alpha = 0.7f)
-                                            )
-                                            .border(
-                                                width = if (isSelected) 1.2.dp else 1.dp,
-                                                color = if (isSelected) colors.tint else colors.borderPrimary.copy(alpha = 0.6f),
-                                                shape = KurozoraDimens.ShapeLg
-                                            )
-                                            .clickable {
-                                                haptics.tap()
-                                                selectedCategory = if (selectedCategory == category) null else category
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(32.dp)
-                                                    .clip(KurozoraDimens.ShapeMd)
-                                                    .background(severityColor.copy(alpha = 0.16f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = parentalGuideCategoryIcon(category),
-                                                    contentDescription = null,
-                                                    tint = severityColor,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-
-                                            Column(
-                                                modifier = Modifier.weight(1f),
-                                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                                            ) {
-                                                Text(
-                                                    text = category.displayName,
-                                                    color = colors.textPrimary,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                if (catStats.totalCount > 0) {
-                                                    Text(
-                                                        text = stringResource(
-                                                            R.string.pg_consensus_fmt,
-                                                            catStats.matchingCount,
-                                                            catStats.totalCount,
-                                                            catStats.averageRating.displayName
-                                                        ),
-                                                        color = colors.textSecondary,
-                                                        fontSize = 11.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                                if (metaParts.isNotEmpty()) {
-                                                    Text(
-                                                        text = metaParts.joinToString(" · "),
-                                                        color = colors.textSecondary.copy(alpha = 0.85f),
-                                                        fontSize = 10.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-
-                                            Row(
-                                                modifier = Modifier
-                                                    .clip(KurozoraDimens.ShapeFull)
-                                                    .background(severityColor.copy(alpha = 0.18f))
-                                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = parentalGuideSeverityIcon(catStats.averageRating),
-                                                    contentDescription = null,
-                                                    tint = severityColor,
-                                                    modifier = Modifier.size(13.dp)
-                                                )
-                                                Text(
-                                                    text = catStats.averageRating.displayName,
-                                                    color = severityColor,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                        }
-
-                                        if (catStats.totalCount > 0) {
-                                            ParentalGuideDistributionBar(
-                                                distribution = catStats.ratingDistribution,
-                                                green = colors.successGreen,
-                                                orange = colors.tint,
-                                                red = colors.dangerRed
-                                            )
-                                        }
-                                    }
+                        Row(
+                            modifier = Modifier
+                                .padding(start = 10.dp)
+                                .clip(KurozoraDimens.ShapeFull)
+                                .background(colors.tint)
+                                .clickable {
+                                    haptics.tap()
+                                    openAddModal()
                                 }
-                            }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                                tint = colors.btnTintedText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.action_add).uppercase(),
+                                color = colors.btnTintedText,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
 
-                // Interactive Category Filter Chip Row (when entries exist)
+                // Hero Advisory Context Card
+                item(key = "pg-hero") {
+                    ParentsGuideHeroCard(
+                        kind = current.kind,
+                        entityTitle = current.entityTitle,
+                        posterUrl = current.posterUrl,
+                        tvRating = current.tvRating,
+                        tvRatingDescription = current.tvRatingDescription,
+                        totalVotes = totalVotes,
+                        totalEntries = pg.entries.size,
+                        statsByCategory = statsByCategory,
+                        selectedCategory = selectedCategory,
+                        onSelectCategory = { selectedCategory = it },
+                    )
+                }
+
+                // Interactive Summary Matrix with Expandable Breakdown
+                item(key = "pg-summary") {
+                    ParentsGuideSummaryCard(
+                        categoriesStats = pg.stats.categories,
+                        selectedCategory = selectedCategory,
+                        onSelectCategory = { selectedCategory = it },
+                    )
+                }
+
+                // Category Filter Chips + Sort & Spoiler Controls
                 if (groupedEntries.isNotEmpty()) {
-                    item(key = "pg-filter-chips") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val allSelected = selectedCategory == null
+                    item(key = "pg-filter-and-controls") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            // Horizontal Category Filter Pills
                             Row(
                                 modifier = Modifier
-                                    .clip(KurozoraDimens.ShapeFull)
-                                    .background(if (allSelected) colors.tint else colors.bgSecondary)
-                                    .border(
-                                        1.dp,
-                                        if (allSelected) colors.tint else colors.borderPrimary,
-                                        KurozoraDimens.ShapeFull
-                                    )
-                                    .clickable {
-                                        haptics.tap()
-                                        selectedCategory = null
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = stringResource(R.string.pg_all_categories),
-                                    color = if (allSelected) colors.btnTintedText else colors.textPrimary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .clip(KurozoraDimens.ShapeFull)
-                                        .background(
-                                            if (allSelected) colors.btnTintedText.copy(alpha = 0.22f)
-                                            else colors.bgTertiary
-                                        )
-                                        .padding(horizontal = 6.dp, vertical = 1.dp)
-                                ) {
-                                    Text(
-                                        text = "${pg.entries.size}",
-                                        color = if (allSelected) colors.btnTintedText else colors.textSecondary,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-
-                            groupedEntries.forEach { (category, entries) ->
-                                val isChipSelected = selectedCategory == category
+                                val allSelected = selectedCategory == null
                                 Row(
                                     modifier = Modifier
                                         .clip(KurozoraDimens.ShapeFull)
-                                        .background(if (isChipSelected) colors.tint else colors.bgSecondary)
+                                        .background(if (allSelected) colors.tint else colors.bgSecondary)
                                         .border(
                                             1.dp,
-                                            if (isChipSelected) colors.tint else colors.borderPrimary,
+                                            if (allSelected) colors.tint else colors.borderPrimary,
                                             KurozoraDimens.ShapeFull
                                         )
                                         .clickable {
                                             haptics.tap()
-                                            selectedCategory = if (isChipSelected) null else category
+                                            selectedCategory = null
                                         }
                                         .padding(horizontal = 12.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = parentalGuideCategoryIcon(category),
-                                        contentDescription = null,
-                                        tint = if (isChipSelected) colors.btnTintedText else colors.tint,
-                                        modifier = Modifier.size(15.dp)
-                                    )
                                     Text(
-                                        text = category.displayName,
-                                        color = if (isChipSelected) colors.btnTintedText else colors.textPrimary,
+                                        text = stringResource(R.string.pg_all_categories),
+                                        color = if (allSelected) colors.btnTintedText else colors.textPrimary,
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                     Box(
                                         modifier = Modifier
                                             .clip(KurozoraDimens.ShapeFull)
                                             .background(
-                                                if (isChipSelected) colors.btnTintedText.copy(alpha = 0.22f)
+                                                if (allSelected) colors.btnTintedText.copy(alpha = 0.22f)
                                                 else colors.bgTertiary
                                             )
                                             .padding(horizontal = 6.dp, vertical = 1.dp)
                                     ) {
                                         Text(
-                                            text = "${entries.size}",
-                                            color = if (isChipSelected) colors.btnTintedText else colors.textSecondary,
+                                            text = "${pg.entries.size}",
+                                            color = if (allSelected) colors.btnTintedText else colors.textSecondary,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+
+                                groupedEntries.forEach { (category, entries) ->
+                                    val isChipSelected = selectedCategory == category
+                                    val catStats = statsByCategory[category]
+                                    val hasVotes = (catStats?.totalCount ?: 0) > 0
+                                    val catColor = parentalGuideSeverityColor(
+                                        rating = catStats?.averageRating ?: ParentalGuideRating.none,
+                                        colors = colors,
+                                        hasVotes = hasVotes
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(KurozoraDimens.ShapeFull)
+                                            .background(if (isChipSelected) colors.tint else colors.bgSecondary)
+                                            .border(
+                                                1.dp,
+                                                if (isChipSelected) colors.tint else colors.borderPrimary,
+                                                KurozoraDimens.ShapeFull
+                                            )
+                                            .clickable {
+                                                haptics.tap()
+                                                selectedCategory = if (isChipSelected) null else category
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = parentalGuideCategoryIcon(category),
+                                            contentDescription = null,
+                                            tint = if (isChipSelected) colors.btnTintedText else catColor,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = category.displayName,
+                                            color = if (isChipSelected) colors.btnTintedText else colors.textPrimary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(KurozoraDimens.ShapeFull)
+                                                .background(
+                                                    if (isChipSelected) colors.btnTintedText.copy(alpha = 0.22f)
+                                                    else colors.bgTertiary
+                                                )
+                                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                                        ) {
+                                            Text(
+                                                text = "${entries.size}",
+                                                color = if (isChipSelected) colors.btnTintedText else colors.textSecondary,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Utility Row: Sort Selector + Global Spoiler Toggle
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(KurozoraDimens.ShapeFull)
+                                            .background(colors.bgSecondary)
+                                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeFull)
+                                            .clickable {
+                                                haptics.tap()
+                                                isSortMenuOpen = true
+                                            }
+                                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.SwapVert,
+                                            contentDescription = null,
+                                            tint = colors.tint,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = sortOrderLabel(sortOrder),
+                                            color = colors.textPrimary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+
+                                    DropdownMenu(
+                                        expanded = isSortMenuOpen,
+                                        onDismissRequest = { isSortMenuOpen = false },
+                                        containerColor = colors.bgSecondary
+                                    ) {
+                                        ParentsGuideSortOrder.entries.forEach { option ->
+                                            val isSelected = option == sortOrder
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = sortOrderLabel(option),
+                                                        color = if (isSelected) colors.tint else colors.textPrimary,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                    )
+                                                },
+                                                trailingIcon = if (isSelected) {
+                                                    {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Check,
+                                                            contentDescription = null,
+                                                            tint = colors.tint,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                } else null,
+                                                onClick = {
+                                                    isSortMenuOpen = false
+                                                    haptics.tap()
+                                                    sortOrder = option
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (hasAnySpoilers) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(KurozoraDimens.ShapeFull)
+                                            .background(
+                                                if (revealAllSpoilers) colors.tint.copy(alpha = 0.16f)
+                                                else colors.bgSecondary
+                                            )
+                                            .border(
+                                                1.dp,
+                                                if (revealAllSpoilers) colors.tint.copy(alpha = 0.5f)
+                                                else colors.borderPrimary,
+                                                KurozoraDimens.ShapeFull
+                                            )
+                                            .clickable {
+                                                haptics.tap()
+                                                revealAllSpoilers = !revealAllSpoilers
+                                                spoilerOverrides.clear()
+                                            }
+                                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (revealAllSpoilers) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                            contentDescription = null,
+                                            tint = if (revealAllSpoilers) colors.tint else colors.textSecondary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                if (revealAllSpoilers) R.string.pg_hide_spoilers else R.string.pg_show_spoilers
+                                            ),
+                                            color = if (revealAllSpoilers) colors.tint else colors.textSecondary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
@@ -610,7 +536,7 @@ fun ParentsGuideScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(52.dp)
                                     .clip(CircleShape)
                                     .background(colors.tint.copy(alpha = 0.16f)),
                                 contentAlignment = Alignment.Center
@@ -620,7 +546,7 @@ fun ParentsGuideScreen(
                                         ?: Icons.Outlined.Shield,
                                     contentDescription = null,
                                     tint = colors.tint,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(26.dp)
                                 )
                             }
                             Text(
@@ -667,11 +593,18 @@ fun ParentsGuideScreen(
                 } else {
                     visibleGroups.forEach { (category, entries) ->
                         val catStats = statsByCategory[category]
+                        val hasVotes = (catStats?.totalCount ?: 0) > 0
+                        val catColor = parentalGuideSeverityColor(
+                            rating = catStats?.averageRating ?: ParentalGuideRating.none,
+                            colors = colors,
+                            hasVotes = hasVotes
+                        )
+
                         item(key = "pg-cat-header-${category.name}") {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 4.dp),
+                                    .padding(top = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -682,16 +615,17 @@ fun ParentsGuideScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(28.dp)
+                                            .size(30.dp)
                                             .clip(KurozoraDimens.ShapeMd)
-                                            .background(colors.tint.copy(alpha = 0.16f)),
+                                            .background(catColor.copy(alpha = 0.16f))
+                                            .border(1.dp, catColor.copy(alpha = 0.35f), KurozoraDimens.ShapeMd),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = parentalGuideCategoryIcon(category),
                                             contentDescription = null,
-                                            tint = colors.tint,
-                                            modifier = Modifier.size(16.dp)
+                                            tint = catColor,
+                                            modifier = Modifier.size(17.dp)
                                         )
                                     }
                                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -742,10 +676,12 @@ fun ParentsGuideScreen(
                             items = entries,
                             key = { idx, entry -> "pg-entry-${category.name}-${entry.id}_$idx" }
                         ) { _, entry ->
+                            val isRevealed = spoilerOverrides[entry.id] ?: revealAllSpoilers
                             ParentalGuideEntryRow(
                                 entry = entry,
-                                isSpoilerRevealed = appState.showSpoilersByDefault || revealedSpoilers[entry.id] == true,
-                                onRevealSpoiler = { revealedSpoilers[entry.id] = true },
+                                isOwnEntry = isOwnEntry(entry),
+                                isSpoilerRevealed = isRevealed,
+                                onToggleSpoiler = { spoilerOverrides[entry.id] = !isRevealed },
                                 onVoteHelpful = {
                                     if (requireAuthOrNavigate("vote on Parents Guide entries")) {
                                         scope.launch {
@@ -760,6 +696,16 @@ fun ParentsGuideScreen(
                                             val err = viewModel.voteEntry(entry.id, false)
                                             if (err != null) appState.presentAlert("Vote Failed", err)
                                         }
+                                    }
+                                },
+                                onEditClick = {
+                                    if (requireAuthOrNavigate("edit a Parents Guide entry")) {
+                                        editingGuideEntry = entry
+                                    }
+                                },
+                                onDeleteClick = {
+                                    if (requireAuthOrNavigate("delete a Parents Guide entry")) {
+                                        deletingGuideEntry = entry
                                     }
                                 },
                                 onReportClick = {
@@ -783,6 +729,59 @@ fun ParentsGuideScreen(
                 }
             }
 
+            // Delete Confirmation Dialog
+            deletingGuideEntry?.let { entryToDelete ->
+                AlertDialog(
+                    onDismissRequest = { deletingGuideEntry = null },
+                    containerColor = colors.bgSecondary,
+                    title = {
+                        Text(
+                            text = stringResource(R.string.pg_delete_confirm_title),
+                            color = colors.textPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = stringResource(R.string.pg_delete_confirm_message),
+                            color = colors.textSecondary,
+                            fontSize = 13.sp
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                val id = entryToDelete.id
+                                deletingGuideEntry = null
+                                scope.launch {
+                                    val err = viewModel.deleteEntry(id)
+                                    if (err == null) {
+                                        topBannerState?.showSuccess(entryDeletedMessage, duration = 2.seconds)
+                                    } else {
+                                        appState.presentAlert("Delete Failed", err)
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_delete),
+                                color = colors.dangerRed,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { deletingGuideEntry = null }) {
+                            Text(
+                                text = stringResource(R.string.action_cancel),
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                )
+            }
+
+            // Report Modal
             reportingGuideEntry?.let { entry ->
                 ReportReviewModal(
                     authorDisplayName = entry.attributes.category.displayName,
@@ -806,9 +805,11 @@ fun ParentsGuideScreen(
                 )
             }
 
+            // Add Entry Modal (pre-selects currently filtered category if any)
             if (isAddGuideModalOpen) {
                 AddParentalGuideEntryModal(
                     targetTitle = current.entityTitle,
+                    initialCategory = selectedCategory,
                     onDismiss = { isAddGuideModalOpen = false },
                     onSubmit = { request ->
                         val err = viewModel.submitEntry(request)
@@ -822,336 +823,29 @@ fun ParentsGuideScreen(
                     }
                 )
             }
-        }
-    }
-}
 
-@Composable
-private fun ParentalGuideDistributionBar(
-    distribution: ParentalGuideStats.RatingDistribution,
-    green: Color,
-    orange: Color,
-    red: Color,
-    modifier: Modifier = Modifier,
-) {
-    val total = distribution.none + distribution.mild + distribution.moderate + distribution.severe
-    if (total <= 0) return
-
-    val segments = buildList {
-        if (distribution.none > 0) add(distribution.none.toFloat() to green)
-        if (distribution.mild > 0) add(distribution.mild.toFloat() to Color(0xFFFACC15))
-        if (distribution.moderate > 0) add(distribution.moderate.toFloat() to orange)
-        if (distribution.severe > 0) add(distribution.severe.toFloat() to red)
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(5.dp)
-            .clip(KurozoraDimens.ShapeFull),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        segments.forEach { (weight, segColor) ->
-            Box(
-                modifier = Modifier
-                    .weight(weight)
-                    .fillMaxHeight()
-                    .background(segColor)
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun ParentalGuideEntryRow(
-    entry: ParentalGuideEntry,
-    isSpoilerRevealed: Boolean,
-    onRevealSpoiler: () -> Unit,
-    onVoteHelpful: () -> Unit,
-    onVoteUnhelpful: () -> Unit,
-    onReportClick: () -> Unit,
-) {
-    val colors = LocalKurozoraColors.current
-    val haptics = rememberKurozoraHaptics()
-    val clipboardManager = LocalClipboardManager.current
-    val topBannerState = LocalTopBannerState.current
-    val attrs = entry.attributes
-    val severityColor = parentalGuideRatingColor(attrs.rating, colors.successGreen, colors.tint, colors.dangerRed)
-    val votedHelpful = attrs.isHelpful == true
-    val votedUnhelpful = attrs.isHelpful == false
-    var isMenuOpen by remember(entry.id) { mutableStateOf(false) }
-
-    val rawReason = attrs.reason?.takeIf { it.isNotBlank() }
-    val fallbackRatedText = stringResource(R.string.pg_rated_fmt, attrs.rating.displayName)
-    val copiedMessage = stringResource(R.string.pg_entry_copied)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(KurozoraDimens.ShapeLg)
-            .background(colors.bgSecondary)
-            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeLg)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .clip(KurozoraDimens.ShapeMd)
-                    .background(severityColor.copy(alpha = 0.2f))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = parentalGuideSeverityIcon(attrs.rating),
-                    contentDescription = null,
-                    tint = severityColor,
-                    modifier = Modifier.size(12.dp)
-                )
-                Text(
-                    text = attrs.rating.displayName,
-                    color = severityColor,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            attrs.frequency?.let { freq ->
-                Box(
-                    modifier = Modifier
-                        .clip(KurozoraDimens.ShapeMd)
-                        .background(colors.bgPrimary)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(freq.displayName, color = colors.textSecondary, fontSize = 11.sp)
-                }
-            }
-            attrs.depiction?.let { dep ->
-                Box(
-                    modifier = Modifier
-                        .clip(KurozoraDimens.ShapeMd)
-                        .background(colors.bgPrimary)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(dep.displayName, color = colors.textSecondary, fontSize = 11.sp)
-                }
-            }
-            if (attrs.isSpoiler && isSpoilerRevealed) {
-                Row(
-                    modifier = Modifier
-                        .clip(KurozoraDimens.ShapeMd)
-                        .background(colors.tint.copy(alpha = 0.14f))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Visibility,
-                        contentDescription = null,
-                        tint = colors.tint,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.pg_spoiler_badge),
-                        color = colors.tint,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        if (attrs.isSpoiler && !isSpoilerRevealed) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(KurozoraDimens.ShapeMd)
-                    .background(colors.bgPrimary)
-                    .border(1.dp, colors.tint.copy(alpha = 0.5f), KurozoraDimens.ShapeMd)
-                    .clickable {
-                        haptics.tap()
-                        onRevealSpoiler()
+            // Edit Own Entry Modal
+            editingGuideEntry?.let { entryToEdit ->
+                AddParentalGuideEntryModal(
+                    targetTitle = current.entityTitle,
+                    editingEntry = entryToEdit,
+                    onDismiss = { editingGuideEntry = null },
+                    onSubmit = { request ->
+                        val err = viewModel.updateEntry(entryToEdit.id, request)
+                        if (err == null) {
+                            topBannerState?.showSuccess(entryUpdatedMessage, duration = 2.seconds)
+                        }
+                        err
                     }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.VisibilityOff,
-                    contentDescription = null,
-                    tint = colors.tint,
-                    modifier = Modifier.size(18.dp)
                 )
-                Text(
-                    text = stringResource(R.string.pg_spoiler_tap_reveal),
-                    color = colors.tint,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        } else {
-            if (rawReason != null) {
-                val entryTranslation = rememberInlineTranslation(originalText = rawReason)
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = entryTranslation.displayedText,
-                        color = colors.textPrimary,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp
-                    )
-                    InlineTranslateActionRow(
-                        controller = entryTranslation,
-                        translateLabelRes = R.string.translate_entry,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            } else {
-                Text(
-                    text = fallbackRatedText,
-                    color = colors.textPrimary,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp
-                )
-            }
-        }
-
-        HorizontalDivider(color = colors.borderPrimary.copy(alpha = 0.5f))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50.dp))
-                        .background(if (votedHelpful) colors.tint.copy(alpha = 0.14f) else Color.Transparent)
-                        .clickable {
-                            haptics.confirm()
-                            onVoteHelpful()
-                        }
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = if (votedHelpful) Icons.Filled.ThumbUp else Icons.Outlined.ThumbUp,
-                        contentDescription = stringResource(R.string.review_helpful),
-                        tint = colors.tint,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "${attrs.helpfulCount}",
-                        color = if (votedHelpful) colors.tint else colors.textSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = if (votedHelpful) FontWeight.Bold else FontWeight.Medium
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50.dp))
-                        .background(if (votedUnhelpful) colors.tint.copy(alpha = 0.14f) else Color.Transparent)
-                        .clickable {
-                            haptics.tap()
-                            onVoteUnhelpful()
-                        }
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = if (votedUnhelpful) Icons.Filled.ThumbDown else Icons.Outlined.ThumbDown,
-                        contentDescription = stringResource(R.string.review_unhelpful),
-                        tint = colors.tint,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "${attrs.unhelpfulCount}",
-                        color = if (votedUnhelpful) colors.tint else colors.textSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = if (votedUnhelpful) FontWeight.Bold else FontWeight.Medium
-                    )
-                }
-            }
-
-            Box {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable {
-                            haptics.tap()
-                            isMenuOpen = true
-                        }
-                        .padding(6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreHoriz,
-                        contentDescription = stringResource(R.string.cd_more_options),
-                        tint = colors.textSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                DropdownMenu(
-                    expanded = isMenuOpen,
-                    onDismissRequest = { isMenuOpen = false },
-                    containerColor = colors.bgSecondary
-                ) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.action_copy),
-                                color = colors.textPrimary,
-                                fontSize = 13.sp
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.ContentCopy,
-                                contentDescription = null,
-                                tint = colors.textSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            isMenuOpen = false
-                            haptics.tap()
-                            clipboardManager.setText(AnnotatedString(rawReason ?: fallbackRatedText))
-                            topBannerState?.showSuccess(copiedMessage, duration = 2.seconds)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.action_report),
-                                color = colors.dangerRed,
-                                fontSize = 13.sp
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Flag,
-                                contentDescription = null,
-                                tint = colors.dangerRed,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            isMenuOpen = false
-                            haptics.tap()
-                            onReportClick()
-                        }
-                    )
-                }
             }
         }
     }
+}
+
+@Composable
+private fun sortOrderLabel(sortOrder: ParentsGuideSortOrder): String = when (sortOrder) {
+    ParentsGuideSortOrder.MOST_HELPFUL -> stringResource(R.string.pg_sort_helpful)
+    ParentsGuideSortOrder.NEWEST -> stringResource(R.string.pg_sort_newest)
+    ParentsGuideSortOrder.HIGHEST_SEVERITY -> stringResource(R.string.pg_sort_severity)
 }

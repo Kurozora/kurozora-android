@@ -17,6 +17,13 @@ import kurozorakit.data.models.parentalguide.ParentalGuideResponseData
 import kurozorakit.data.models.parentalguide.request.ParentalGuideEntryRequest
 import kurozorakit.shared.Result
 
+private data class EntityMeta(
+    val title: String,
+    val tvRatingName: String,
+    val tvRatingDescription: String,
+    val posterUrl: String?,
+)
+
 sealed interface ParentsGuideUiState {
     data object Loading : ParentsGuideUiState
     data class Error(val message: String) : ParentsGuideUiState
@@ -25,6 +32,8 @@ sealed interface ParentsGuideUiState {
         val entityId: String,
         val entityTitle: String,
         val tvRating: String,
+        val tvRatingDescription: String = "",
+        val posterUrl: String? = null,
         val parentalGuide: ParentalGuideResponseData,
         val revision: Long = 0L,
     ) : ParentsGuideUiState
@@ -58,25 +67,22 @@ class ParentsGuideViewModel(
             _state.value = ParentsGuideUiState.Loading
 
             val pgDeferred = async { fetchParentalGuide(kind, entityId) }
-            val needsEntityMeta = initialTitle.isNullOrBlank() || initialTvRating.isNullOrBlank()
-            val metaDeferred = if (needsEntityMeta) {
-                async { fetchEntityMeta(kind, entityId) }
-            } else {
-                null
-            }
+            val metaDeferred = async { fetchEntityMeta(kind, entityId) }
 
             val pgRes = pgDeferred.await()
-            val fetchedMeta = metaDeferred?.await()
+            val fetchedMeta = metaDeferred.await()
 
             val resolvedTitle = initialTitle?.takeIf { it.isNotBlank() }
-                ?: fetchedMeta?.first?.takeIf { it.isNotBlank() }
+                ?: fetchedMeta?.title?.takeIf { it.isNotBlank() }
                 ?: when (kind) {
                     KKLibrary.Kind.SHOWS -> "Anime #$entityId"
                     KKLibrary.Kind.LITERATURES -> "Manga #$entityId"
                     KKLibrary.Kind.GAMES -> "Game #$entityId"
                 }
             val resolvedRating = initialTvRating?.takeIf { it.isNotBlank() }
-                ?: fetchedMeta?.second.orEmpty()
+                ?: fetchedMeta?.tvRatingName.orEmpty()
+            val resolvedRatingDesc = fetchedMeta?.tvRatingDescription?.takeIf { it.isNotBlank() }
+                ?: fallbackTvRatingDescription(resolvedRating)
 
             when (pgRes) {
                 is Result.Success -> {
@@ -85,6 +91,8 @@ class ParentsGuideViewModel(
                         entityId = entityId,
                         entityTitle = resolvedTitle,
                         tvRating = resolvedRating,
+                        tvRatingDescription = resolvedRatingDesc,
+                        posterUrl = fetchedMeta?.posterUrl,
                         parentalGuide = pgRes.data.data,
                     )
                 }
@@ -158,23 +166,63 @@ class ParentsGuideViewModel(
 
         return when (submitRes) {
             is Result.Success -> {
-                val refreshed = fetchParentalGuide(current.kind, current.entityId)
-                if (refreshed is Result.Success) {
-                    _state.update { state ->
-                        if (state is ParentsGuideUiState.Success &&
-                            state.kind == current.kind &&
-                            state.entityId == current.entityId
-                        ) {
-                            state.copy(
-                                parentalGuide = refreshed.data.data,
-                                revision = state.revision + 1L,
-                            )
-                        } else state
-                    }
-                }
+                refreshGuide(current.kind, current.entityId)
                 null
             }
             is Result.Error -> ErrorMessageProvider.getMessage(submitRes.error)
+        }
+    }
+
+    suspend fun updateEntry(entryId: String, request: ParentalGuideEntryRequest): String? {
+        val current = _state.value as? ParentsGuideUiState.Success ?: return "Parents Guide not loaded."
+        return when (val res = kurozoraKit.parentalGuide().updateEntry(entryId, request)) {
+            is Result.Success -> {
+                refreshGuide(current.kind, current.entityId)
+                null
+            }
+            is Result.Error -> ErrorMessageProvider.getMessage(res.error)
+        }
+    }
+
+    suspend fun deleteEntry(entryId: String): String? {
+        val current = _state.value as? ParentsGuideUiState.Success ?: return "Parents Guide not loaded."
+        return when (val res = kurozoraKit.parentalGuide().deleteEntry(entryId)) {
+            is Result.Success -> {
+                // Optimistically remove immediately, then refresh stats from server
+                _state.update { state ->
+                    if (state is ParentsGuideUiState.Success &&
+                        state.kind == current.kind &&
+                        state.entityId == current.entityId
+                    ) {
+                        state.copy(
+                            parentalGuide = state.parentalGuide.copy(
+                                entries = state.parentalGuide.entries.filterNot { it.id == entryId }
+                            ),
+                            revision = state.revision + 1L,
+                        )
+                    } else state
+                }
+                refreshGuide(current.kind, current.entityId)
+                null
+            }
+            is Result.Error -> ErrorMessageProvider.getMessage(res.error)
+        }
+    }
+
+    private suspend fun refreshGuide(kind: KKLibrary.Kind, entityId: String) {
+        val refreshed = fetchParentalGuide(kind, entityId)
+        if (refreshed is Result.Success) {
+            _state.update { state ->
+                if (state is ParentsGuideUiState.Success &&
+                    state.kind == kind &&
+                    state.entityId == entityId
+                ) {
+                    state.copy(
+                        parentalGuide = refreshed.data.data,
+                        revision = state.revision + 1L,
+                    )
+                } else state
+            }
         }
     }
 
@@ -184,22 +232,43 @@ class ParentsGuideViewModel(
         KKLibrary.Kind.GAMES -> kurozoraKit.parentalGuide().getGameParentalGuide(entityId)
     }
 
-    private suspend fun fetchEntityMeta(kind: KKLibrary.Kind, entityId: String): Pair<String, String>? {
+    private suspend fun fetchEntityMeta(kind: KKLibrary.Kind, entityId: String): EntityMeta? {
         return when (kind) {
             KKLibrary.Kind.SHOWS -> {
                 (kurozoraKit.show().getShow(entityId) as? Result.Success)
                     ?.data?.data?.firstOrNull()
-                    ?.let { it.attributes.title to it.attributes.tvRating.name }
+                    ?.let {
+                        EntityMeta(
+                            title = it.attributes.title,
+                            tvRatingName = it.attributes.tvRating.name,
+                            tvRatingDescription = it.attributes.tvRating.description,
+                            posterUrl = it.attributes.poster?.url,
+                        )
+                    }
             }
             KKLibrary.Kind.LITERATURES -> {
                 (kurozoraKit.literature().getLiterature(entityId) as? Result.Success)
                     ?.data?.data?.firstOrNull()
-                    ?.let { it.attributes.title to it.attributes.tvRating.name }
+                    ?.let {
+                        EntityMeta(
+                            title = it.attributes.title,
+                            tvRatingName = it.attributes.tvRating.name,
+                            tvRatingDescription = it.attributes.tvRating.description,
+                            posterUrl = it.attributes.poster?.url,
+                        )
+                    }
             }
             KKLibrary.Kind.GAMES -> {
                 (kurozoraKit.game().getGame(entityId) as? Result.Success)
                     ?.data?.data?.firstOrNull()
-                    ?.let { it.attributes.title to it.attributes.tvRating.name }
+                    ?.let {
+                        EntityMeta(
+                            title = it.attributes.title,
+                            tvRatingName = it.attributes.tvRating.name,
+                            tvRatingDescription = it.attributes.tvRating.description,
+                            posterUrl = it.attributes.poster?.url,
+                        )
+                    }
             }
         }
     }
