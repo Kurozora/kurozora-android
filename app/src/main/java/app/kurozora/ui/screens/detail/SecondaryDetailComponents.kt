@@ -42,6 +42,7 @@ import app.kurozora.ui.components.cards.RatingsAndReviewsCard
 import app.kurozora.ui.R
 import app.kurozora.ui.components.LocalTopBannerState
 import app.kurozora.ui.components.cards.ReviewCard
+import app.kurozora.ui.components.cards.ReviewExpandMode
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
@@ -196,7 +197,7 @@ fun SecondaryDetailReviewsSection(
                             isSpoilerDismissed = appState.showSpoilersByDefault || appState.dismissedSpoilers[rev.id] == true,
                             onDismissSpoiler = { appState.dismissedSpoilers[rev.id] = true },
                             isOwnReview = isOwn,
-                            maxBodyLines = 5,
+                            expandMode = ReviewExpandMode.BottomSheet,
                             onAuthorClick = { id -> if (id.isNotBlank()) appState.navigate("/profile/$id") },
                             onVoteHelpful = {
                                 if (appState.isAuthenticated || appState.isMockKitMode) {

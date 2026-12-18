@@ -79,6 +79,7 @@ import app.kurozora.ui.components.cards.PersonCard
 import app.kurozora.ui.components.cards.RatingsAndReviewsCard
 import app.kurozora.ui.components.LocalTopBannerState
 import app.kurozora.ui.components.cards.ReviewCard
+import app.kurozora.ui.components.cards.ReviewExpandMode
 import app.kurozora.ui.components.cards.SeasonCard
 import app.kurozora.ui.components.cards.SongCard
 import app.kurozora.ui.components.cards.StudioCard
@@ -784,7 +785,7 @@ fun DetailContent(
                             onDismissSpoiler = { appState.dismissedSpoilers[rev.id] = true },
                             onAuthorClick = { id -> appState.navigate("/profile/$id") },
                             isOwnReview = isOwn,
-                            maxBodyLines = 5,
+                            expandMode = ReviewExpandMode.BottomSheet,
                             onVoteHelpful = {
                                 if (requireAuthOrNavigate("vote on reviews")) {
                                     scope.launch {
