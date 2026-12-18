@@ -148,6 +148,7 @@
     <string name="detail_play_trailer">予告編を再生</string>
     <string name="detail_parents_guide">ペアレンタルガイド</string>
     <string name="detail_up_next">次のエピソード</string>
+    <string name="detail_previous_episode">前のエピソード</string>
     <string name="detail_more_episodes">その他のエピソード</string>
     <string name="detail_no_synopsis">あらすじはまだありません。</string>
     <string name="detail_add_to_library">ライブラリに追加</string>
@@ -668,6 +669,8 @@
     <string name="detail_stat_reviews_fmt">%1$s 件のレビュー</string>
     <string name="detail_stat_season">シーズン</string>
     <string name="detail_stat_chart">チャート</string>
+    <string name="detail_stat_previous">前へ</string>
+    <string name="detail_stat_next">次へ</string>
     <string name="detail_stat_rated">レーティング</string>
     <string name="detail_stat_studio">スタジオ</string>
     <string name="detail_stat_country">国</string>

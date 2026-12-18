@@ -411,4 +411,182 @@ class Phase5SecondaryDetailsTest {
         }
         assertFalse(listVm.state.value.hasMore)
     }
+
+    @Test
+    fun episodeDetailViewModelHydratesPreviousAndNextWithoutFallingBackToSuggestions() = runBlocking {
+        val prevEp = Episode(
+            id = "ep-prev-1",
+            attributes = Episode.Attributes(number = 1, numberTotal = 1, seasonNumber = 1, title = "Episode 1", showTitle = "FMAB")
+        )
+        val currEp = Episode(
+            id = "ep-curr-2",
+            attributes = Episode.Attributes(
+                number = 2,
+                numberTotal = 2,
+                seasonNumber = 1,
+                title = "Episode 2",
+                previousEpisodeTitle = "Episode 1",
+                nextEpisodeTitle = "Episode 3",
+                showTitle = "FMAB",
+            ),
+            relationships = Episode.Relationships(
+                previousEpisodes = EpisodeIdentityResponse(data = listOf(EpisodeIdentity(id = prevEp.id))),
+                nextEpisodes = EpisodeIdentityResponse(data = listOf(EpisodeIdentity(id = "ep-next-3"))),
+            )
+        )
+        val nextEp = Episode(
+            id = "ep-next-3",
+            attributes = Episode.Attributes(number = 3, numberTotal = 3, seasonNumber = 1, title = "Episode 3", showTitle = "FMAB")
+        )
+        val finaleEp = Episode(
+            id = "ep-finale-64",
+            attributes = Episode.Attributes(
+                number = 64,
+                numberTotal = 64,
+                seasonNumber = 1,
+                title = "Journey's End",
+                previousEpisodeTitle = "The Other Side of the Gateway",
+                nextEpisodeTitle = null,
+                showTitle = "FMAB",
+                isFinale = true,
+            ),
+            relationships = Episode.Relationships(
+                previousEpisodes = EpisodeIdentityResponse(data = listOf(EpisodeIdentity(id = prevEp.id))),
+                nextEpisodes = EpisodeIdentityResponse(data = emptyList()),
+            )
+        )
+        val unrelatedSuggestion = Episode(
+            id = "ep-other-show-2",
+            attributes = Episode.Attributes(number = 2, numberTotal = 2, seasonNumber = 1, title = "Episode 2", showTitle = "Berserk (2016)")
+        )
+
+        val allEpisodesById = mapOf(
+            prevEp.id to prevEp,
+            currEp.id to currEp,
+            nextEp.id to nextEp,
+            finaleEp.id to finaleEp,
+            unrelatedSuggestion.id to unrelatedSuggestion,
+        )
+
+        val kit = KurozoraKit.mock {
+            latencyMs = 0L
+            jitterMs = 0L
+            requireAuthForMeEndpoints = false
+            onRoute("episodes/${currEp.id}/suggestions") { _, _ ->
+                MockRouteResponse(
+                    200,
+                    json.encodeToString(
+                        EpisodeIdentityResponse(
+                            data = listOf(
+                                EpisodeIdentity(id = nextEp.id),
+                                EpisodeIdentity(id = prevEp.id),
+                                EpisodeIdentity(id = unrelatedSuggestion.id),
+                            )
+                        )
+                    )
+                )
+            }
+            onRoute("episodes/${finaleEp.id}/suggestions") { _, _ ->
+                MockRouteResponse(
+                    200,
+                    json.encodeToString(
+                        EpisodeIdentityResponse(data = listOf(EpisodeIdentity(id = unrelatedSuggestion.id)))
+                    )
+                )
+            }
+            onRoute("episodes/${currEp.id}/reviews") { _, _ ->
+                MockRouteResponse(200, json.encodeToString(ReviewResponse(data = emptyList())))
+            }
+            onRoute("episodes/${finaleEp.id}/reviews") { _, _ ->
+                MockRouteResponse(200, json.encodeToString(ReviewResponse(data = emptyList())))
+            }
+            onRoute("episodes/${currEp.id}") { _, _ ->
+                MockRouteResponse(200, json.encodeToString(EpisodeResponse(data = listOf(currEp))))
+            }
+            onRoute("episodes/${finaleEp.id}") { _, _ ->
+                MockRouteResponse(200, json.encodeToString(EpisodeResponse(data = listOf(finaleEp))))
+            }
+            onRoute("episodes") { ctx, _ ->
+                val rawIds = ctx.queryParameters["ids"] ?: ctx.queryParameters["ids[]"] ?: ""
+                val ids = rawIds.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                val matched = ids.mapNotNull { allEpisodesById[it] }
+                MockRouteResponse(200, json.encodeToString(EpisodeResponse(data = matched)))
+            }
+        }
+
+        // 1. Middle episode hydrates both previousEpisode and upNext and excludes them from suggestions
+        val middleVm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+        middleVm.fetchEpisodeDetails(currEp.id)
+        awaitUntil { middleVm.state.value.previousEpisode != null && middleVm.state.value.upNext != null }
+        assertEquals(prevEp.id, middleVm.state.value.previousEpisode?.id)
+        assertEquals(nextEp.id, middleVm.state.value.upNext?.id)
+        assertEquals(listOf(unrelatedSuggestion.id), middleVm.state.value.suggestions.map { it.id })
+
+        // 2. Finale with empty nextEpisodes must keep upNext == null (never fall back to unrelated suggestions)
+        val finaleVm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+        finaleVm.fetchEpisodeDetails(finaleEp.id)
+        awaitUntil { finaleVm.state.value.previousEpisode != null && finaleVm.state.value.suggestions.isNotEmpty() }
+        assertEquals(prevEp.id, finaleVm.state.value.previousEpisode?.id)
+        assertNull(finaleVm.state.value.upNext)
+        assertEquals(listOf(unrelatedSuggestion.id), finaleVm.state.value.suggestions.map { it.id })
+    }
+
+    @Test
+    fun episodeDetailViewModelTogglesPreviousEpisodeWatchedWithRollbackOnError() = runBlocking {
+        val prevEp = Episode(
+            id = "ep-prev-watch",
+            attributes = Episode.Attributes(number = 1, numberTotal = 1, seasonNumber = 1, title = "Episode 1", showTitle = "FMAB")
+                .updated(WatchStatus.notWatched)
+        )
+        val currEp = Episode(
+            id = "ep-curr-watch",
+            attributes = Episode.Attributes(number = 2, numberTotal = 2, seasonNumber = 1, title = "Episode 2", showTitle = "FMAB"),
+            relationships = Episode.Relationships(
+                previousEpisodes = EpisodeIdentityResponse(data = listOf(EpisodeIdentity(id = prevEp.id))),
+                nextEpisodes = EpisodeIdentityResponse(data = emptyList()),
+            )
+        )
+        var failNextWatchCall = false
+        val kit = KurozoraKit.mock {
+            latencyMs = 0L
+            jitterMs = 0L
+            requireAuthForMeEndpoints = false
+            onRoute("episodes/${currEp.id}/suggestions") { _, _ ->
+                MockRouteResponse(200, json.encodeToString(EpisodeIdentityResponse(data = emptyList())))
+            }
+            onRoute("episodes/${currEp.id}/reviews") { _, _ ->
+                MockRouteResponse(200, json.encodeToString(ReviewResponse(data = emptyList())))
+            }
+            onRoute("episodes/${prevEp.id}/watched") { _, _ ->
+                if (failNextWatchCall) {
+                    MockRouteResponse(500, """{"errors":[{"status":500,"title":"Server Error","detail":"boom"}]}""")
+                } else {
+                    MockRouteResponse(200, """{"data":{"isWatched":true}}""")
+                }
+            }
+            onRoute("episodes/${currEp.id}") { _, _ ->
+                MockRouteResponse(200, json.encodeToString(EpisodeResponse(data = listOf(currEp))))
+            }
+            onRoute("episodes") { _, _ ->
+                MockRouteResponse(200, json.encodeToString(EpisodeResponse(data = listOf(prevEp))))
+            }
+        }
+
+        val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+        vm.fetchEpisodeDetails(currEp.id)
+        awaitUntil { vm.state.value.previousEpisode != null }
+
+        // Success toggle updates previousEpisode.watchStatus to watched
+        val (watchedAfter, err1) = vm.toggleSuggestionWatched(prevEp.id)
+        assertNull(err1)
+        assertEquals(true, watchedAfter)
+        assertEquals(WatchStatus.watched, vm.state.value.previousEpisode?.attributes?.watchStatus)
+
+        // Error toggle rolls previousEpisode.watchStatus back to watched
+        failNextWatchCall = true
+        val (watchedAfterErr, err2) = vm.toggleSuggestionWatched(prevEp.id)
+        assertNull(watchedAfterErr)
+        assertNotNull(err2)
+        assertEquals(WatchStatus.watched, vm.state.value.previousEpisode?.attributes?.watchStatus)
+    }
 }

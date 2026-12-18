@@ -148,6 +148,7 @@
     <string name="detail_play_trailer">Trailer abspielen</string>
     <string name="detail_parents_guide">Elternratgeber</string>
     <string name="detail_up_next">Als Nächstes</string>
+    <string name="detail_previous_episode">Vorherige Episode</string>
     <string name="detail_more_episodes">Weitere Episoden</string>
     <string name="detail_no_synopsis">Noch keine Beschreibung verfügbar.</string>
     <string name="detail_add_to_library">Zur Bibliothek</string>
@@ -677,6 +678,8 @@
     <string name="detail_stat_reviews_fmt">%1$s Rezensionen</string>
     <string name="detail_stat_season">Staffel</string>
     <string name="detail_stat_chart">Charts</string>
+    <string name="detail_stat_previous">Vorherige</string>
+    <string name="detail_stat_next">Nächste</string>
     <string name="detail_stat_rated">Freigabe</string>
     <string name="detail_stat_studio">Studio</string>
     <string name="detail_stat_country">Land</string>

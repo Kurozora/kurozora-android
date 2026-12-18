@@ -45,7 +45,7 @@ class EpisodeDetailViewModel(
             _state.update { it.copy(isLoading = true, errorMessage = null) }
             val epRes = kurozoraKit.episode().getEpisode(
                 episodeId = episodeId,
-                relationships = listOf("show", "season", "previous-episodes", "next-episodes")
+                relationships = listOf("show", "season", "previousEpisodes", "nextEpisodes")
             )
             val sdkEp = when (epRes) {
                 is Result.Success -> epRes.data.data.firstOrNull()
@@ -61,8 +61,15 @@ class EpisodeDetailViewModel(
                 return@launch
             }
 
+            val isDifferentEpisode = lastRequestedId != null && lastRequestedId != episodeId
             lastRequestedId = episodeId
-            _state.update { it.copy(episode = sdkEp, isLoading = false, errorMessage = null) }
+            _state.update { current ->
+                if (isDifferentEpisode) {
+                    EpisodeDetailState(episode = sdkEp, isLoading = false, errorMessage = null)
+                } else {
+                    current.copy(episode = sdkEp, isLoading = false, errorMessage = null)
+                }
+            }
 
             val parentShowId = sdkEp.relationships?.shows?.data?.firstOrNull()?.id
             val parentShowD = parentShowId?.let { id ->
@@ -75,13 +82,13 @@ class EpisodeDetailViewModel(
             val suggestionsD = async { kurozoraKit.episode().getEpisodeSuggestions(sdkEp.id, limit = 12) }
             val reviewsD = async { kurozoraKit.episode().getEpisodeReviews(sdkEp.id, limit = 15) }
 
-            val nextRelId = sdkEp.relationships?.nextEpisodes?.data?.firstOrNull()?.id
-            val prevRelId = sdkEp.relationships?.previousEpisodes?.data?.firstOrNull()?.id
+            val nextRelId = sdkEp.relationships?.nextEpisodes?.data?.firstOrNull()?.id?.takeIf { it.isNotBlank() }
+            val prevRelId = sdkEp.relationships?.previousEpisodes?.data?.firstOrNull()?.id?.takeIf { it.isNotBlank() }
             val sugIds = (suggestionsD.await() as? Result.Success)?.data?.data?.map { it.id }.orEmpty().take(12)
 
             val allIdsToFetch = buildList {
-                if (!nextRelId.isNullOrBlank()) add(nextRelId)
-                if (!prevRelId.isNullOrBlank()) add(prevRelId)
+                if (nextRelId != null) add(nextRelId)
+                if (prevRelId != null) add(prevRelId)
                 addAll(sugIds)
             }.distinct()
 
@@ -89,9 +96,10 @@ class EpisodeDetailViewModel(
                 itemBatchFetcher.fetchTyped<Episode>(ItemType.Episode, allIdsToFetch)
             } else emptyMap()
 
-            val suggestions = sugIds.mapNotNull { epMap[it] }.filter { it.id != sdkEp.id }
-            val upNext = nextRelId?.let { epMap[it] } ?: suggestions.firstOrNull()
+            val upNext = nextRelId?.let { epMap[it] }
             val prevEpisode = prevRelId?.let { epMap[it] }
+            val suggestions = sugIds.mapNotNull { epMap[it] }
+                .filter { it.id != sdkEp.id && it.id != upNext?.id && it.id != prevEpisode?.id }
             val parentShow = parentShowD?.await()
 
             val reviewsRes = reviewsD.await()
@@ -166,6 +174,7 @@ class EpisodeDetailViewModel(
     suspend fun toggleSuggestionWatched(episodeId: String): Pair<Boolean?, String?> {
         val prevState = _state.value
         val existingTarget = prevState.upNext?.takeIf { it.id == episodeId }
+            ?: prevState.previousEpisode?.takeIf { it.id == episodeId }
             ?: prevState.suggestions.firstOrNull { it.id == episodeId }
         val optimisticStatus = existingTarget?.let {
             if (it.attributes.watchStatus == WatchStatus.watched) WatchStatus.notWatched else WatchStatus.watched
@@ -175,6 +184,9 @@ class EpisodeDetailViewModel(
             _state.update { current ->
                 current.copy(
                     upNext = current.upNext?.let {
+                        if (it.id == episodeId) it.copy(attributes = it.attributes.updated(optimisticStatus)) else it
+                    },
+                    previousEpisode = current.previousEpisode?.let {
                         if (it.id == episodeId) it.copy(attributes = it.attributes.updated(optimisticStatus)) else it
                     },
                     suggestions = current.suggestions.map {
@@ -193,6 +205,9 @@ class EpisodeDetailViewModel(
                         upNext = current.upNext?.let {
                             if (it.id == episodeId) it.copy(attributes = it.attributes.updated(confirmed)) else it
                         },
+                        previousEpisode = current.previousEpisode?.let {
+                            if (it.id == episodeId) it.copy(attributes = it.attributes.updated(confirmed)) else it
+                        },
                         suggestions = current.suggestions.map {
                             if (it.id == episodeId) it.copy(attributes = it.attributes.updated(confirmed)) else it
                         }
@@ -207,6 +222,7 @@ class EpisodeDetailViewModel(
                     _state.update { current ->
                         current.copy(
                             upNext = prevState.upNext,
+                            previousEpisode = prevState.previousEpisode,
                             suggestions = prevState.suggestions,
                         )
                     }

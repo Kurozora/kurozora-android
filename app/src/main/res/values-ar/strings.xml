@@ -148,6 +148,7 @@
     <string name="detail_play_trailer">تشغيل العرض الدعائي</string>
     <string name="detail_parents_guide">دليل الوالدين</string>
     <string name="detail_up_next">التالي</string>
+    <string name="detail_previous_episode">الحلقة السابقة</string>
     <string name="detail_more_episodes">المزيد من الحلقات</string>
     <string name="detail_no_synopsis">لا توجد قصة متاحة حالياً.</string>
     <string name="detail_add_to_library">إضافة إلى المكتبة</string>
@@ -713,6 +714,8 @@
     <string name="detail_stat_reviews_fmt">%1$s مراجعة</string>
     <string name="detail_stat_season">الموسم</string>
     <string name="detail_stat_chart">التصنيف</string>
+    <string name="detail_stat_previous">السابق</string>
+    <string name="detail_stat_next">التالي</string>
     <string name="detail_stat_rated">الفئة</string>
     <string name="detail_stat_studio">الاستوديو</string>
     <string name="detail_stat_country">الدولة</string>

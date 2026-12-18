@@ -148,6 +148,7 @@
     <string name="detail_play_trailer">Fragmanı Oynat</string>
     <string name="detail_parents_guide">Ebeveyn Rehberi</string>
     <string name="detail_up_next">Sıradaki</string>
+    <string name="detail_previous_episode">Önceki Bölüm</string>
     <string name="detail_more_episodes">Diğer Bölümler</string>
     <string name="detail_no_synopsis">Henüz özet bulunmuyor.</string>
     <string name="detail_add_to_library">Kütüphaneye Ekle</string>
@@ -677,6 +678,8 @@
     <string name="detail_stat_reviews_fmt">%1$s İnceleme</string>
     <string name="detail_stat_season">Sezon</string>
     <string name="detail_stat_chart">Liste</string>
+    <string name="detail_stat_previous">Önceki</string>
+    <string name="detail_stat_next">Sonraki</string>
     <string name="detail_stat_rated">Derece</string>
     <string name="detail_stat_studio">Stüdyo</string>
     <string name="detail_stat_country">Ülke</string>

@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -128,7 +129,10 @@ fun EpisodeDetailScreen(
     val attrs = episode.attributes
     val watched = appState.watchedEpisodes[episode.id] ?: (attrs.watchStatus == WatchStatus.watched)
     val upNext = state.upNext
-    val moreSuggestions = state.suggestions.filter { it.id != upNext?.id }
+    val previousEpisode = state.previousEpisode
+    val previousRelId = episode.relationships?.previousEpisodes?.data?.firstOrNull()?.id?.takeIf { it.isNotBlank() }
+    val nextRelId = episode.relationships?.nextEpisodes?.data?.firstOrNull()?.id?.takeIf { it.isNotBlank() }
+    val moreSuggestions = state.suggestions.filter { it.id != upNext?.id && it.id != previousEpisode?.id }
     val score = attrs.stats?.ratingAverage ?: 0.0
     val ratingCount = attrs.stats?.ratingCount?.toInt() ?: 0
     val reviewsCount = state.reviews.size + appState.getSubmittedReviewsFor("episode", episode.id).size
@@ -148,6 +152,8 @@ fun EpisodeDetailScreen(
     val airDate = formatDisplayDate(attrs.startedAt ?: attrs.firstAired, locale) ?: "TBA"
     val reviewsStatLabel = stringResource(R.string.detail_stat_reviews_fmt, formatNumber(maxOf(ratingCount, reviewsCount), locale))
     val seasonStatLabel = stringResource(R.string.detail_stat_season)
+    val previousStatLabel = stringResource(R.string.detail_stat_previous)
+    val nextStatLabel = stringResource(R.string.detail_stat_next)
     val animeLabel = stringResource(R.string.nav_anime)
     val signInRequiredTitle = stringResource(R.string.auth_sign_in_required)
 
@@ -193,43 +199,99 @@ fun EpisodeDetailScreen(
         }
     }
 
-    val statsItems = remember(episode.id, score, ratingCount, reviewsCount, attrs.seasonNumber, seasonId, attrs.stats?.rankGlobal, upNext?.id, attrs.showTitle, showId, locale, reviewsStatLabel, seasonStatLabel, animeLabel) {
-        listOf(
-            DetailStatModel(
-                label = reviewsStatLabel,
-                value = if (score > 0.0) isolateLtr(String.format(locale, "%.1f", score)) else "NR",
-                iconKey = "review",
-                onClick = { appState.navigate("/episodes/${episode.id}/reviews") }
-            ),
-            DetailStatModel(
-                label = seasonStatLabel,
-                value = isolateLtr("#${attrs.seasonNumber}"),
-                iconKey = "season",
-                onClick = if (seasonId != null) {
-                    { appState.navigate("/seasons/$seasonId/episodes") }
-                } else null
-            ),
-            DetailStatModel(
-                label = "Episode Chart",
-                value = attrs.stats?.rankGlobal?.takeIf { it > 0 }?.let { isolateLtr("#$it") } ?: "Top",
-                iconKey = "chart",
-                onClick = { appState.navigate("/charts/episodes") }
-            ),
-            DetailStatModel(
-                label = "Next",
-                value = if (upNext != null) "Episode ${upNext.attributes.number}" else "—",
-                iconKey = "next",
-                onClick = upNext?.let { next -> { appState.navigate("/episodes/${next.id}") } }
-            ),
-            DetailStatModel(
-                label = animeLabel,
-                value = attrs.showTitle.ifBlank { animeLabel },
-                iconKey = "anime",
-                onClick = if (showId != null) {
-                    { appState.navigate("/anime/$showId") }
-                } else null
-            ),
-        )
+    val statsItems = remember(
+        episode.id,
+        score,
+        ratingCount,
+        reviewsCount,
+        attrs.seasonNumber,
+        seasonId,
+        attrs.stats?.rankGlobal,
+        previousRelId,
+        previousEpisode?.id,
+        previousEpisode?.attributes?.numberTotal,
+        previousEpisode?.attributes?.number,
+        attrs.previousEpisodeTitle,
+        nextRelId,
+        upNext?.id,
+        upNext?.attributes?.numberTotal,
+        upNext?.attributes?.number,
+        attrs.nextEpisodeTitle,
+        attrs.showTitle,
+        showId,
+        locale,
+        reviewsStatLabel,
+        seasonStatLabel,
+        previousStatLabel,
+        nextStatLabel,
+        animeLabel
+    ) {
+        buildList {
+            add(
+                DetailStatModel(
+                    label = reviewsStatLabel,
+                    value = if (score > 0.0) isolateLtr(String.format(locale, "%.1f", score)) else "NR",
+                    iconKey = "review",
+                    onClick = { appState.navigate("/episodes/${episode.id}/reviews") }
+                )
+            )
+            add(
+                DetailStatModel(
+                    label = seasonStatLabel,
+                    value = isolateLtr("#${attrs.seasonNumber}"),
+                    iconKey = "season",
+                    onClick = if (seasonId != null) {
+                        { appState.navigate("/seasons/$seasonId/episodes") }
+                    } else null
+                )
+            )
+            add(
+                DetailStatModel(
+                    label = "Episode Chart",
+                    value = attrs.stats?.rankGlobal?.takeIf { it > 0 }?.let { isolateLtr("#$it") } ?: "Top",
+                    iconKey = "chart",
+                    onClick = { appState.navigate("/charts/episodes") }
+                )
+            )
+            if (previousRelId != null) {
+                val prevValue = previousEpisode?.let { ep ->
+                    val epNum = ep.attributes.numberTotal.takeIf { it > 0 } ?: ep.attributes.number
+                    isolateLtr("Episode $epNum")
+                } ?: attrs.previousEpisodeTitle?.takeIf { it.isNotBlank() } ?: "—"
+                add(
+                    DetailStatModel(
+                        label = previousStatLabel,
+                        value = prevValue,
+                        iconKey = "previous",
+                        onClick = { appState.navigate("/episodes/$previousRelId") }
+                    )
+                )
+            }
+            if (nextRelId != null) {
+                val nextValue = upNext?.let { ep ->
+                    val epNum = ep.attributes.numberTotal.takeIf { it > 0 } ?: ep.attributes.number
+                    isolateLtr("Episode $epNum")
+                } ?: attrs.nextEpisodeTitle?.takeIf { it.isNotBlank() } ?: "—"
+                add(
+                    DetailStatModel(
+                        label = nextStatLabel,
+                        value = nextValue,
+                        iconKey = "next",
+                        onClick = { appState.navigate("/episodes/$nextRelId") }
+                    )
+                )
+            }
+            add(
+                DetailStatModel(
+                    label = animeLabel,
+                    value = attrs.showTitle.ifBlank { animeLabel },
+                    iconKey = "anime",
+                    onClick = if (showId != null) {
+                        { appState.navigate("/anime/$showId") }
+                    } else null
+                )
+            )
+        }
     }
 
     val infoCards = remember(episode.id, attrs, airDate, locale) {
@@ -672,50 +734,85 @@ private fun EpisodeUpNextSection(
     onToggleEpisodeWatched: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalKurozoraColors.current
     if (upNext == null && previousEpisode == null) return
 
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        upNext?.let { nextEp ->
-            Text(stringResource(R.string.detail_up_next), color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            val nextWatched = appState.watchedEpisodes[nextEp.id] ?: (nextEp.attributes.watchStatus == WatchStatus.watched)
-            EpisodeCard(
-                episode = nextEp,
-                isWatched = nextWatched,
-                onToggleWatched = { onToggleEpisodeWatched(nextEp.id) },
-                onClick = { appState.navigate("/episodes/${nextEp.id}") },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        previousEpisode?.let { prevEp ->
+    BoxWithConstraints(modifier = modifier) {
+        if (maxWidth >= 600.dp && previousEpisode != null && upNext != null) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(KurozoraDimens.ShapeLg)
-                    .background(colors.bgSecondary)
-                    .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeLg)
-                    .clickable { appState.navigate("/episodes/${prevEp.id}") }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(stringResource(R.string.episode_previous), color = colors.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = "Ep ${prevEp.attributes.number}: ${prevEp.attributes.title}",
-                        color = colors.textPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                EpisodeAdjacentCardBlock(
+                    sectionTitle = stringResource(R.string.detail_previous_episode),
+                    episode = previousEpisode,
+                    appState = appState,
+                    onToggleEpisodeWatched = onToggleEpisodeWatched,
+                    modifier = Modifier.weight(1f)
+                )
+                EpisodeAdjacentCardBlock(
+                    sectionTitle = stringResource(R.string.detail_up_next),
+                    episode = upNext,
+                    appState = appState,
+                    onToggleEpisodeWatched = onToggleEpisodeWatched,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                upNext?.let { nextEp ->
+                    EpisodeAdjacentCardBlock(
+                        sectionTitle = stringResource(R.string.detail_up_next),
+                        episode = nextEp,
+                        appState = appState,
+                        onToggleEpisodeWatched = onToggleEpisodeWatched,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-                Text(stringResource(R.string.action_open), color = colors.tint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                previousEpisode?.let { prevEp ->
+                    EpisodeAdjacentCardBlock(
+                        sectionTitle = stringResource(R.string.detail_previous_episode),
+                        episode = prevEp,
+                        appState = appState,
+                        onToggleEpisodeWatched = onToggleEpisodeWatched,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun EpisodeAdjacentCardBlock(
+    sectionTitle: String,
+    episode: Episode,
+    appState: KurozoraAppState,
+    onToggleEpisodeWatched: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalKurozoraColors.current
+    val isWatched = appState.watchedEpisodes[episode.id] ?: (episode.attributes.watchStatus == WatchStatus.watched)
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = sectionTitle,
+            color = colors.textPrimary,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold
+        )
+        EpisodeCard(
+            episode = episode,
+            isWatched = isWatched,
+            onToggleWatched = { onToggleEpisodeWatched(episode.id) },
+            onClick = { appState.navigate("/episodes/${episode.id}") },
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

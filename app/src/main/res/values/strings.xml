@@ -148,6 +148,7 @@
     <string name="detail_play_trailer">Play Trailer</string>
     <string name="detail_parents_guide">Parents Guide</string>
     <string name="detail_up_next">Up Next</string>
+    <string name="detail_previous_episode">Previous Episode</string>
     <string name="detail_more_episodes">More Episodes</string>
     <string name="detail_no_synopsis">No synopsis available yet.</string>
     <string name="detail_add_to_library">Add to Library</string>
@@ -677,6 +678,8 @@
     <string name="detail_stat_reviews_fmt">%1$s Reviews</string>
     <string name="detail_stat_season">Season</string>
     <string name="detail_stat_chart">Chart</string>
+    <string name="detail_stat_previous">Previous</string>
+    <string name="detail_stat_next">Next</string>
     <string name="detail_stat_rated">Rated</string>
     <string name="detail_stat_studio">Studio</string>
     <string name="detail_stat_country">Country</string>
