@@ -55,9 +55,9 @@ class PhaseW3KurozoraPlusTest {
 
         // Section 2: 3 official horizontal tier rows & pricing pills
         listOf(
-            "one_month.jpg",
-            "six_months.jpg",
-            "twelve_months.jpg",
+            "R.drawable.iap_one_month",
+            "R.drawable.iap_six_months",
+            "R.drawable.iap_twelve_months",
             "$3.99/1m",
             "$10.99/6m",
             "$17.99/1y",
@@ -139,6 +139,9 @@ class PhaseW3KurozoraPlusTest {
             .toSet()
 
         assertTrue("Expected at least 12 ic_app_* drawables", referencedDrawables.count { it.startsWith("ic_app_") } >= 12)
+        assertTrue("Expected iap_one_month", referencedDrawables.contains("iap_one_month"))
+        assertTrue("Expected iap_six_months", referencedDrawables.contains("iap_six_months"))
+        assertTrue("Expected iap_twelve_months", referencedDrawables.contains("iap_twelve_months"))
         assertTrue("Expected badge_sub_1_month", referencedDrawables.contains("badge_sub_1_month"))
         assertTrue("Expected badge_sub_9_months", referencedDrawables.contains("badge_sub_9_months"))
         assertTrue("Expected badge_sub_24_months", referencedDrawables.contains("badge_sub_24_months"))

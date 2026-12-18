@@ -68,9 +68,7 @@ private data class PlusSubscriptionTierRowData(
     val title: String,
     val subtitle: String,
     val pricePill: String,
-    val artworkUrl: String,
-    val fallbackLabel: String,
-    val fallbackGradient: List<Color>,
+    @param:DrawableRes val artworkRes: Int,
     val isBestValue: Boolean = false,
 )
 
@@ -148,25 +146,19 @@ fun KurozoraPlusScreen(
             title = stringResource(R.string.plus_tier_title_fmt, stringResource(R.string.plus_plan_1m)),
             subtitle = stringResource(R.string.plus_badge_1m),
             pricePill = "$3.99/1m",
-            artworkUrl = "$IAP_IMAGE_BASE/one_month.jpg",
-            fallbackLabel = "1M",
-            fallbackGradient = listOf(Color(0xFF3B82F6), Color(0xFF1E3A8A)),
+            artworkRes = R.drawable.iap_one_month,
         ),
         PlusSubscriptionTierRowData(
             title = stringResource(R.string.plus_tier_title_fmt, stringResource(R.string.plus_plan_6m)),
             subtitle = stringResource(R.string.plus_badge_6m),
             pricePill = "$10.99/6m",
-            artworkUrl = "$IAP_IMAGE_BASE/six_months.jpg",
-            fallbackLabel = "6M",
-            fallbackGradient = listOf(Color(0xFFEC4899), Color(0xFF7E22CE)),
+            artworkRes = R.drawable.iap_six_months,
         ),
         PlusSubscriptionTierRowData(
             title = stringResource(R.string.plus_tier_title_fmt, stringResource(R.string.plus_plan_12m)),
             subtitle = stringResource(R.string.plus_badge_12m),
             pricePill = "$17.99/1y",
-            artworkUrl = "$IAP_IMAGE_BASE/twelve_months.jpg",
-            fallbackLabel = "1Y",
-            fallbackGradient = listOf(Color(0xFFFF9300), Color(0xFFEA580C)),
+            artworkRes = R.drawable.iap_twelve_months,
             isBestValue = true,
         ),
     )
@@ -428,11 +420,9 @@ private fun PlusSubscriptionTierRow(
     tier: PlusSubscriptionTierRowData,
     onClick: () -> Unit,
 ) {
-    val context = LocalContext.current
     val colors = LocalKurozoraColors.current
     val rowShape = RoundedCornerShape(18.dp)
     val thumbShape = RoundedCornerShape(14.dp)
-    var thumbLoaded by remember(tier.artworkUrl) { mutableStateOf(false) }
 
     val rowBackground = if (tier.isBestValue) {
         Brush.linearGradient(
@@ -462,36 +452,16 @@ private fun PlusSubscriptionTierRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left 64x64 rounded artwork with rich gradient + duration fallback
-        Box(
+        // Left 64x64 rounded official subscription tier artwork (bundled locally)
+        Image(
+            painter = painterResource(tier.artworkRes),
+            contentDescription = tier.title,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(64.dp)
                 .clip(thumbShape)
-                .background(Brush.linearGradient(tier.fallbackGradient))
                 .border(1.dp, colors.borderPrimary, thumbShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (!thumbLoaded) {
-                Text(
-                    text = tier.fallbackLabel,
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.5.sp,
-                )
-            }
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(tier.artworkUrl)
-                    .crossfade(true)
-                    .build(),
-                contentDescription = tier.title,
-                contentScale = ContentScale.Crop,
-                onSuccess = { thumbLoaded = true },
-                onError = { thumbLoaded = false },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        )
 
         // Middle title & trial/savings subtitle
         Column(
