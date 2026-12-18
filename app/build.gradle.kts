@@ -6,6 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("com.google.devtools.ksp")
 }
 
 val localProps = Properties().apply {
@@ -166,6 +167,10 @@ composeCompiler {
     )
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     // KurozoraKit SDK (resolved from mavenLocal / Maven Central)
     implementation("app.kurozora:kurozorakit:2.0.0") {
@@ -215,6 +220,11 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.11.2")
     implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.glance:glance-material3:1.2.0")
+
+    // Room Local Database (KurozoraLocal)
+    implementation("androidx.room:room-runtime:2.8.4")
+    implementation("androidx.room:room-ktx:2.8.4")
+    ksp("androidx.room:room-compiler:2.8.4")
 
     // Crash Reporting (initialized conditionally when SENTRY_DSN is configured and user opted in)
     implementation("io.sentry:sentry-android:8.12.0")

@@ -27,6 +27,13 @@ data class LibraryState(
     val isRefreshing: Boolean = false,
     val actionError: String? = null,
     val isOffline: Boolean = false,
+    val isSyncingLocal: Boolean = false,
+    val pendingOutboxCount: Int = 0,
+    val lastSyncedAtEpoch: Long? = null,
+    val mediaTypeBreakdown: Map<String, Int> = emptyMap(),
+    val importProcessedCount: Int? = null,
+    val importTotalCount: Int? = null,
+    val isServingLocalStore: Boolean = false,
 ) {
     val isSearchActive: Boolean get() = query.isNotBlank()
     val shows: List<Show> get() = showsPage.items

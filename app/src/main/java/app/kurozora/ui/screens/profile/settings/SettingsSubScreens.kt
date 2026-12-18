@@ -97,6 +97,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -1839,6 +1840,9 @@ private fun DataStorageSettingsSubScreen(
         viewModel.refreshLocalDiagnostics()
     }
 
+    val librarySyncProgress by viewModel.librarySyncProgress.collectAsState()
+    val effectiveSyncing = state.isSyncingOfflineQueue || librarySyncProgress.isSyncing
+    val lastLibrarySyncedAtEpoch = librarySyncProgress.lastSyncedAtEpoch?.takeIf { it > 0L }
     val pendingActionsPlural = if (state.pendingOfflineActionsCount > 0) {
         pluralStringResource(R.plurals.plural_offline_actions, state.pendingOfflineActionsCount, state.pendingOfflineActionsCount)
     } else ""
@@ -1846,6 +1850,24 @@ private fun DataStorageSettingsSubScreen(
         stringResource(R.string.settings_offline_all_synced)
     } else {
         stringResource(R.string.settings_offline_tap_clear, pendingActionsPlural)
+    }
+    val lastSyncedLabel = lastLibrarySyncedAtEpoch?.let { epoch ->
+        val diffSec = ((System.currentTimeMillis() / 1000L) - epoch).coerceAtLeast(0L)
+        when {
+            diffSec < 60L -> stringResource(R.string.library_sync_status_synced_just_now)
+            diffSec < 3600L -> stringResource(
+                R.string.library_sync_status_synced_minutes_ago,
+                (diffSec / 60L).toInt().coerceAtLeast(1),
+            )
+            diffSec < 86_400L -> stringResource(
+                R.string.library_sync_status_synced_hours_ago,
+                (diffSec / 3600L).toInt().coerceAtLeast(1),
+            )
+            else -> stringResource(
+                R.string.library_sync_status_synced_days_ago,
+                (diffSec / 86_400L).toInt().coerceAtLeast(1),
+            )
+        }
     }
 
     val modelsEmptyLabel = stringResource(R.string.settings_translation_models_empty)
@@ -1926,13 +1948,18 @@ private fun DataStorageSettingsSubScreen(
                     key = SettingsPrefKeys.DATA_SYNC_OFFLINE_QUEUE,
                     title = stringResource(R.string.settings_sync_now),
                     subtitle = when {
-                        state.isSyncingOfflineQueue -> stringResource(R.string.settings_sync_now_syncing)
-                        state.pendingOfflineActionsCount == 0 -> stringResource(R.string.settings_sync_now_empty)
-                        !state.isOnline -> stringResource(R.string.settings_sync_now_offline, pendingActionsPlural)
-                        else -> stringResource(R.string.settings_sync_now_ready, pendingActionsPlural)
+                        effectiveSyncing -> stringResource(R.string.library_sync_status_syncing)
+                        !state.isOnline && state.pendingOfflineActionsCount > 0 ->
+                            stringResource(R.string.settings_sync_now_offline, pendingActionsPlural)
+                        !state.isOnline -> stringResource(R.string.library_sync_status_offline_cached)
+                        state.pendingOfflineActionsCount > 0 ->
+                            stringResource(R.string.settings_sync_now_ready, pendingActionsPlural)
+                        lastSyncedLabel != null -> lastSyncedLabel
+                        else -> stringResource(R.string.settings_sync_now_empty)
                     },
                     icon = Icons.Outlined.Sync,
-                    enabled = state.pendingOfflineActionsCount > 0 && state.isOnline && !state.isSyncingOfflineQueue,
+                    enabled = state.isOnline && !effectiveSyncing &&
+                        (state.pendingOfflineActionsCount > 0 || appState.isAuthenticated || appState.isMockKitMode),
                     onClick = { viewModel.syncOfflineQueueNow() },
                 ),
                 Preference.PreferenceItem.TextPreference(

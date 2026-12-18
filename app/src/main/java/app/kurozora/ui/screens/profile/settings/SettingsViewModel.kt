@@ -7,6 +7,11 @@ import androidx.lifecycle.viewModelScope
 import app.kurozora.core.diagnostics.KurozoraSentry
 import app.kurozora.core.i18n.AppLocaleManager
 import app.kurozora.core.items.ItemBatchFetcher
+import app.kurozora.core.local.outbox.LibraryOutbox
+import app.kurozora.core.local.store.LibraryStore
+import app.kurozora.core.local.sync.LibraryRealtimeBridge
+import app.kurozora.core.local.sync.LibrarySyncEngine
+import app.kurozora.core.local.sync.LibrarySyncProgressSnapshot
 import app.kurozora.core.logging.SanitizingMemoryBufferSink
 import app.kurozora.core.network.ConnectivityObserver
 import app.kurozora.core.network.ConnectivityStatus
@@ -76,10 +81,27 @@ class SettingsViewModel(
     private val offlineSyncCoordinator: OfflineSyncCoordinator? = null,
     private val connectivityObserver: ConnectivityObserver? = null,
     private val localSnapshotCache: LocalSnapshotCache? = null,
+    private val libraryStore: LibraryStore? = null,
+    private val libraryOutbox: LibraryOutbox? = null,
+    private val librarySyncEngine: LibrarySyncEngine? = null,
+    private val libraryRealtimeBridge: LibraryRealtimeBridge? = null,
 ) : ViewModel() {
 
     val kit: KurozoraKit
         get() = kurozoraKit
+
+    private val fallbackLibrarySyncProgress = MutableStateFlow(LibrarySyncProgressSnapshot())
+    val librarySyncProgress: StateFlow<LibrarySyncProgressSnapshot>
+        get() = librarySyncEngine?.progress ?: fallbackLibrarySyncProgress.asStateFlow()
+
+    @Volatile
+    private var legacyPendingCount: Int = offlineActionQueue?.pendingCount?.value ?: offlineActionQueue?.load()?.size ?: 0
+    @Volatile
+    private var localOutboxPendingCount: Int = librarySyncEngine?.progress?.value?.pendingOutboxCount ?: 0
+    @Volatile
+    private var isCoordinatorSyncing: Boolean = offlineSyncCoordinator?.isSyncing?.value ?: false
+    @Volatile
+    private var isEngineSyncing: Boolean = librarySyncEngine?.progress?.value?.isSyncing ?: false
 
     companion object {
         val LanguageOptions = listOf(
@@ -158,14 +180,44 @@ class SettingsViewModel(
         if (offlineActionQueue != null) {
             viewModelScope.launch {
                 offlineActionQueue.pendingCount.collect { count ->
-                    _state.update { it.copy(pendingOfflineActionsCount = count) }
+                    legacyPendingCount = count
+                    _state.update { it.copy(pendingOfflineActionsCount = legacyPendingCount + localOutboxPendingCount) }
                 }
             }
         }
         if (offlineSyncCoordinator != null) {
             viewModelScope.launch {
                 offlineSyncCoordinator.isSyncing.collect { syncing ->
-                    _state.update { it.copy(isSyncingOfflineQueue = syncing) }
+                    isCoordinatorSyncing = syncing
+                    _state.update { it.copy(isSyncingOfflineQueue = isCoordinatorSyncing || isEngineSyncing) }
+                }
+            }
+        }
+        if (librarySyncEngine != null) {
+            viewModelScope.launch {
+                librarySyncEngine.progress.collect { snap ->
+                    val currentAccount = activeAccountIdForLocal()
+                    if (snap.accountId == null || currentAccount == null || snap.accountId == currentAccount) {
+                        isEngineSyncing = snap.isSyncing
+                        localOutboxPendingCount = snap.pendingOutboxCount
+                        _state.update {
+                            it.copy(
+                                pendingOfflineActionsCount = legacyPendingCount + localOutboxPendingCount,
+                                isSyncingOfflineQueue = isCoordinatorSyncing || isEngineSyncing,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (libraryStore != null && libraryOutbox != null) {
+            viewModelScope.launch {
+                libraryStore.changeGeneration.drop(1).collect {
+                    val accountId = activeAccountIdForLocal() ?: return@collect
+                    localOutboxPendingCount = libraryOutbox.pendingCount(accountId)
+                    _state.update {
+                        it.copy(pendingOfflineActionsCount = legacyPendingCount + localOutboxPendingCount)
+                    }
                 }
             }
         }
@@ -180,16 +232,27 @@ class SettingsViewModel(
             viewModelScope.launch {
                 settingsManager.activeScope.drop(1).collect {
                     syncPreferencesFromSettings()
+                    val accountId = activeAccountIdForLocal()
+                    localOutboxPendingCount = if (accountId != null && libraryOutbox != null) {
+                        libraryOutbox.pendingCount(accountId)
+                    } else {
+                        0
+                    }
                     _state.update {
                         it.copy(
                             savedAccounts = accountManager?.getAllAccounts().orEmpty(),
                             activeAccountId = settingsManager.getActiveAccountId(),
+                            pendingOfflineActionsCount = legacyPendingCount + localOutboxPendingCount,
                         )
                     }
                 }
             }
         }
     }
+
+    private fun activeAccountIdForLocal(): String? =
+        accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
+            ?: if (kurozoraKit.mockState != null) "1001" else null
 
     private fun readRecentSearchCount(): Int {
         val raw = keyValueStore?.getStringOrNull(SearchViewModel.RECENT_SEARCHES_KEY) ?: return 0
@@ -201,16 +264,26 @@ class SettingsViewModel(
      * Refreshes on-device counters and local settings state (safe for both guests and authenticated users).
      */
     fun refreshLocalDiagnostics() {
+        legacyPendingCount = offlineActionQueue?.load()?.size ?: 0
         _state.update {
             it.copy(
                 savedAccounts = accountManager?.getAllAccounts().orEmpty(),
                 activeAccountId = accountManager?.activeAccount?.value?.id,
                 recentSearchCount = readRecentSearchCount(),
-                pendingOfflineActionsCount = offlineActionQueue?.load()?.size ?: 0,
+                pendingOfflineActionsCount = legacyPendingCount + localOutboxPendingCount,
                 sdkLogLevel = memoryBufferSink?.getMinLogLevel() ?: it.sdkLogLevel,
                 debugLogCount = memoryBufferSink?.snapshot()?.size ?: 0,
                 crashReportingEnabled = settingsManager?.isCrashReportingEnabled() ?: it.crashReportingEnabled,
             )
+        }
+        val accountId = activeAccountIdForLocal()
+        if (libraryOutbox != null && accountId != null) {
+            viewModelScope.launch {
+                localOutboxPendingCount = libraryOutbox.pendingCount(accountId)
+                _state.update {
+                    it.copy(pendingOfflineActionsCount = legacyPendingCount + localOutboxPendingCount)
+                }
+            }
         }
     }
 
@@ -975,10 +1048,17 @@ class SettingsViewModel(
             _state.update { it.copy(isDangerActionLoading = true, dangerActionError = null) }
             when (val res = kurozoraKit.user().clearMyLibrary(kind, cleanPassword)) {
                 is Result.Success -> {
+                    val accountId = activeAccountIdForLocal()
+                    if (accountId != null) {
+                        libraryStore?.clearKind(accountId, kind.value)
+                        libraryOutbox?.clearKind(accountId, kind.value)
+                        localOutboxPendingCount = libraryOutbox?.pendingCount(accountId) ?: 0
+                    }
                     _state.update {
                         it.copy(
                             isDangerActionLoading = false,
                             dangerActionError = null,
+                            pendingOfflineActionsCount = legacyPendingCount + localOutboxPendingCount,
                             statusBannerMessage = "$kindLabel library permanently cleared.",
                             statusBannerIsError = false,
                         )
@@ -1014,6 +1094,12 @@ class SettingsViewModel(
             _state.update { it.copy(isDangerActionLoading = true, dangerActionError = null) }
             when (val res = kurozoraKit.auth().deleteUser(cleanPassword)) {
                 is Result.Success -> {
+                    libraryRealtimeBridge?.stop()
+                    val accountId = activeAccountIdForLocal()
+                    if (accountId != null) {
+                        libraryStore?.clearAccount(accountId)
+                        libraryOutbox?.clearAccount(accountId)
+                    }
                     _state.update {
                         it.copy(
                             isDangerActionLoading = false,
@@ -1228,6 +1314,14 @@ class SettingsViewModel(
 
     fun clearOfflineQueue() {
         offlineActionQueue?.clear()
+        legacyPendingCount = 0
+        localOutboxPendingCount = 0
+        val accountId = activeAccountIdForLocal()
+        if (libraryOutbox != null && accountId != null) {
+            viewModelScope.launch {
+                libraryOutbox.clearAccount(accountId)
+            }
+        }
         _state.update {
             it.copy(
                 pendingOfflineActionsCount = 0,
@@ -1242,29 +1336,49 @@ class SettingsViewModel(
             setStatusBanner("You are offline. Reconnect to sync pending actions.", isError = true)
             return
         }
-        val pending = offlineActionQueue?.load()?.size ?: _state.value.pendingOfflineActionsCount
-        if (pending <= 0) {
+        val accountId = activeAccountIdForLocal()
+        val hasLibrarySyncEngine = librarySyncEngine != null && accountId != null && hasSession()
+        val legacyPending = offlineActionQueue?.load()?.size ?: 0
+        val totalPending = legacyPending + localOutboxPendingCount
+        if (!hasLibrarySyncEngine && totalPending <= 0) {
             setStatusBanner("All offline actions are already synced.", isError = false)
             return
         }
         val coordinator = offlineSyncCoordinator
-        if (coordinator == null) {
+        if (coordinator == null && !hasLibrarySyncEngine) {
             setStatusBanner("Offline sync service is unavailable.", isError = true)
             return
         }
         viewModelScope.launch {
             _state.update { it.copy(statusBannerMessage = null, statusBannerIsError = false) }
-            val synced = coordinator.requestSyncNow()
-            val remaining = offlineActionQueue?.load()?.size ?: 0
+            val legacySynced = coordinator?.requestSyncNow() ?: 0
+            val libResult = if (hasLibrarySyncEngine) {
+                librarySyncEngine!!.syncAll(accountId = accountId!!, forceOutbox = true)
+            } else {
+                null
+            }
+            val legacyRemaining = offlineActionQueue?.load()?.size ?: 0
+            val localRemaining = libResult?.remainingOutboxCount
+                ?: if (libraryOutbox != null && accountId != null) libraryOutbox.pendingCount(accountId) else 0
+            legacyPendingCount = legacyRemaining
+            localOutboxPendingCount = localRemaining
+            val synced = legacySynced + (libResult?.sentOutboxCount ?: 0)
+            val remaining = legacyRemaining + localRemaining
             _state.update {
                 it.copy(
                     pendingOfflineActionsCount = remaining,
                     statusBannerMessage = when {
-                        remaining == 0 -> "Synced $synced offline action(s)."
+                        remaining == 0 && synced > 0 -> "Synced $synced offline action(s)."
+                        remaining == 0 && libResult != null && libResult.succeeded ->
+                            "Synced library (${libResult.syncedEntries} update(s))."
                         synced > 0 -> "Synced $synced action(s) · $remaining still pending."
-                        else -> "Could not sync $remaining pending action(s). Will retry automatically."
+                        remaining > 0 -> "Could not sync $remaining pending action(s). Will retry automatically."
+                        libResult != null && !libResult.succeeded ->
+                            libResult.errorMessage ?: "Could not sync library. Will retry automatically."
+                        else -> "All offline actions are already synced."
                     },
-                    statusBannerIsError = remaining > 0 && synced == 0,
+                    statusBannerIsError = (remaining > 0 && synced == 0) ||
+                        (libResult != null && !libResult.succeeded && synced == 0),
                 )
             }
         }

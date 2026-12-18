@@ -1168,4 +1168,17 @@
     <string name="media_sheet_revert_banner">Banner Değişikliğini Geri Al</string>
     <string name="studio_preview_label">Canlı Önizleme</string>
     <string name="studio_shuffle">Karıştır</string>
+
+    <!-- Local-First Library Sync & Actions -->
+    <string name="library_sync_status_syncing">Kütüphane senkronize ediliyor…</string>
+    <string name="library_sync_status_pending">%1$d bekliyor</string>
+    <string name="library_sync_status_synced_just_now">Az önce senkronize edildi</string>
+    <string name="library_sync_status_synced_minutes_ago">%1$d dk önce senkronize edildi</string>
+    <string name="library_sync_status_synced_hours_ago">%1$d sa önce senkronize edildi</string>
+    <string name="library_sync_status_synced_days_ago">%1$d gün önce senkronize edildi</string>
+    <string name="library_sync_status_offline_cached">Çevrimdışı · Yerel kütüphane</string>
+    <string name="library_action_hide">Kütüphaneden Gizle</string>
+    <string name="library_action_unhide">Kütüphanede Göster</string>
+    <string name="library_action_rewatch_count">Tekrar İzleme: %1$d</string>
+    <string name="library_import_progress">Kütüphane içe aktarılıyor: %1$d / %2$d</string>
 </resources>

@@ -1169,4 +1169,17 @@
     <string name="media_sheet_revert_banner">Revert Banner Change</string>
     <string name="studio_preview_label">Live Preview</string>
     <string name="studio_shuffle">Shuffle</string>
+
+    <!-- Local-First Library Sync & Actions -->
+    <string name="library_sync_status_syncing">Syncing library…</string>
+    <string name="library_sync_status_pending">%1$d pending</string>
+    <string name="library_sync_status_synced_just_now">Synced just now</string>
+    <string name="library_sync_status_synced_minutes_ago">Synced %1$dm ago</string>
+    <string name="library_sync_status_synced_hours_ago">Synced %1$dh ago</string>
+    <string name="library_sync_status_synced_days_ago">Synced %1$dd ago</string>
+    <string name="library_sync_status_offline_cached">Offline · Local library</string>
+    <string name="library_action_hide">Hide from Library</string>
+    <string name="library_action_unhide">Show in Library</string>
+    <string name="library_action_rewatch_count">Rewatches: %1$d</string>
+    <string name="library_import_progress">Importing library: %1$d / %2$d</string>
 </resources>

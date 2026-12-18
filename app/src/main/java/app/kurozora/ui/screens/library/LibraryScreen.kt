@@ -29,9 +29,12 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -404,6 +407,34 @@ fun LibraryScreen(
                         )
                     }
 
+                    // Compact Sync & Media-Type Breakdown Strip
+                    val isEffectivelyOffline = state.isOffline || state.activePage.isOffline
+                    val showSyncStrip = state.isSyncingLocal ||
+                        state.pendingOutboxCount > 0 ||
+                        state.lastSyncedAtEpoch != null ||
+                        state.mediaTypeBreakdown.isNotEmpty() ||
+                        isEffectivelyOffline
+                    if (showSyncStrip) {
+                        LibrarySyncAndBreakdownStrip(
+                            isOffline = isEffectivelyOffline,
+                            isSyncing = state.isSyncingLocal,
+                            pendingOutboxCount = state.pendingOutboxCount,
+                            lastSyncedAtEpoch = state.lastSyncedAtEpoch,
+                            mediaTypeBreakdown = state.mediaTypeBreakdown,
+                            onTriggerSync = { viewModel.triggerSync() },
+                        )
+                    }
+
+                    // Live Library Import Progress Banner (WebSocket broadcast)
+                    val importProcessed = state.importProcessedCount
+                    val importTotal = state.importTotalCount
+                    if (importProcessed != null && importTotal != null && importTotal > 0) {
+                        LibraryImportProgressBanner(
+                            processed = importProcessed,
+                            total = importTotal,
+                        )
+                    }
+
                     state.actionError?.let { err ->
                         Row(
                             modifier = Modifier
@@ -666,5 +697,157 @@ fun LibraryScreen(
         }
             }
         }
+    }
+}
+
+@Composable
+private fun LibrarySyncAndBreakdownStrip(
+    isOffline: Boolean,
+    isSyncing: Boolean,
+    pendingOutboxCount: Int,
+    lastSyncedAtEpoch: Long?,
+    mediaTypeBreakdown: Map<String, Int>,
+    onTriggerSync: () -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    val breakdownText = remember(mediaTypeBreakdown) {
+        mediaTypeBreakdown.entries
+            .filter { it.value > 0 && it.key.isNotBlank() }
+            .sortedByDescending { it.value }
+            .take(4)
+            .joinToString(" · ") { "${it.value} ${it.key}" }
+    }
+    val leftText = if (isOffline) {
+        stringResource(R.string.library_sync_status_offline_cached)
+    } else {
+        breakdownText
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = leftText,
+            color = if (isOffline) colors.tint else colors.textSecondary,
+            fontSize = 11.sp,
+            fontWeight = if (isOffline) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            when {
+                isSyncing -> {
+                    CircularProgressIndicator(
+                        strokeWidth = 1.5.dp,
+                        color = colors.tint,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.library_sync_status_syncing),
+                        color = colors.textSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+                pendingOutboxCount > 0 -> {
+                    Text(
+                        text = stringResource(R.string.library_sync_status_pending, pendingOutboxCount),
+                        color = colors.tint,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+                lastSyncedAtEpoch != null && lastSyncedAtEpoch > 0L -> {
+                    Text(
+                        text = formatLibrarySyncedRelative(lastSyncedAtEpoch),
+                        color = colors.textSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = !isSyncing, onClick = onTriggerSync),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Sync,
+                    contentDescription = stringResource(R.string.settings_sync_now),
+                    tint = if (isSyncing) colors.textSecondary.copy(alpha = 0.4f) else colors.textSecondary,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryImportProgressBanner(
+    processed: Int,
+    total: Int,
+) {
+    val colors = LocalKurozoraColors.current
+    val safeProcessed = processed.coerceIn(0, total)
+    val fraction = (safeProcessed.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(KurozoraDimens.ShapeMd)
+            .background(colors.bgSecondary)
+            .border(1.dp, colors.tint.copy(alpha = 0.35f), KurozoraDimens.ShapeMd)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.library_import_progress, safeProcessed, total),
+            color = colors.textPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        LinearProgressIndicator(
+            progress = { fraction },
+            color = colors.tint,
+            trackColor = colors.bgTertiary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(CircleShape),
+        )
+    }
+}
+
+@Composable
+private fun formatLibrarySyncedRelative(lastSyncedAtEpoch: Long): String {
+    val nowSec = System.currentTimeMillis() / 1000L
+    val diffSec = (nowSec - lastSyncedAtEpoch).coerceAtLeast(0L)
+    return when {
+        diffSec < 60L -> stringResource(R.string.library_sync_status_synced_just_now)
+        diffSec < 3600L -> stringResource(
+            R.string.library_sync_status_synced_minutes_ago,
+            (diffSec / 60L).toInt().coerceAtLeast(1),
+        )
+        diffSec < 86_400L -> stringResource(
+            R.string.library_sync_status_synced_hours_ago,
+            (diffSec / 3600L).toInt().coerceAtLeast(1),
+        )
+        else -> stringResource(
+            R.string.library_sync_status_synced_days_ago,
+            (diffSec / 86_400L).toInt().coerceAtLeast(1),
+        )
     }
 }

@@ -1159,4 +1159,17 @@
     <string name="media_sheet_revert_banner">バナーの変更を元に戻す</string>
     <string name="studio_preview_label">ライブプレビュー</string>
     <string name="studio_shuffle">シャッフル</string>
+
+    <!-- Local-First Library Sync & Actions -->
+    <string name="library_sync_status_syncing">ライブラリを同期中…</string>
+    <string name="library_sync_status_pending">%1$d件保留中</string>
+    <string name="library_sync_status_synced_just_now">たった今同期済み</string>
+    <string name="library_sync_status_synced_minutes_ago">%1$d分前に同期済み</string>
+    <string name="library_sync_status_synced_hours_ago">%1$d時間前に同期済み</string>
+    <string name="library_sync_status_synced_days_ago">%1$d日前に同期済み</string>
+    <string name="library_sync_status_offline_cached">オフライン · ローカルライブラリ</string>
+    <string name="library_action_hide">ライブラリから非表示</string>
+    <string name="library_action_unhide">ライブラリに表示</string>
+    <string name="library_action_rewatch_count">再視聴回数: %1$d</string>
+    <string name="library_import_progress">ライブラリをインポート中: %1$d / %2$d</string>
 </resources>

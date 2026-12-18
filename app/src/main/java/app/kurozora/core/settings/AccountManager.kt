@@ -18,7 +18,14 @@ import kurozorakit.shared.logging.KurozoraLogger
 class AccountManager(
     private val settingsManager: SettingsManager,
     private val localSnapshotCache: LocalSnapshotCache? = null,
+    onAccountRemoved: ((String) -> Unit)? = null,
 ) {
+    @Volatile
+    private var accountRemovedListener: ((String) -> Unit)? = onAccountRemoved
+
+    fun setOnAccountRemovedListener(listener: ((String) -> Unit)?) {
+        accountRemovedListener = listener
+    }
     private val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
@@ -100,20 +107,26 @@ class AccountManager(
         if (clearSnapshots) {
             localSnapshotCache?.clearScopeSync(id)
         }
-        if (wasActive) {
+        val switchedNext = if (wasActive) {
             val nextAccount = nextCandidateId?.let { settingsManager.getAccountById(it) }
                 ?.takeIf { it.token.isNotBlank() }
             if (nextAccount != null) {
                 _activeAccount.value = nextAccount
                 restoreUserCurrent()
-                return nextAccount
+                nextAccount
             } else {
                 _activeAccount.value = null
                 _currentUser.value = null
                 User.current = null
+                null
             }
+        } else {
+            null
         }
-        return null
+        if (id.isNotBlank()) {
+            accountRemovedListener?.invoke(id)
+        }
+        return switchedNext
     }
 
     fun getScopedSettings(): AccountScopedSettings? {
@@ -129,6 +142,9 @@ class AccountManager(
         User.current = null
         if (clearSnapshots && !previousId.isNullOrBlank()) {
             localSnapshotCache?.clearScopeSync(previousId)
+        }
+        if (!previousId.isNullOrBlank()) {
+            accountRemovedListener?.invoke(previousId)
         }
     }
 

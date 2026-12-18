@@ -5,6 +5,15 @@ import app.kurozora.AndroidPlatform
 import app.kurozora.core.actions.UserActionHandler
 import app.kurozora.core.config.AppConfig
 import app.kurozora.core.items.ItemBatchFetcher
+import app.kurozora.core.local.db.KurozoraLocalDatabase
+import app.kurozora.core.local.db.LocalDatabaseGateway
+import app.kurozora.core.local.db.RoomLocalDatabaseGateway
+import app.kurozora.core.local.outbox.LibraryOutbox
+import app.kurozora.core.local.store.LibraryStore
+import app.kurozora.core.local.store.WatchedEpisodesStore
+import app.kurozora.core.local.sync.LibraryBackgroundSyncScheduler
+import app.kurozora.core.local.sync.LibraryRealtimeBridge
+import app.kurozora.core.local.sync.LibrarySyncEngine
 import app.kurozora.core.logging.SanitizingMemoryBufferSink
 import app.kurozora.core.media.AndroidMediaPlayerEngine
 import app.kurozora.core.media.HttpUrlConnectionSongPreviewClient
@@ -71,6 +80,10 @@ import app.kurozora.ui.screens.schedule.ScheduleViewModel
 import app.kurozora.ui.screens.search.SearchViewModel
 import app.kurozora.ui.screens.trailers.TrailersViewModel
 import app.kurozora.ui.screens.welcome.WelcomeViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kurozorakit.api.AccountUser
 import kurozorakit.api.Platform
 import kurozorakit.api.TokenProvider
@@ -132,7 +145,10 @@ fun provideKurozoraKit(
                 isAuthenticated = false,
                 contextOverride = appContext,
             )
-            appContext?.let { EpisodeReminderScheduler.cancelAllEpisodeReminders(it) }
+            appContext?.let {
+                EpisodeReminderScheduler.cancelAllEpisodeReminders(it)
+                LibraryBackgroundSyncScheduler.cancelAll(it)
+            }
         }
         .consoleLogging(BuildConfig.DEBUG)
         .logLevel(defaultLogLevel)
@@ -168,7 +184,22 @@ val appModule = module {
     single<SnapshotStorage> { FileSnapshotStorage(File(androidContext().filesDir, "offline_snapshots")) }
     single { LocalSnapshotCache(get()) }
     single { OfflineSyncCoordinator() }
-    single { AccountManager(get(), get()) }
+    single {
+        AccountManager(get(), get()).also { manager ->
+            val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            manager.setOnAccountRemovedListener { removedId ->
+                val cleanId = removedId.trim()
+                if (cleanId.isNotEmpty()) {
+                    cleanupScope.launch {
+                        runCatching { get<LibrarySyncEngine>().cancelForAccount(cleanId) }
+                        runCatching { get<LibraryOutbox>().clearAccount(cleanId) }
+                        runCatching { get<LibraryStore>().clearAccount(cleanId) }
+                        runCatching { get<WatchedEpisodesStore>().clearAccount(cleanId) }
+                    }
+                }
+            }
+        }
+    }
     single<TokenProvider> { KurozoraTokenProvider(get()) }
     single<ConnectivityObserver> { AndroidConnectivityObserver(androidContext()) }
     single { OfflineActionQueue(get()) }
@@ -193,7 +224,40 @@ val appModule = module {
     }
 
     single { ItemBatchFetcher(get()) }
-    single { UserActionHandler(get(), get()) }
+    single { KurozoraLocalDatabase.create(androidContext()) }
+    single<LocalDatabaseGateway> { RoomLocalDatabaseGateway(get()) }
+    single { LibraryStore(get()) }
+    single { WatchedEpisodesStore(get()) }
+    single {
+        LibraryOutbox(
+            kurozoraKit = get(),
+            gateway = get(),
+            libraryStore = get(),
+            watchedEpisodesStore = get(),
+            activeAccountIdProvider = { get<AccountManager>().activeAccount.value?.id },
+            onOperationsEnqueued = { LibraryBackgroundSyncScheduler.scheduleOutboxFlush(androidContext()) },
+        )
+    }
+    single {
+        LibrarySyncEngine(
+            kurozoraKit = get(),
+            gateway = get(),
+            libraryStore = get(),
+            outbox = get(),
+            activeAccountIdProvider = { get<AccountManager>().activeAccount.value?.id },
+        )
+    }
+    single { LibraryRealtimeBridge(get(), get()) }
+    single {
+        UserActionHandler(
+            kurozoraKit = get(),
+            offlineActionQueue = get(),
+            libraryOutbox = get(),
+            libraryStore = get(),
+            watchedEpisodesStore = get(),
+            activeAccountIdProvider = { get<AccountManager>().activeAccount.value?.id },
+        )
+    }
     single { TopBannerState() }
     single { DeepLinkBus() }
     single { DeepLinkResolver(get()) }
@@ -226,6 +290,11 @@ val appModule = module {
             songAudioPlayerManager = get(),
             offlineSyncCoordinator = get(),
             localSnapshotCache = get(),
+            libraryStore = get(),
+            watchedEpisodesStore = get(),
+            librarySyncEngine = get(),
+            libraryRealtimeBridge = get(),
+            appContext = androidContext(),
         )
     }
     viewModel {
@@ -285,6 +354,10 @@ val appModule = module {
             settingsManager = get(),
             localSnapshotCache = get(),
             offlineSyncCoordinator = get(),
+            libraryStore = get(),
+            libraryOutbox = get(),
+            librarySyncEngine = get(),
+            libraryRealtimeBridge = get(),
         )
     }
     viewModel {
@@ -326,6 +399,10 @@ val appModule = module {
             offlineSyncCoordinator = get(),
             connectivityObserver = get(),
             localSnapshotCache = get(),
+            libraryStore = get(),
+            libraryOutbox = get(),
+            librarySyncEngine = get(),
+            libraryRealtimeBridge = get(),
         )
     }
     viewModel { ActiveSessionsViewModel(get(), get()) }

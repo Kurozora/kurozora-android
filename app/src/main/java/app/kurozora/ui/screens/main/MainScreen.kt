@@ -52,6 +52,11 @@ import app.kurozora.core.actions.UserActionHandler
 import app.kurozora.core.config.AppConfig
 import app.kurozora.core.i18n.AppLocaleManager
 import app.kurozora.core.i18n.LocalizedActivityContextWrapper
+import app.kurozora.core.local.store.LibraryStore
+import app.kurozora.core.local.store.WatchedEpisodesStore
+import app.kurozora.core.local.sync.LibraryBackgroundSyncScheduler
+import app.kurozora.core.local.sync.LibraryRealtimeBridge
+import app.kurozora.core.local.sync.LibrarySyncEngine
 import app.kurozora.core.media.SongAudioPlayerManager
 import app.kurozora.core.media.SongLinkResolver
 import app.kurozora.core.util.ExternalLinkUtils
@@ -85,6 +90,8 @@ import app.kurozora.ui.theme.KurozoraSystemBarAppearance
 import app.kurozora.ui.theme.KurozoraTheme
 import app.kurozora.ui.theme.LocalKurozoraColors
 import app.kurozora.widget.WidgetSyncBridge
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -92,6 +99,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.KKLibrary
 import kurozorakit.shared.Result
@@ -117,6 +125,11 @@ class MainViewModel(
     private val songAudioPlayerManager: SongAudioPlayerManager? = null,
     val offlineSyncCoordinator: OfflineSyncCoordinator = OfflineSyncCoordinator(),
     private val localSnapshotCache: LocalSnapshotCache? = null,
+    private val libraryStore: LibraryStore? = null,
+    private val watchedEpisodesStore: WatchedEpisodesStore? = null,
+    private val librarySyncEngine: LibrarySyncEngine? = null,
+    private val libraryRealtimeBridge: LibraryRealtimeBridge? = null,
+    private val appContext: Context? = null,
 ) : ViewModel() {
 
     val appState = KurozoraAppState(
@@ -137,6 +150,7 @@ class MainViewModel(
 
     private val drainMutex = Mutex()
     private val drainCallback: suspend () -> Int = { drainOfflineQueue(showBackOnlineIfEmpty = false) }
+    private var accountLocalSyncJob: Job? = null
 
     private val _seenOnboarding = MutableStateFlow(true)
     val seenOnboarding: StateFlow<Boolean> = _seenOnboarding.asStateFlow()
@@ -148,9 +162,37 @@ class MainViewModel(
                 appState.syncAuthenticatedUserFromKit()
             }
         }
+        observeLocalLibraryOverlays()
+        observeLocalWatchedEpisodes()
         observeAccountChanges()
         observeConnectivity()
         observeAudioPlayback()
+    }
+
+    private fun resolveActiveAccountId(): String? =
+        accountManager.activeAccount.value
+            ?.takeIf { it.token.isNotBlank() || appState.isMockKitMode }
+            ?.id
+            ?.takeIf { it.isNotBlank() }
+
+    private fun observeLocalLibraryOverlays() {
+        val store = libraryStore ?: return
+        viewModelScope.launch {
+            store.overlayCache.collect { overlays ->
+                val activeAccountId = resolveActiveAccountId() ?: return@collect
+                appState.syncFromLocalLibraryOverlays(activeAccountId, overlays)
+            }
+        }
+    }
+
+    private fun observeLocalWatchedEpisodes() {
+        val store = watchedEpisodesStore ?: return
+        viewModelScope.launch {
+            store.watchedMap.collect { watchedMap ->
+                val activeAccountId = resolveActiveAccountId() ?: return@collect
+                appState.syncFromLocalWatchedEpisodes(activeAccountId, watchedMap)
+            }
+        }
     }
 
     private fun observeAudioPlayback() {
@@ -164,6 +206,8 @@ class MainViewModel(
 
     override fun onCleared() {
         offlineSyncCoordinator.clearDrainHandler(drainCallback)
+        accountLocalSyncJob?.cancel()
+        libraryRealtimeBridge?.stop()
         songAudioPlayerManager?.stop()
         super.onCleared()
     }
@@ -174,10 +218,12 @@ class MainViewModel(
                 ?.takeIf { it.token.isNotBlank() || appState.isMockKitMode }
                 ?.id
         )
+        var lastLocalAccountId: String? = null
         viewModelScope.launch {
             accountManager.activeAccount.collect { account ->
                 offlineActionQueue.refreshPendingCount()
                 val validAccount = account?.takeIf { it.token.isNotBlank() || appState.isMockKitMode }
+                val activeAccountId = validAccount?.id?.takeIf { it.isNotBlank() }
                 val nextScope = SettingsManager.scopeForAccount(validAccount?.id)
                 val scopeChanged = nextScope != lastObservedScope
                 if (validAccount == null && !appState.isMockKitMode) {
@@ -213,6 +259,35 @@ class MainViewModel(
                     settingsManager?.setActiveScopeForAccount(validAccount?.id)
                     appState.reloadPreferencesFromSettings()
                 }
+                if (activeAccountId != lastLocalAccountId) {
+                    val previousLocalAccountId = lastLocalAccountId
+                    lastLocalAccountId = activeAccountId
+                    accountLocalSyncJob?.cancel()
+                    accountLocalSyncJob = null
+                    previousLocalAccountId?.let { librarySyncEngine?.cancelForAccount(it) }
+                    libraryRealtimeBridge?.stop()
+                    if (activeAccountId != null) {
+                        libraryRealtimeBridge?.start(viewModelScope, activeAccountId)
+                        appContext?.let { LibraryBackgroundSyncScheduler.schedulePeriodicRefresh(it) }
+                        accountLocalSyncJob = viewModelScope.launch {
+                            withContext(Dispatchers.IO) {
+                                libraryStore?.hydrateAccount(activeAccountId)
+                                watchedEpisodesStore?.hydrateAccount(activeAccountId)
+                            }
+                            if (resolveActiveAccountId() == activeAccountId) {
+                                libraryStore?.let { store ->
+                                    appState.syncFromLocalLibraryOverlays(activeAccountId, store.overlayCache.value)
+                                }
+                                watchedEpisodesStore?.let { store ->
+                                    appState.syncFromLocalWatchedEpisodes(activeAccountId, store.watchedMap.value)
+                                }
+                                librarySyncEngine?.syncAll(activeAccountId, forceOutbox = false)
+                            }
+                        }
+                    } else {
+                        appContext?.let { LibraryBackgroundSyncScheduler.cancelAll(it) }
+                    }
+                }
             }
         }
     }
@@ -222,6 +297,7 @@ class MainViewModel(
         var isFirstEmission = true
         viewModelScope.launch {
             connectivityObserver.status.collect { status ->
+                libraryRealtimeBridge?.onConnectivityChanged(status == ConnectivityStatus.Online)
                 when (status) {
                     ConnectivityStatus.Offline -> {
                         wasOffline = true
@@ -252,7 +328,8 @@ class MainViewModel(
     }
 
     /**
-     * Replays all pending [OfflineActionQueue] mutations guarded by [drainMutex]:
+     * Replays all pending local library outbox mutations via [LibrarySyncEngine] and any remaining
+     * [OfflineActionQueue] mutations guarded by [drainMutex]:
      * - Never double-enqueues (`enqueueOnFailure = false`).
      * - Replays all `itemIds` on `LibraryUpdate` and supports `EpisodeWatchToggle`.
      * - Increments and persists `attempts + 1` on failures, dropping actions after [OfflineActionQueue.MAX_ATTEMPTS].
@@ -260,8 +337,9 @@ class MainViewModel(
      *   syncs user state, and emits [syncCompletedEvents] so open ViewModels refresh silently.
      */
     suspend fun drainOfflineQueue(showBackOnlineIfEmpty: Boolean = true): Int = drainMutex.withLock {
+        val activeAccountId = resolveActiveAccountId()
         val pending = offlineActionQueue.load()
-        if (pending.isEmpty()) {
+        if (pending.isEmpty() && (activeAccountId == null || librarySyncEngine == null)) {
             if (showBackOnlineIfEmpty) {
                 topBannerState.showBackOnline(pendingCount = 0, duration = 3.seconds)
             }
@@ -269,94 +347,127 @@ class MainViewModel(
         }
 
         offlineSyncCoordinator.setSyncing(true)
-        topBannerState.showSyncingCount(pending.size)
+        if (pending.isNotEmpty()) {
+            topBannerState.showSyncingCount(pending.size)
+        }
 
         val remaining = mutableListOf<QueuedAction>()
-        var syncedCount = 0
+        var localSentCount = 0
+        var localRemainingCount = 0
+        var legacySyncedCount = 0
 
         try {
-            for (action in pending) {
-                val result: Result<*> = when (action) {
-                    is QueuedAction.LibraryUpdate -> {
-                        val kind = runCatching { KKLibrary.Kind.valueOf(action.kind) }.getOrDefault(KKLibrary.Kind.SHOWS)
-                        val status = runCatching { KKLibrary.Status.valueOf(action.status) }.getOrDefault(KKLibrary.Status.PLANNING)
-                        val ids = action.itemIds.filter { it.isNotBlank() }.distinct()
-                        if (ids.isEmpty()) {
-                            syncedCount++
-                            continue
+            if (activeAccountId != null && librarySyncEngine != null) {
+                val localResult = librarySyncEngine.syncAll(
+                    accountId = activeAccountId,
+                    forceOutbox = true,
+                )
+                localSentCount = localResult.sentOutboxCount
+                localRemainingCount = localResult.remainingOutboxCount
+            }
+
+            if (pending.isNotEmpty()) {
+                for (action in pending) {
+                    val result: Result<*> = when (action) {
+                        is QueuedAction.LibraryUpdate -> {
+                            val kind = runCatching { KKLibrary.Kind.valueOf(action.kind) }.getOrDefault(KKLibrary.Kind.SHOWS)
+                            val status = runCatching { KKLibrary.Status.valueOf(action.status) }.getOrDefault(KKLibrary.Status.PLANNING)
+                            val ids = action.itemIds.filter { it.isNotBlank() }.distinct()
+                            if (ids.isEmpty()) {
+                                legacySyncedCount++
+                                continue
+                            }
+                            userActionHandler.updateLibraryStatusBatch(
+                                itemIds = ids,
+                                newStatus = status,
+                                kind = kind,
+                                enqueueOnFailure = false,
+                            )
                         }
-                        userActionHandler.updateLibraryStatusBatch(
-                            itemIds = ids,
-                            newStatus = status,
-                            kind = kind,
+                        is QueuedAction.FavoriteToggle -> {
+                            val kind = runCatching { KKLibrary.Kind.valueOf(action.kind) }.getOrDefault(KKLibrary.Kind.SHOWS)
+                            userActionHandler.updateFavorite(
+                                itemId = action.itemId,
+                                kind = kind,
+                                isFavorited = action.isFavorited,
+                                enqueueOnFailure = false,
+                            )
+                        }
+                        is QueuedAction.ReminderToggle -> {
+                            val kind = runCatching { KKLibrary.Kind.valueOf(action.kind) }.getOrDefault(KKLibrary.Kind.SHOWS)
+                            userActionHandler.updateReminder(
+                                itemId = action.itemId,
+                                kind = kind,
+                                isReminded = action.isReminded,
+                                enqueueOnFailure = false,
+                            )
+                        }
+                        is QueuedAction.EpisodeWatchToggle -> {
+                            userActionHandler.toggleEpisodeWatched(
+                                episodeId = action.episodeId,
+                                desiredWatched = action.watched,
+                                enqueueOnFailure = false,
+                            )
+                        }
+                        is QueuedAction.Follow -> userActionHandler.toggleFollow(
+                            userId = action.userId,
+                            enqueueOnFailure = false,
+                        )
+                        is QueuedAction.Block -> userActionHandler.toggleBlock(
+                            userId = action.userId,
                             enqueueOnFailure = false,
                         )
                     }
-                    is QueuedAction.FavoriteToggle -> {
-                        val kind = runCatching { KKLibrary.Kind.valueOf(action.kind) }.getOrDefault(KKLibrary.Kind.SHOWS)
-                        userActionHandler.updateFavorite(
-                            itemId = action.itemId,
-                            kind = kind,
-                            isFavorited = action.isFavorited,
-                            enqueueOnFailure = false,
-                        )
+
+                    if (result is Result.Error) {
+                        val updated = action.withAttempts(action.attempts + 1)
+                        if (updated.attempts < OfflineActionQueue.MAX_ATTEMPTS) {
+                            remaining += updated
+                        }
+                    } else {
+                        legacySyncedCount++
                     }
-                    is QueuedAction.ReminderToggle -> {
-                        val kind = runCatching { KKLibrary.Kind.valueOf(action.kind) }.getOrDefault(KKLibrary.Kind.SHOWS)
-                        userActionHandler.updateReminder(
-                            itemId = action.itemId,
-                            kind = kind,
-                            isReminded = action.isReminded,
-                            enqueueOnFailure = false,
-                        )
-                    }
-                    is QueuedAction.EpisodeWatchToggle -> {
-                        userActionHandler.toggleEpisodeWatched(
-                            episodeId = action.episodeId,
-                            desiredWatched = action.watched,
-                            enqueueOnFailure = false,
-                        )
-                    }
-                    is QueuedAction.Follow -> userActionHandler.toggleFollow(
-                        userId = action.userId,
-                        enqueueOnFailure = false,
-                    )
-                    is QueuedAction.Block -> userActionHandler.toggleBlock(
-                        userId = action.userId,
-                        enqueueOnFailure = false,
-                    )
                 }
 
-                if (result is Result.Error) {
-                    val updated = action.withAttempts(action.attempts + 1)
-                    if (updated.attempts < OfflineActionQueue.MAX_ATTEMPTS) {
-                        remaining += updated
-                    }
-                } else {
-                    syncedCount++
+                offlineActionQueue.save(remaining)
+            }
+
+            val totalSyncedCount = localSentCount + legacySyncedCount
+            val totalRemainingCount = localRemainingCount + remaining.size
+
+            when {
+                totalSyncedCount > 0 && totalRemainingCount == 0 -> {
+                    topBannerState.showSyncedCount(
+                        count = totalSyncedCount,
+                        duration = 3.seconds,
+                    )
+                }
+                totalRemainingCount > 0 -> {
+                    topBannerState.showBackOnline(
+                        pendingCount = totalRemainingCount,
+                        duration = 3.seconds,
+                    )
+                }
+                pending.isNotEmpty() -> {
+                    topBannerState.showSyncedCount(
+                        count = 0,
+                        duration = 3.seconds,
+                    )
+                }
+                showBackOnlineIfEmpty -> {
+                    topBannerState.showBackOnline(
+                        pendingCount = 0,
+                        duration = 3.seconds,
+                    )
                 }
             }
 
-            offlineActionQueue.save(remaining)
-
-            if (remaining.isEmpty()) {
-                topBannerState.showSyncedCount(
-                    count = syncedCount,
-                    duration = 3.seconds,
-                )
-            } else {
-                topBannerState.showBackOnline(
-                    pendingCount = remaining.size,
-                    duration = 3.seconds,
-                )
-            }
-
-            if (syncedCount > 0) {
+            if (totalSyncedCount > 0) {
                 appState.syncAuthenticatedUserFromKit()
-                offlineSyncCoordinator.notifySyncCompleted(syncedCount)
+                offlineSyncCoordinator.notifySyncCompleted(totalSyncedCount)
             }
 
-            syncedCount
+            totalSyncedCount
         } finally {
             offlineSyncCoordinator.setSyncing(false)
         }

@@ -17,6 +17,7 @@ import kotlinx.serialization.json.put
 import app.kurozora.core.actions.UserActionHandler
 import app.kurozora.core.config.AppConfig
 import app.kurozora.core.i18n.AppLocaleManager
+import app.kurozora.core.local.store.LibraryEntryOverlay
 import app.kurozora.core.media.AudioPlaybackState
 import app.kurozora.core.media.MusicPlaybackMode
 import app.kurozora.core.media.MusicPreviewSource
@@ -267,6 +268,13 @@ class KurozoraAppState(
     val remindedIds = mutableStateMapOf<String, Boolean>()
     val favoritedIds = mutableStateMapOf<String, Boolean>()
     val watchedEpisodes = mutableStateMapOf<String, Boolean>()
+
+    // Tracks keys last synchronized from Room SSOT overlays so removals apply clean tombstones.
+    private var lastSyncedOverlayAccountId: String? = null
+    private var lastSyncedOverlayLibraryKeys: Set<String> = emptySet()
+    private var lastSyncedOverlayTrackableIds: Set<String> = emptySet()
+    private var lastSyncedWatchedAccountId: String? = null
+    private var lastSyncedWatchedEpisodeIds: Set<String> = emptySet()
 
     // Target-scoped user-submitted Reviews, Private Notes & Reported Reviews
     // Key format: "${normalizedKind}:$targetId" (prevents Anime A's review leaking onto Anime B!)
@@ -528,10 +536,126 @@ class KurozoraAppState(
         favoritedIds.clear()
         remindedIds.clear()
         watchedEpisodes.clear()
+        lastSyncedOverlayAccountId = null
+        lastSyncedOverlayLibraryKeys = emptySet()
+        lastSyncedOverlayTrackableIds = emptySet()
+        lastSyncedWatchedAccountId = null
+        lastSyncedWatchedEpisodeIds = emptySet()
         submittedReviewsByTarget.clear()
         privateNotesByTarget.clear()
         reportedReviewIds.clear()
         blockedUserIds.clear()
+    }
+
+    /**
+     * Synchronizes [localLibrary], [favoritedIds], and [remindedIds] from Room-backed
+     * [app.kurozora.core.local.store.LibraryStore.overlayCache] for [accountId], applying only
+     * entries prefixed with `"$accountId::"` and writing explicit [KKLibrary.Status.NONE]
+     * tombstones for entries removed since the previous sync.
+     */
+    fun syncFromLocalLibraryOverlays(
+        accountId: String,
+        overlays: Map<String, LibraryEntryOverlay>,
+    ) {
+        val cleanAccountId = accountId.trim()
+        if (cleanAccountId.isEmpty()) return
+        if (currentUserId.isNotBlank() && currentUserId != cleanAccountId) return
+
+        val accountPrefix = "$cleanAccountId::"
+        val nextLibrary = LinkedHashMap<String, KKLibrary.Status>()
+        val nextFavorited = LinkedHashMap<String, Boolean>()
+        val nextReminded = LinkedHashMap<String, Boolean>()
+
+        for ((key, overlay) in overlays) {
+            if (!key.startsWith(accountPrefix)) continue
+            val libKey = "${overlay.kindRaw}:${overlay.trackableId}"
+            nextLibrary[libKey] = overlay.statusEnum
+            nextFavorited[overlay.trackableId] = (nextFavorited[overlay.trackableId] == true) || overlay.isFavorited
+            nextReminded[overlay.trackableId] = (nextReminded[overlay.trackableId] == true) || overlay.isReminded
+        }
+
+        val sameAccount = lastSyncedOverlayAccountId == cleanAccountId
+        if (sameAccount) {
+            for (removedLibKey in lastSyncedOverlayLibraryKeys) {
+                if (removedLibKey !in nextLibrary) {
+                    if (localLibrary[removedLibKey] != KKLibrary.Status.NONE) {
+                        localLibrary[removedLibKey] = KKLibrary.Status.NONE
+                    }
+                }
+            }
+            for (removedTrackableId in lastSyncedOverlayTrackableIds) {
+                if (removedTrackableId !in nextFavorited) {
+                    if (favoritedIds[removedTrackableId] != false) {
+                        favoritedIds[removedTrackableId] = false
+                    }
+                    if (remindedIds[removedTrackableId] != false) {
+                        remindedIds[removedTrackableId] = false
+                    }
+                }
+            }
+        }
+
+        for ((libKey, status) in nextLibrary) {
+            if (localLibrary[libKey] != status) {
+                localLibrary[libKey] = status
+            }
+        }
+        for ((trackableId, isFav) in nextFavorited) {
+            if (favoritedIds[trackableId] != isFav) {
+                favoritedIds[trackableId] = isFav
+            }
+        }
+        for ((trackableId, isRem) in nextReminded) {
+            if (remindedIds[trackableId] != isRem) {
+                remindedIds[trackableId] = isRem
+            }
+        }
+
+        lastSyncedOverlayAccountId = cleanAccountId
+        lastSyncedOverlayLibraryKeys = nextLibrary.keys.toSet()
+        lastSyncedOverlayTrackableIds = nextFavorited.keys.toSet()
+    }
+
+    /**
+     * Synchronizes [watchedEpisodes] from Room-backed
+     * [app.kurozora.core.local.store.WatchedEpisodesStore.watchedMap] for [accountId], applying
+     * only entries prefixed with `"$accountId::"`.
+     */
+    fun syncFromLocalWatchedEpisodes(
+        accountId: String,
+        watchedMap: Map<String, Boolean>,
+    ) {
+        val cleanAccountId = accountId.trim()
+        if (cleanAccountId.isEmpty()) return
+        if (currentUserId.isNotBlank() && currentUserId != cleanAccountId) return
+
+        val accountPrefix = "$cleanAccountId::"
+        val nextWatched = LinkedHashMap<String, Boolean>()
+        for ((key, isWatched) in watchedMap) {
+            if (!key.startsWith(accountPrefix)) continue
+            val episodeId = key.removePrefix(accountPrefix)
+            if (episodeId.isNotBlank()) {
+                nextWatched[episodeId] = isWatched
+            }
+        }
+
+        val sameAccount = lastSyncedWatchedAccountId == cleanAccountId
+        if (sameAccount) {
+            for (removedEpisodeId in lastSyncedWatchedEpisodeIds) {
+                if (removedEpisodeId !in nextWatched) {
+                    watchedEpisodes.remove(removedEpisodeId)
+                }
+            }
+        }
+
+        for ((episodeId, isWatched) in nextWatched) {
+            if (watchedEpisodes[episodeId] != isWatched) {
+                watchedEpisodes[episodeId] = isWatched
+            }
+        }
+
+        lastSyncedWatchedAccountId = cleanAccountId
+        lastSyncedWatchedEpisodeIds = nextWatched.keys.toSet()
     }
 
     fun applyAuthenticatedUser(user: User, token: String? = null) {

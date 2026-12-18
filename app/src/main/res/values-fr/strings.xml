@@ -1168,4 +1168,17 @@
     <string name="media_sheet_revert_banner">Annuler la modification de la bannière</string>
     <string name="studio_preview_label">Aperçu en direct</string>
     <string name="studio_shuffle">Aléatoire</string>
+
+    <!-- Local-First Library Sync & Actions -->
+    <string name="library_sync_status_syncing">Synchronisation de la bibliothèque…</string>
+    <string name="library_sync_status_pending">%1$d en attente</string>
+    <string name="library_sync_status_synced_just_now">Synchronisé à l’instant</string>
+    <string name="library_sync_status_synced_minutes_ago">Synchronisé il y a %1$d min</string>
+    <string name="library_sync_status_synced_hours_ago">Synchronisé il y a %1$d h</string>
+    <string name="library_sync_status_synced_days_ago">Synchronisé il y a %1$d j</string>
+    <string name="library_sync_status_offline_cached">Hors ligne · Bibliothèque locale</string>
+    <string name="library_action_hide">Masquer de la bibliothèque</string>
+    <string name="library_action_unhide">Afficher dans la bibliothèque</string>
+    <string name="library_action_rewatch_count">Revisionnages : %1$d</string>
+    <string name="library_import_progress">Importation de la bibliothèque : %1$d / %2$d</string>
 </resources>
