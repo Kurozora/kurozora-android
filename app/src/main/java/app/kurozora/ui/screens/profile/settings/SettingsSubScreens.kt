@@ -2247,7 +2247,7 @@ private fun ExtrasSettingsSubScreen(
                 Preference.PreferenceItem.TextPreference(
                     key = SettingsPrefKeys.EXTRAS_TIP_JAR,
                     title = stringResource(R.string.settings_tip_jar),
-                    subtitle = "Support Kurozora with a one-time contribution",
+                    subtitle = stringResource(R.string.settings_tip_jar_subtitle),
                     icon = Icons.Outlined.VolunteerActivism,
                     onClick = { appState.navigate("/tip-jar") },
                 ),
