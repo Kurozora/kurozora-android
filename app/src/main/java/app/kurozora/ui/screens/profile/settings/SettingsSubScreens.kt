@@ -2254,7 +2254,7 @@ private fun ExtrasSettingsSubScreen(
                 Preference.PreferenceItem.TextPreference(
                     key = SettingsPrefKeys.EXTRAS_STICKERS,
                     title = stringResource(R.string.settings_stickers),
-                    subtitle = "Browse official Kuro-chan sticker packs",
+                    subtitle = stringResource(R.string.settings_stickers_subtitle),
                     icon = Icons.Outlined.EmojiEmotions,
                     onClick = { appState.navigate("/stickers") },
                 ),

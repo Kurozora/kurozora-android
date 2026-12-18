@@ -802,6 +802,15 @@
     <string name="stickers_add_heading">メッセージアプリに追加</string>
     <string name="stickers_add_to_app">%1$s に追加 ↗</string>
     <string name="stickers_preview_count">プレビュー（%1$dスタンプ）</string>
+    <string name="settings_stickers_subtitle">公式クロちゃんスタンプパックを見る</string>
+    <string name="stickers_whatsapp_added">追加済み</string>
+    <string name="stickers_whatsapp_not_installed_title">WhatsApp が未インストールです</string>
+    <string name="stickers_whatsapp_not_installed_message">クロちゃんスタンプパックを追加するには、WhatsApp または WhatsApp Business をインストールしてください。</string>
+    <string name="stickers_whatsapp_install_failed_title">スタンプパックを追加できませんでした</string>
+    <string name="stickers_whatsapp_install_failed_message">WhatsApp にクロちゃんスタンプパックを追加できませんでした。もう一度お試しください。</string>
+    <string name="stickers_share">スタンプを共有</string>
+    <string name="stickers_share_failed">現在このスタンプを共有できません。</string>
+    <string name="stickers_tap_hint">スタンプをタップしてプレビューまたは共有できます。</string>
     <string name="plus_hero_title">Kurozora+ で記録をもっと快適に</string>
     <string name="plus_hero_desc">カスタムテーマ、プレミアムアイコン、GIFプロフィール画像、統合アニメリンク、iCal放送リマインダーを解放し、独立系オープンソース開発を支援しましょう。</string>
     <string name="plus_subscribe">登録する</string>

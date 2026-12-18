@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
 
     <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <intent>
+            <action android:name="com.whatsapp.intent.action.ENABLE_STICKER_PACK" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
@@ -82,6 +87,7 @@
                 <data android:pathPrefix="/genres" />
                 <data android:pathPrefix="/themes" />
                 <data android:pathPrefix="/recap" />
+                <data android:pathPrefix="/stickers" />
             </intent-filter>
         </activity>
 
@@ -106,6 +112,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <provider
+            android:name="app.kurozora.core.stickers.StickerContentProvider"
+            android:authorities="${applicationId}.stickercontentprovider"
+            android:enabled="true"
+            android:exported="true"
+            android:readPermission="com.whatsapp.sticker.READ" />
 <!-- GENERATED_APP_ICON_ALIASES -->
     </application>
 

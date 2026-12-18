@@ -749,7 +749,10 @@ fun KurozoraRouter(
             // 22. Personalization & Services
             segments[0] == "theme-store" -> ThemeStoreScreen(appState = appState)
             segments[0] == "app-icons" -> AppIconsScreen(appState = appState)
-            segments[0] == "stickers" -> StickersScreen(appState = appState)
+            segments[0] == "stickers" -> StickersScreen(
+                appState = appState,
+                autoInstallWhatsApp = segments.getOrNull(1).equals("whatsapp", ignoreCase = true),
+            )
             segments[0] == "kurozora-plus" -> KurozoraPlusScreen(appState = appState)
             segments[0] == "tip-jar" -> TipJarScreen(appState = appState)
 

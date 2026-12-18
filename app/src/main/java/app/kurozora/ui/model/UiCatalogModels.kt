@@ -28,9 +28,13 @@ data class AppIconOption(
 data class StickerItem(
     val id: String,
     val title: String,
-    val emojiTags: String,
-    val accentColor: Color,
-)
+    val fileName: String,
+    val emojis: List<String>,
+    val accessibilityText: String,
+) {
+    val emojiTags: String
+        get() = emojis.joinToString(" ")
+}
 
 data class EpisodeComment(
     val id: String,
@@ -183,12 +187,6 @@ object UiCatalogData {
         officialIcon("millennial", "Millennial", "Trends", true, R.drawable.ic_app_millennial, Color(0xFFF9A8D4), Color(0xFF93C5FD)),
     )
 
-    val stickers: List<StickerItem> = listOf(
-        StickerItem("stk-1", "Kuro-chan Wave", "👋 Happy · Greeting", Color(0xFFFF9300)),
-        StickerItem("stk-2", "Kuro-chan Hype", "🔥 Excited · Premiere", Color(0xFFEF4444)),
-        StickerItem("stk-3", "Kuro-chan Cozy", "☕ Reading · Manga", Color(0xFF10B981)),
-        StickerItem("stk-4", "Kuro-chan Sparkle", "✨ 5 Stars · Favorite", Color(0xFF8B5CF6)),
-        StickerItem("stk-5", "Kuro-chan Shock", "😱 Plot Twist · Spoiler", Color(0xFF3B82F6)),
-        StickerItem("stk-6", "Kuro-chan Sleepy", "💤 Late Night · Binge", Color(0xFF6366F1)),
-    )
+    val stickers: List<StickerItem>
+        get() = app.kurozora.core.stickers.KuroChanStickerCatalog.stickers
 }

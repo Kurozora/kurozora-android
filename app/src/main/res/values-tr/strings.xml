@@ -811,6 +811,15 @@
     <string name="stickers_add_heading">Mesajlaşma Uygulamasına Ekle</string>
     <string name="stickers_add_to_app">%1$s UYGULAMASINA EKLE ↗</string>
     <string name="stickers_preview_count">Önizleme (%1$d Çıkartma)</string>
+    <string name="settings_stickers_subtitle">Resmî Kuro-chan çıkartma paketlerine göz atın</string>
+    <string name="stickers_whatsapp_added">Eklendi</string>
+    <string name="stickers_whatsapp_not_installed_title">WhatsApp Yüklü Değil</string>
+    <string name="stickers_whatsapp_not_installed_message">Kuro-chan çıkartma paketini eklemek için cihazınıza WhatsApp veya WhatsApp Business yükleyin.</string>
+    <string name="stickers_whatsapp_install_failed_title">Çıkartma Paketi Eklenemedi</string>
+    <string name="stickers_whatsapp_install_failed_message">WhatsApp, Kuro-chan çıkartma paketini ekleyemedi. Lütfen tekrar deneyin.</string>
+    <string name="stickers_share">Çıkartmayı Paylaş</string>
+    <string name="stickers_share_failed">Bu çıkartma şu anda paylaşılamadı.</string>
+    <string name="stickers_tap_hint">Büyütmek veya paylaşmak için herhangi bir çıkartmaya dokunun.</string>
     <string name="plus_hero_title">Kurozora+ ile takibinizi bir üst seviyeye taşıyın</string>
     <string name="plus_hero_desc">Bağımsız açık kaynak geliştiriciliğini desteklerken özel temalar, premium uygulama simgeleri, GIF profil görselleri, birleşik anime bağlantısı ve iCal yayın hatırlatıcılarının kilidini açın.</string>
     <string name="plus_subscribe">ABONE OL</string>

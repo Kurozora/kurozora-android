@@ -811,6 +811,15 @@
     <string name="stickers_add_heading">Zu Messenger hinzufügen</string>
     <string name="stickers_add_to_app">ZU %1$s HINZUFÜGEN ↗</string>
     <string name="stickers_preview_count">Vorschau (%1$d Sticker)</string>
+    <string name="settings_stickers_subtitle">Offizielle Kuro-chan-Stickerpakete durchsuchen</string>
+    <string name="stickers_whatsapp_added">Hinzugefügt</string>
+    <string name="stickers_whatsapp_not_installed_title">WhatsApp nicht installiert</string>
+    <string name="stickers_whatsapp_not_installed_message">Installiere WhatsApp oder WhatsApp Business auf deinem Gerät, um das Kuro-chan-Stickerpaket hinzuzufügen.</string>
+    <string name="stickers_whatsapp_install_failed_title">Stickerpaket konnte nicht hinzugefügt werden</string>
+    <string name="stickers_whatsapp_install_failed_message">WhatsApp konnte das Kuro-chan-Stickerpaket nicht hinzufügen. Bitte versuche es erneut.</string>
+    <string name="stickers_share">Sticker teilen</string>
+    <string name="stickers_share_failed">Dieser Sticker konnte gerade nicht geteilt werden.</string>
+    <string name="stickers_tap_hint">Tippe auf einen Sticker zur Vorschau oder zum Teilen.</string>
     <string name="plus_hero_title">Optimiere dein Tracking mit Kurozora+</string>
     <string name="plus_hero_desc">Schalte eigene Designs, Premium-App-Symbole, GIF-Profilbilder, vereintes Anime-Linking und iCal-Erinnerungen frei und unterstütze unabhängige Open-Source-Entwicklung.</string>
     <string name="plus_subscribe">ABONNIEREN</string>

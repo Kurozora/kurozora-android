@@ -811,6 +811,15 @@
     <string name="stickers_add_heading">Ajouter à une messagerie</string>
     <string name="stickers_add_to_app">AJOUTER À %1$s ↗</string>
     <string name="stickers_preview_count">Aperçu (%1$d autocollants)</string>
+    <string name="settings_stickers_subtitle">Parcourir les packs d’autocollants officiels Kuro-chan</string>
+    <string name="stickers_whatsapp_added">Ajouté</string>
+    <string name="stickers_whatsapp_not_installed_title">WhatsApp non installé</string>
+    <string name="stickers_whatsapp_not_installed_message">Installez WhatsApp ou WhatsApp Business sur votre appareil pour ajouter le pack d’autocollants Kuro-chan.</string>
+    <string name="stickers_whatsapp_install_failed_title">Impossible d’ajouter le pack</string>
+    <string name="stickers_whatsapp_install_failed_message">WhatsApp n’a pas pu ajouter le pack d’autocollants Kuro-chan. Veuillez réessayer.</string>
+    <string name="stickers_share">Partager l’autocollant</string>
+    <string name="stickers_share_failed">Impossible de partager cet autocollant pour le moment.</string>
+    <string name="stickers_tap_hint">Touchez un autocollant pour l’agrandir ou le partager.</string>
     <string name="plus_hero_title">Améliorez votre suivi avec Kurozora+</string>
     <string name="plus_hero_desc">Débloquez thèmes personnalisés, icônes premium, avatars GIF, liaison unifiée d’anime et rappels iCal tout en soutenant le développement open-source.</string>
     <string name="plus_subscribe">S’ABONNER</string>

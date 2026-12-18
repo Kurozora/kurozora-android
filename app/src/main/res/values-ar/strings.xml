@@ -847,6 +847,15 @@
     <string name="stickers_add_heading">إضافة إلى تطبيق المراسلة</string>
     <string name="stickers_add_to_app">إضافة إلى %1$s ↖</string>
     <string name="stickers_preview_count">معاينة (%1$d ملصق)</string>
+    <string name="settings_stickers_subtitle">تصفّح حزم ملصقات Kuro-chan الرسمية</string>
+    <string name="stickers_whatsapp_added">تمت الإضافة</string>
+    <string name="stickers_whatsapp_not_installed_title">تطبيق WhatsApp غير مثبّت</string>
+    <string name="stickers_whatsapp_not_installed_message">ثبّت WhatsApp أو WhatsApp Business على جهازك لإضافة حزمة ملصقات Kuro-chan.</string>
+    <string name="stickers_whatsapp_install_failed_title">تعذّرت إضافة حزمة الملصقات</string>
+    <string name="stickers_whatsapp_install_failed_message">تعذّر على WhatsApp إضافة حزمة ملصقات Kuro-chan. يرجى المحاولة مرة أخرى.</string>
+    <string name="stickers_share">مشاركة الملصق</string>
+    <string name="stickers_share_failed">تعذّرت مشاركة هذا الملصق حاليًا.</string>
+    <string name="stickers_tap_hint">اضغط على أي ملصق لمعاينته أو مشاركته.</string>
     <string name="plus_hero_title">ارتقِ بتجربة التتبع مع Kurozora+</string>
     <string name="plus_hero_desc">افتح السمات المخصصة والأيقونات المميزة وصور GIF وربط الأنمي الموحّد وتذكيرات iCal مع دعم التطوير المستقل مفتوح المصدر.</string>
     <string name="plus_subscribe">اشتراك</string>

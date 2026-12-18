@@ -122,6 +122,7 @@ android {
 
     androidResources {
         localeFilters += listOf("en", "tr", "ja", "es", "de", "fr", "ar")
+        noCompress += listOf("webp", "png")
     }
 
     bundle {
