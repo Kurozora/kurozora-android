@@ -10,8 +10,10 @@ import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.logging.SanitizingMemoryBufferSink
 import app.kurozora.core.network.ConnectivityObserver
 import app.kurozora.core.network.ConnectivityStatus
+import app.kurozora.core.offline.LocalSnapshotCache
 import app.kurozora.core.offline.OfflineActionQueue
 import app.kurozora.core.offline.OfflineSyncCoordinator
+import app.kurozora.core.offline.ProfileSnapshot
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.KeyValueStore
 import app.kurozora.core.settings.SessionCleanupUtils
@@ -73,7 +75,11 @@ class SettingsViewModel(
     private val memoryBufferSink: SanitizingMemoryBufferSink? = null,
     private val offlineSyncCoordinator: OfflineSyncCoordinator? = null,
     private val connectivityObserver: ConnectivityObserver? = null,
+    private val localSnapshotCache: LocalSnapshotCache? = null,
 ) : ViewModel() {
+
+    val kit: KurozoraKit
+        get() = kurozoraKit
 
     companion object {
         val LanguageOptions = listOf(
@@ -403,24 +409,27 @@ class SettingsViewModel(
         username: String = "",
         profileUrl: String? = null,
         bannerUrl: String? = null,
+        hasUserObject: Boolean = false,
     ) {
         _state.update {
+            if (it.isSavingProfile || it.isSavingMedia) return@update it
             it.copy(
-                displayNameInput = if (it.displayNameInput.isBlank()) displayName else it.displayNameInput,
-                emailInput = if (it.emailInput.isBlank()) email else it.emailInput,
-                bioInput = if (it.bioInput.isBlank()) bio else it.bioInput,
-                usernameInput = if (it.usernameInput.isBlank()) username else it.usernameInput,
-                profileImageUrl = it.profileImageUrl ?: profileUrl,
-                bannerImageUrl = it.bannerImageUrl ?: bannerUrl,
+                displayNameInput = displayName.ifBlank { it.displayNameInput },
+                emailInput = email.ifBlank { it.emailInput },
+                bioInput = bio,
+                usernameInput = username.ifBlank { it.usernameInput },
+                profileImageUrl = if (hasUserObject) profileUrl else (profileUrl ?: it.profileImageUrl),
+                bannerImageUrl = if (hasUserObject) bannerUrl else (bannerUrl ?: it.bannerImageUrl),
             )
         }
     }
 
     /**
      * Single-source-of-truth profile save (Display Name & Biography).
-     * Calls `user().updateMyProfile(...)` ONCE and invokes [onSynced] only on success.
+     * Calls `user().updateMyProfile(...)` ONCE and invokes [onSynced] / [onSyncedUser] only on success.
      */
     fun saveProfileViaKit(
+        onSyncedUser: ((User) -> Unit)? = null,
         onSynced: (displayName: String, bio: String) -> Unit = { _, _ -> },
     ) {
         if (!hasSession()) {
@@ -444,7 +453,7 @@ class SettingsViewModel(
                     val updatedName = result.data.data.nickname?.takeIf { it.isNotBlank() } ?: cleanName
                     val updatedBio = result.data.data.biography ?: cleanBio
                     val cachedUser = accountManager?.currentUser?.value
-                    if (cachedUser != null && accountManager.activeAccount.value?.id == cachedUser.id) {
+                    val syncedUser = if (cachedUser != null && accountManager.activeAccount.value?.id == cachedUser.id) {
                         val updatedUser = cachedUser.copy(
                             attributes = cachedUser.attributes.copy(
                                 username = updatedName.ifBlank { cachedUser.attributes.username },
@@ -452,8 +461,15 @@ class SettingsViewModel(
                             )
                         )
                         accountManager.updateCurrentUser(updatedUser)
+                        persistSelfProfileSnapshot(updatedUser)
+                        updatedUser
+                    } else {
+                        null
                     }
                     onSynced(updatedName, updatedBio)
+                    if (syncedUser != null) {
+                        onSyncedUser?.invoke(syncedUser)
+                    }
                     _state.update {
                         it.copy(
                             isSavingProfile = false,
@@ -480,9 +496,16 @@ class SettingsViewModel(
     }
 
     /**
-     * Uploads a real user-picked avatar or banner image via `user().updateMyProfile(...)`.
+     * Uploads a user-cropped/rendered avatar or banner image via `user().updateMyProfile(...)`,
+     * replacing the updated slot with a fresh [Media] object (clearing stale focal points),
+     * persisting to [AccountManager] & [LocalSnapshotCache], and notifying [onSyncedUser].
      */
-    fun uploadProfileImage(isBanner: Boolean, imageBytes: ByteArray) {
+    fun uploadProfileImage(
+        isBanner: Boolean,
+        imageBytes: ByteArray,
+        localPreviewPath: String? = null,
+        onSyncedUser: ((User) -> Unit)? = null,
+    ) {
         if (!hasSession()) {
             setStatusBanner("Sign in to upload profile images.", isError = true)
             return
@@ -491,31 +514,52 @@ class SettingsViewModel(
             setStatusBanner("Selected image file is empty.", isError = true)
             return
         }
+        if (_state.value.isSavingMedia) return
+
         viewModelScope.launch {
             _state.update { it.copy(isSavingMedia = true, statusBannerMessage = null) }
             val update = if (isBanner) UserUpdate(banner = imageBytes) else UserUpdate(profile = imageBytes)
             when (val res = kurozoraKit.user().updateMyProfile(update)) {
                 is Result.Success -> {
-                    val newProfileUrl = res.data.data.profileImageURL
-                    val newBannerUrl = res.data.data.bannerImageURL
+                    val isMockMode = kurozoraKit.mockState != null
+                    val mockPreviewUri = if (isMockMode) {
+                        localPreviewPath?.takeIf { it.isNotBlank() }?.let { "file://$it" }
+                    } else {
+                        null
+                    }
+                    val newProfileUrl = res.data.data.profileImageURL?.takeIf { it.isNotBlank() }
+                        ?: if (!isBanner) mockPreviewUri else null
+                    val newBannerUrl = res.data.data.bannerImageURL?.takeIf { it.isNotBlank() }
+                        ?: if (isBanner) mockPreviewUri else null
                     val cachedUser = accountManager?.currentUser?.value
-                    if (cachedUser != null && accountManager.activeAccount.value?.id == cachedUser.id &&
+                    val updatedUser = if (cachedUser != null &&
+                        (accountManager.activeAccount.value?.id == cachedUser.id || isMockMode) &&
                         (newProfileUrl != null || newBannerUrl != null)
                     ) {
-                        val updatedProfile = newProfileUrl?.let { url ->
-                            cachedUser.attributes.profile?.copy(url = url) ?: Media(url = url)
-                        } ?: cachedUser.attributes.profile
-                        val updatedBanner = newBannerUrl?.let { url ->
-                            cachedUser.attributes.banner?.copy(url = url) ?: Media(url = url)
-                        } ?: cachedUser.attributes.banner
-                        accountManager.updateCurrentUser(
-                            cachedUser.copy(
-                                attributes = cachedUser.attributes.copy(
-                                    profile = updatedProfile,
-                                    banner = updatedBanner,
-                                )
+                        val updatedProfile = if (newProfileUrl != null) {
+                            Media(url = newProfileUrl)
+                        } else {
+                            cachedUser.attributes.profile
+                        }
+                        val updatedBanner = if (newBannerUrl != null) {
+                            Media(url = newBannerUrl)
+                        } else {
+                            cachedUser.attributes.banner
+                        }
+                        cachedUser.copy(
+                            attributes = cachedUser.attributes.copy(
+                                profile = updatedProfile,
+                                banner = updatedBanner,
                             )
-                        )
+                        ).also { updated ->
+                            accountManager.updateCurrentUser(updated)
+                            persistSelfProfileSnapshot(updated)
+                        }
+                    } else {
+                        null
+                    }
+                    if (updatedUser != null) {
+                        onSyncedUser?.invoke(updatedUser)
                     }
                     _state.update {
                         it.copy(
@@ -542,6 +586,85 @@ class SettingsViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * Removes the user's current avatar or banner via `user().updateMyProfile(...)`,
+     * clearing the slot on [User] and [SettingsState], persisting to [AccountManager] &
+     * [LocalSnapshotCache], and notifying [onSyncedUser].
+     */
+    fun removeProfileImage(
+        isBanner: Boolean,
+        onSyncedUser: ((User) -> Unit)? = null,
+    ) {
+        if (!hasSession()) {
+            setStatusBanner("Sign in to update profile images.", isError = true)
+            return
+        }
+        if (_state.value.isSavingMedia) return
+
+        viewModelScope.launch {
+            _state.update { it.copy(isSavingMedia = true, statusBannerMessage = null, errorMessage = null) }
+            val update = if (isBanner) UserUpdate(removeBanner = true) else UserUpdate(removeProfile = true)
+            when (val res = kurozoraKit.user().updateMyProfile(update)) {
+                is Result.Success -> {
+                    val isMockMode = kurozoraKit.mockState != null
+                    val cachedUser = accountManager?.currentUser?.value
+                    val updatedUser = if (cachedUser != null &&
+                        (accountManager.activeAccount.value?.id == cachedUser.id || isMockMode)
+                    ) {
+                        cachedUser.copy(
+                            attributes = cachedUser.attributes.copy(
+                                profile = if (!isBanner) null else cachedUser.attributes.profile,
+                                banner = if (isBanner) null else cachedUser.attributes.banner,
+                            )
+                        ).also { updated ->
+                            accountManager.updateCurrentUser(updated)
+                            persistSelfProfileSnapshot(updated)
+                        }
+                    } else {
+                        null
+                    }
+                    if (updatedUser != null) {
+                        onSyncedUser?.invoke(updatedUser)
+                    }
+                    _state.update {
+                        it.copy(
+                            isSavingMedia = false,
+                            savedAccounts = accountManager?.getAllAccounts() ?: it.savedAccounts,
+                            activeAccountId = accountManager?.activeAccount?.value?.id ?: it.activeAccountId,
+                            profileImageUrl = if (!isBanner) null else it.profileImageUrl,
+                            bannerImageUrl = if (isBanner) null else it.bannerImageUrl,
+                            statusBannerMessage = res.data.message.ifBlank {
+                                if (isBanner) "Banner image removed." else "Avatar image removed."
+                            },
+                            statusBannerIsError = false,
+                            errorMessage = null,
+                        )
+                    }
+                }
+                is Result.Error -> {
+                    val message = ErrorMessageProvider.getMessage(res.error)
+                    _state.update {
+                        it.copy(
+                            isSavingMedia = false,
+                            statusBannerMessage = message,
+                            statusBannerIsError = true,
+                            errorMessage = message,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun persistSelfProfileSnapshot(updatedUser: User) {
+        val cache = localSnapshotCache ?: return
+        val scope = LocalSnapshotCache.scopeForAccount(
+            accountManager?.activeAccount?.value?.id ?: updatedUser.id.takeIf { it.isNotBlank() }
+        )
+        val existing = cache.readSelfProfile(scope)?.data ?: ProfileSnapshot()
+        cache.writeSelfProfile(scope, existing.copy(user = updatedUser))
     }
 
     fun saveLanguageViaKit(language: String = _state.value.selectedLanguage) {

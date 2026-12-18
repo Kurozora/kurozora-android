@@ -709,13 +709,16 @@ fun KurozoraNavigationRail(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (appState.isAuthenticated) {
+                            val profileMedia = appState.currentUser?.attributes?.profile
                             KurozoraCircularPortrait(
                                 name = appState.currentUserDisplayName,
-                                imageUrl = appState.currentUser?.attributes?.profile?.url,
+                                imageUrl = profileMedia?.url,
                                 primaryColor = colors.tint,
                                 size = 32.dp,
                                 fallbackRes = R.drawable.placeholder_user_profile,
                                 modifier = Modifier.border(1.dp, colors.borderPrimary, CircleShape),
+                                focalX = profileMedia?.focalX,
+                                focalY = profileMedia?.focalY,
                             )
                         } else {
                             Box(
@@ -900,13 +903,16 @@ fun DesktopFloatingSidebar(
             ) {
                 Box(modifier = Modifier.size(40.dp)) {
                     if (appState.isAuthenticated) {
+                        val profileMedia = appState.currentUser?.attributes?.profile
                         KurozoraCircularPortrait(
                             name = appState.currentUserDisplayName,
-                            imageUrl = appState.currentUser?.attributes?.profile?.url,
+                            imageUrl = profileMedia?.url,
                             primaryColor = colors.tint,
                             size = 40.dp,
                             fallbackRes = R.drawable.placeholder_user_profile,
-                            modifier = Modifier.border(1.dp, colors.borderPrimary, CircleShape)
+                            modifier = Modifier.border(1.dp, colors.borderPrimary, CircleShape),
+                            focalX = profileMedia?.focalX,
+                            focalY = profileMedia?.focalY,
                         )
                     } else {
                         Box(
@@ -1087,9 +1093,10 @@ fun MobileAndTabletTopBar(
                         }
                     }
                     if (appState.isAuthenticated) {
+                        val profileMedia = appState.currentUser?.attributes?.profile
                         KurozoraCircularPortrait(
                             name = appState.currentUserDisplayName,
-                            imageUrl = appState.currentUser?.attributes?.profile?.url,
+                            imageUrl = profileMedia?.url,
                             primaryColor = colors.tint,
                             size = 28.dp,
                             fallbackRes = R.drawable.placeholder_user_profile,
@@ -1099,7 +1106,9 @@ fun MobileAndTabletTopBar(
                                     appState.isMobileNavDrawerOpen = false
                                     appState.isSearchOverlayOpen = false
                                     appState.navigate("/me")
-                                }
+                                },
+                            focalX = profileMedia?.focalX,
+                            focalY = profileMedia?.focalY,
                         )
                     } else {
                         Box(
@@ -1210,15 +1219,18 @@ fun MobileAndTabletTopBar(
                     }
                     Box {
                         if (appState.isAuthenticated) {
+                            val profileMedia = appState.currentUser?.attributes?.profile
                             KurozoraCircularPortrait(
                                 name = appState.currentUserDisplayName,
-                                imageUrl = appState.currentUser?.attributes?.profile?.url,
+                                imageUrl = profileMedia?.url,
                                 primaryColor = colors.tint,
                                 size = 28.dp,
                                 fallbackRes = R.drawable.placeholder_user_profile,
                                 modifier = Modifier
                                     .border(1.dp, colors.borderPrimary, CircleShape)
-                                    .clickable { appState.isUserDropdownOpen = !appState.isUserDropdownOpen }
+                                    .clickable { appState.isUserDropdownOpen = !appState.isUserDropdownOpen },
+                                focalX = profileMedia?.focalX,
+                                focalY = profileMedia?.focalY,
                             )
                         } else {
                             Box(
@@ -1324,19 +1336,33 @@ fun MobileHamburgerDrawer(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(colors.tint),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = appState.currentUserDisplayName.take(1).uppercase(),
-                        color = colors.btnTintedText,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 16.sp
+                val drawerProfileMedia = appState.currentUser?.attributes?.profile
+                if (!drawerProfileMedia?.url.isNullOrBlank()) {
+                    KurozoraCircularPortrait(
+                        name = appState.currentUserDisplayName,
+                        imageUrl = drawerProfileMedia?.url,
+                        primaryColor = colors.tint,
+                        size = 38.dp,
+                        fallbackRes = R.drawable.placeholder_user_profile,
+                        modifier = Modifier.border(1.dp, colors.borderPrimary, CircleShape),
+                        focalX = drawerProfileMedia?.focalX,
+                        focalY = drawerProfileMedia?.focalY,
                     )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(colors.tint),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = appState.currentUserDisplayName.take(1).uppercase(),
+                            color = colors.btnTintedText,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 16.sp
+                        )
+                    }
                 }
                 Column {
                     Text(appState.currentUserDisplayName, color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)

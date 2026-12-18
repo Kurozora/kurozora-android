@@ -51,9 +51,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kurozora.core.media.CropAspectPreset
+import app.kurozora.core.media.ProfileImageProcessor
 import app.kurozora.core.settings.AndroidAppIconManager
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
+import app.kurozora.ui.components.media.ImageCropperDialog
+import app.kurozora.ui.components.media.ProfileImageStudioSheet
+import app.kurozora.ui.components.media.ProfileMediaActionSheet
+import app.kurozora.ui.components.media.StudioImageTarget
 import app.kurozora.ui.screens.settings.components.TextPreferenceWidget
 import app.kurozora.ui.screens.settings.components.TwoPanelBox
 import app.kurozora.ui.state.KurozoraAppState
@@ -99,6 +105,10 @@ fun SettingsScreen(
     var pendingDangerAction by remember { mutableStateOf<String?>(null) }
     var showResetPrefsDialog by remember { mutableStateOf(false) }
     var pendingRemindersBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var activeActionSheetTargetName by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeStudioTargetName by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCropUriString by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCropPresetName by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshLocalDiagnostics()
@@ -127,6 +137,7 @@ fun SettingsScreen(
                 username = appState.currentUserHandle,
                 profileUrl = appState.currentUser?.attributes?.profile?.url,
                 bannerUrl = appState.currentUser?.attributes?.banner?.url,
+                hasUserObject = appState.currentUser != null,
             )
         }
     }
@@ -181,49 +192,6 @@ fun SettingsScreen(
         }
     }
 
-    // Real Android Image Pickers for Avatar and Banner
-    val avatarPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            when (val picked = withContext(Dispatchers.IO) { readUriPayload(context, uri, MAX_IMAGE_UPLOAD_BYTES) }) {
-                is UriPayloadReadResult.Success -> viewModel.uploadProfileImage(isBanner = false, imageBytes = picked.bytes)
-                is UriPayloadReadResult.TooLarge -> {
-                    val maxMb = (picked.maxBytes / (1024L * 1024L)).coerceAtLeast(1L).toInt()
-                    viewModel.setStatusBanner(
-                        resources.getString(R.string.settings_file_too_large, maxMb),
-                        isError = true,
-                    )
-                }
-                UriPayloadReadResult.Error -> {
-                    viewModel.setStatusBanner("Could not read the selected avatar image.", isError = true)
-                }
-            }
-        }
-    }
-
-    val bannerPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            when (val picked = withContext(Dispatchers.IO) { readUriPayload(context, uri, MAX_IMAGE_UPLOAD_BYTES) }) {
-                is UriPayloadReadResult.Success -> viewModel.uploadProfileImage(isBanner = true, imageBytes = picked.bytes)
-                is UriPayloadReadResult.TooLarge -> {
-                    val maxMb = (picked.maxBytes / (1024L * 1024L)).coerceAtLeast(1L).toInt()
-                    viewModel.setStatusBanner(
-                        resources.getString(R.string.settings_file_too_large, maxMb),
-                        isError = true,
-                    )
-                }
-                UriPayloadReadResult.Error -> {
-                    viewModel.setStatusBanner("Could not read the selected banner image.", isError = true)
-                }
-            }
-        }
-    }
-
     val handleSwitchAccount: (String) -> Unit = remember(viewModel, appState, context, scope) {
         { accountId ->
             viewModel.switchSavedAccount(accountId) { activeAccount, user ->
@@ -262,12 +230,10 @@ fun SettingsScreen(
     val callbacks = remember(viewModel, appState, handleSwitchAccount, handleRemoveAccount) {
         SettingsSubScreenCallbacks(
             onPickAvatar = {
-                AndroidAppIconManager.suppressNextBackgroundApply()
-                avatarPickerLauncher.launch("image/*")
+                activeActionSheetTargetName = StudioImageTarget.AVATAR.name
             },
             onPickBanner = {
-                AndroidAppIconManager.suppressNextBackgroundApply()
-                bannerPickerLauncher.launch("image/*")
+                activeActionSheetTargetName = StudioImageTarget.BANNER.name
             },
             onPickImportXml = {
                 AndroidAppIconManager.suppressNextBackgroundApply()
@@ -475,6 +441,130 @@ fun SettingsScreen(
                 viewModel.syncAfterLocalPreferencesReset()
             },
             onDismiss = { showResetPrefsDialog = false },
+        )
+    }
+
+    val allowAnimatedGif = appState.hasPremiumEntitlement
+    val activeActionSheetTarget = activeActionSheetTargetName?.let { name ->
+        runCatching { StudioImageTarget.valueOf(name) }.getOrNull()
+    }
+    if (activeActionSheetTarget != null) {
+        val isBanner = activeActionSheetTarget == StudioImageTarget.BANNER
+        val currentProfileUrl = state.profileImageUrl
+        val hasExistingMedia = if (isBanner) {
+            !state.bannerImageUrl.isNullOrBlank()
+        } else {
+            !currentProfileUrl.isNullOrBlank() &&
+                !currentProfileUrl.contains("ui-avatars.com", ignoreCase = true)
+        }
+        ProfileMediaActionSheet(
+            target = activeActionSheetTarget,
+            allowAnimatedGif = allowAnimatedGif,
+            hasExistingMedia = hasExistingMedia,
+            hasPendingChange = false,
+            onDismiss = { activeActionSheetTargetName = null },
+            onPickPhotoUri = { uri ->
+                activeActionSheetTargetName = null
+                pendingCropUriString = uri.toString()
+                pendingCropPresetName = activeActionSheetTarget.preset.name
+            },
+            onOpenStudio = {
+                val target = activeActionSheetTarget
+                activeActionSheetTargetName = null
+                activeStudioTargetName = target.name
+            },
+            onRemove = {
+                val target = activeActionSheetTarget
+                activeActionSheetTargetName = null
+                viewModel.removeProfileImage(
+                    isBanner = target == StudioImageTarget.BANNER,
+                    onSyncedUser = { appState.syncUpdatedUserProfile(it) },
+                )
+            },
+        )
+    }
+
+    val activeStudioTarget = activeStudioTargetName?.let { name ->
+        runCatching { StudioImageTarget.valueOf(name) }.getOrNull()
+    }
+    if (activeStudioTarget != null) {
+        ProfileImageStudioSheet(
+            target = activeStudioTarget,
+            kurozoraKit = viewModel.kit,
+            allowAnimatedGif = allowAnimatedGif,
+            initialDisplayName = state.displayNameInput.ifBlank { appState.currentUserDisplayName },
+            currentAvatarUrl = state.profileImageUrl,
+            currentBannerUrl = state.bannerImageUrl,
+            usernameHandle = state.usernameInput.ifBlank { appState.currentUserHandle },
+            currentAvatarFocalX = appState.currentUser?.attributes?.profile?.focalX,
+            currentAvatarFocalY = appState.currentUser?.attributes?.profile?.focalY,
+            currentBannerFocalX = appState.currentUser?.attributes?.banner?.focalX,
+            currentBannerFocalY = appState.currentUser?.attributes?.banner?.focalY,
+            onDismiss = { activeStudioTargetName = null },
+            onPickPhotoUri = { uri ->
+                activeStudioTargetName = null
+                pendingCropUriString = uri.toString()
+                pendingCropPresetName = activeStudioTarget.preset.name
+            },
+            onApplyRenderedBytes = { bytes ->
+                val isBanner = activeStudioTarget == StudioImageTarget.BANNER
+                activeStudioTargetName = null
+                scope.launch {
+                    val previewFile = withContext(Dispatchers.IO) {
+                        runCatching {
+                            ProfileImageProcessor.saveLocalPreviewBytes(
+                                context = context,
+                                bytes = bytes,
+                                prefix = if (isBanner) "banner" else "avatar",
+                            )
+                        }.getOrNull()
+                    }
+                    viewModel.uploadProfileImage(
+                        isBanner = isBanner,
+                        imageBytes = bytes,
+                        localPreviewPath = previewFile?.absolutePath,
+                        onSyncedUser = { appState.syncUpdatedUserProfile(it) },
+                    )
+                }
+            },
+        )
+    }
+
+    val pendingCropUri = pendingCropUriString?.let { runCatching { Uri.parse(it) }.getOrNull() }
+    val pendingCropPreset = pendingCropPresetName?.let { name ->
+        runCatching { CropAspectPreset.valueOf(name) }.getOrNull()
+    }
+    if (pendingCropUri != null && pendingCropPreset != null) {
+        ImageCropperDialog(
+            sourceUri = pendingCropUri,
+            preset = pendingCropPreset,
+            allowAnimatedGif = allowAnimatedGif,
+            onDismiss = {
+                pendingCropUriString = null
+                pendingCropPresetName = null
+            },
+            onCropped = { bytes ->
+                val isBanner = pendingCropPreset == CropAspectPreset.BANNER
+                pendingCropUriString = null
+                pendingCropPresetName = null
+                scope.launch {
+                    val previewFile = withContext(Dispatchers.IO) {
+                        runCatching {
+                            ProfileImageProcessor.saveLocalPreviewBytes(
+                                context = context,
+                                bytes = bytes,
+                                prefix = if (isBanner) "banner" else "avatar",
+                            )
+                        }.getOrNull()
+                    }
+                    viewModel.uploadProfileImage(
+                        isBanner = isBanner,
+                        imageBytes = bytes,
+                        localPreviewPath = previewFile?.absolutePath,
+                        onSyncedUser = { appState.syncUpdatedUserProfile(it) },
+                    )
+                }
+            },
         )
     }
 }

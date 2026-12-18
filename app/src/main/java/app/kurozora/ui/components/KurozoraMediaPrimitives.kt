@@ -37,12 +37,60 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.ui.R
 import app.kurozora.ui.theme.LocalKurozoraColors
 import coil3.compose.AsyncImage
+import kurozorakit.data.models.media.Media
 import java.util.Locale
+import kotlin.math.roundToInt
+
+/**
+ * RTL-invariant focal-point [Alignment] matching `kurozora-web` `Media::getFocalPointCoordinates`.
+ * Centers the focal coordinate `(focalX, focalY)` inside the container and clamps the overflow
+ * so no empty edges ever appear, without mirroring horizontally in RTL locales.
+ */
+class FocalPointAlignment(
+    val focalX: Float,
+    val focalY: Float,
+) : Alignment {
+    override fun align(size: IntSize, space: IntSize, layoutDirection: LayoutDirection): IntOffset {
+        val clampedX = focalX.coerceIn(0f, 1f)
+        val clampedY = focalY.coerceIn(0f, 1f)
+        val x = if (size.width > space.width) {
+            ((space.width / 2f) - (clampedX * size.width)).roundToInt()
+                .coerceIn(space.width - size.width, 0)
+        } else {
+            ((space.width - size.width) / 2f).roundToInt()
+        }
+        val y = if (size.height > space.height) {
+            ((space.height / 2f) - (clampedY * size.height)).roundToInt()
+                .coerceIn(space.height - size.height, 0)
+        } else {
+            ((space.height - size.height) / 2f).roundToInt()
+        }
+        return IntOffset(x, y)
+    }
+
+    override fun equals(other: Any?): Boolean =
+        other is FocalPointAlignment && focalX == other.focalX && focalY == other.focalY
+
+    override fun hashCode(): Int = 31 * focalX.hashCode() + focalY.hashCode()
+}
+
+fun focalPointAlignment(focalX: Double?, focalY: Double?): Alignment {
+    if (focalX == null && focalY == null) return Alignment.Center
+    val x = (focalX ?: 0.5).toFloat().coerceIn(0f, 1f)
+    val y = (focalY ?: 0.5).toFloat().coerceIn(0f, 1f)
+    return FocalPointAlignment(x, y)
+}
+
+fun focalPointAlignment(media: Media?): Alignment =
+    focalPointAlignment(media?.focalX, media?.focalY)
 
 /**
  * Clean, borderless-first poster artwork matching `kurozora-android`'s crisp poster presentation:
@@ -61,6 +109,8 @@ fun KurozoraPosterArtwork(
     cornerRadius: Dp = 8.dp,
     @DrawableRes fallbackRes: Int = R.drawable.placeholder_anime_poster,
     modifier: Modifier = Modifier,
+    focalX: Double? = null,
+    focalY: Double? = null,
 ) {
     val colors = LocalKurozoraColors.current
     val shape = if (isBookCover) {
@@ -88,6 +138,7 @@ fun KurozoraPosterArtwork(
                 contentDescription = title,
                 error = fallbackPainter,
                 fallback = fallbackPainter,
+                alignment = focalPointAlignment(focalX, focalY),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -135,6 +186,8 @@ fun KurozoraBannerArtwork(
     showHairlineBorder: Boolean = true,
     @DrawableRes fallbackRes: Int = R.drawable.placeholder_anime_banner,
     modifier: Modifier = Modifier,
+    focalX: Double? = null,
+    focalY: Double? = null,
 ) {
     val colors = LocalKurozoraColors.current
     val shape = RoundedCornerShape(cornerRadius)
@@ -156,6 +209,7 @@ fun KurozoraBannerArtwork(
                 contentDescription = title,
                 error = fallbackPainter,
                 fallback = fallbackPainter,
+                alignment = focalPointAlignment(focalX, focalY),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -339,6 +393,8 @@ fun KurozoraCircularPortrait(
     size: Dp,
     @DrawableRes fallbackRes: Int = R.drawable.placeholder_user_profile,
     modifier: Modifier = Modifier,
+    focalX: Double? = null,
+    focalY: Double? = null,
 ) {
     val colors = LocalKurozoraColors.current
     val fallbackPainter = painterResource(fallbackRes)
@@ -357,6 +413,7 @@ fun KurozoraCircularPortrait(
                 contentDescription = name,
                 error = fallbackPainter,
                 fallback = fallbackPainter,
+                alignment = focalPointAlignment(focalX, focalY),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )

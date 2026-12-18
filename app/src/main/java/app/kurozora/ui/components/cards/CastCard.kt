@@ -78,6 +78,8 @@ fun CastCard(
                 accentColor = colors.tint,
                 cornerRadius = 8.dp,
                 fallbackRes = R.drawable.placeholder_person_poster,
+                focalX = person?.attributes?.profile?.focalX,
+                focalY = person?.attributes?.profile?.focalY,
                 modifier = Modifier
                     .width(portraitWidth)
                     .height(portraitHeight)
@@ -167,6 +169,8 @@ fun CastCard(
                 accentColor = colors.tint,
                 cornerRadius = 8.dp,
                 fallbackRes = R.drawable.placeholder_person_poster,
+                focalX = character?.attributes?.profile?.focalX,
+                focalY = character?.attributes?.profile?.focalY,
                 modifier = Modifier
                     .width(portraitWidth)
                     .height(portraitHeight)

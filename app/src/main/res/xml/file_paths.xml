@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="camera_captures" path="camera_captures/" />
+    <cache-path name="cropped_media" path="cropped_media/" />
+</paths>

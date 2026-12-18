@@ -96,6 +96,7 @@ import app.kurozora.ui.components.PaginationFooter
 import app.kurozora.ui.components.SectionHeaderRow
 import app.kurozora.ui.components.ShimmerDetailBanner
 import app.kurozora.ui.components.UserBadgeShelf
+import app.kurozora.ui.components.focalPointAlignment
 import app.kurozora.ui.components.rememberInlineTranslation
 import app.kurozora.ui.components.rememberKurozoraHaptics
 import app.kurozora.ui.components.resolveMediaGridColumns
@@ -168,9 +169,27 @@ fun ProfileScreen(
         )
         return
     }
-    val user = state.user ?: return
+    val rawUser = state.user ?: return
+    val isOwnProfile = state.isSelf || (appState.isAuthenticated && rawUser.id == appState.currentUserId)
+    val syncedSelfAttrs = if (isOwnProfile) {
+        appState.currentUser?.takeIf { it.id == rawUser.id || rawUser.id.isBlank() }?.attributes
+    } else {
+        null
+    }
+    val user = if (syncedSelfAttrs != null) {
+        rawUser.copy(
+            attributes = rawUser.attributes.copy(
+                username = syncedSelfAttrs.username.ifBlank { rawUser.attributes.username },
+                slug = syncedSelfAttrs.slug.ifBlank { rawUser.attributes.slug },
+                biography = syncedSelfAttrs.biography,
+                profile = syncedSelfAttrs.profile,
+                banner = syncedSelfAttrs.banner,
+            )
+        )
+    } else {
+        rawUser
+    }
     val attrs = user.attributes
-    val isOwnProfile = state.isSelf || (appState.isAuthenticated && user.id == appState.currentUserId)
     val displayName = if (isOwnProfile && appState.currentUserDisplayName.isNotBlank() && appState.currentUserDisplayName != "Guest") {
         appState.currentUserDisplayName
     } else {
@@ -1144,6 +1163,7 @@ private fun ProfileHeader(
                     AsyncImage(
                         model = bannerUrl,
                         contentDescription = displayName,
+                        alignment = focalPointAlignment(attrs.banner),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -1185,6 +1205,13 @@ private fun ProfileHeader(
                             }
                         )
                         if (isOwnProfile) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.profile_edit_profile), color = colors.textPrimary, fontSize = 13.sp) },
+                                onClick = {
+                                    isProfileMoreMenuOpen = false
+                                    appState.navigate("/profile/edit")
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.profile_account_settings), color = colors.textPrimary, fontSize = 13.sp) },
                                 onClick = {
@@ -1259,6 +1286,8 @@ private fun ProfileHeader(
                             primaryColor = avatarColor,
                             size = 86.dp,
                             fallbackRes = R.drawable.placeholder_user_profile,
+                            focalX = attrs.profile?.focalX,
+                            focalY = attrs.profile?.focalY,
                             modifier = Modifier.border(3.dp, colors.bgPrimary, CircleShape)
                         )
                         if (isOnline) {

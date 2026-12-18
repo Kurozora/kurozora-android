@@ -58,6 +58,7 @@ import app.kurozora.ui.screens.list.ItemListViewModel
 import app.kurozora.ui.screens.main.MainViewModel
 import app.kurozora.ui.screens.notification.NotificationViewModel
 import app.kurozora.ui.screens.profile.ProfileViewModel
+import app.kurozora.ui.screens.profile.edit.EditProfileViewModel
 import app.kurozora.ui.screens.profile.settings.ActiveSessionsViewModel
 import app.kurozora.ui.screens.profile.settings.BlockedAccountsViewModel
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
@@ -307,6 +308,13 @@ val appModule = module {
     viewModel { FeedViewModel(get(), get()) }
     viewModel { NotificationViewModel(get(), get()) }
     viewModel {
+        EditProfileViewModel(
+            kurozoraKit = get(),
+            accountManager = get(),
+            localSnapshotCache = get(),
+        )
+    }
+    viewModel {
         SettingsViewModel(
             kurozoraKit = get(),
             accountManager = get(),
@@ -317,6 +325,7 @@ val appModule = module {
             memoryBufferSink = get(),
             offlineSyncCoordinator = get(),
             connectivityObserver = get(),
+            localSnapshotCache = get(),
         )
     }
     viewModel { ActiveSessionsViewModel(get(), get()) }

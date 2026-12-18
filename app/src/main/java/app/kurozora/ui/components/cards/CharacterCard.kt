@@ -61,7 +61,9 @@ fun CharacterCard(
                 imageUrl = imageUrl,
                 primaryColor = avatarColor,
                 size = 56.dp,
-                fallbackRes = R.drawable.placeholder_person_poster
+                fallbackRes = R.drawable.placeholder_person_poster,
+                focalX = attrs.profile?.focalX,
+                focalY = attrs.profile?.focalY,
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(
@@ -106,7 +108,9 @@ fun CharacterCard(
                     imageUrl = imageUrl,
                     primaryColor = avatarColor,
                     size = portraitSize,
-                    fallbackRes = R.drawable.placeholder_person_poster
+                    fallbackRes = R.drawable.placeholder_person_poster,
+                    focalX = attrs.profile?.focalX,
+                    focalY = attrs.profile?.focalY,
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))

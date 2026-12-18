@@ -39,7 +39,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.UploadFile
@@ -61,6 +60,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.FamilyRestroom
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -143,6 +143,7 @@ import app.kurozora.ui.R
 import app.kurozora.ui.components.KurozoraAppIconSquircle
 import app.kurozora.ui.components.KurozoraCircularPortrait
 import app.kurozora.ui.components.UserBadgeShelf
+import app.kurozora.ui.components.focalPointAlignment
 import app.kurozora.ui.components.cards.MediaCardViewMode
 import app.kurozora.ui.screens.settings.components.AppThemeCarouselPreferenceWidget
 import app.kurozora.ui.screens.settings.components.Preference
@@ -441,6 +442,13 @@ private fun AccountSettingsSubScreen(
         Preference.PreferenceGroup(
             title = stringResource(R.string.settings_group_profile),
             preferenceItems = listOf(
+                Preference.PreferenceItem.TextPreference(
+                    key = SettingsPrefKeys.ACCOUNT_EDIT_PROFILE,
+                    title = stringResource(R.string.profile_edit_profile),
+                    subtitle = stringResource(R.string.edit_profile_subtitle),
+                    icon = Icons.Outlined.Edit,
+                    onClick = { appState.navigate("/profile/edit") },
+                ),
                 Preference.PreferenceItem.EditTextPreference(
                     key = SettingsPrefKeys.ACCOUNT_DISPLAY_NAME,
                     title = stringResource(R.string.settings_display_name),
@@ -451,7 +459,9 @@ private fun AccountSettingsSubScreen(
                     enabled = !state.isSavingProfile,
                     onConfirm = { newName ->
                         viewModel.updateDisplayNameInput(newName)
-                        viewModel.saveProfileViaKit { updatedName, updatedBio ->
+                        viewModel.saveProfileViaKit(
+                            onSyncedUser = { appState.syncUpdatedUserProfile(it) },
+                        ) { updatedName, updatedBio ->
                             appState.syncLocalProfileInfo(updatedName, updatedBio)
                         }
                     },
@@ -466,7 +476,9 @@ private fun AccountSettingsSubScreen(
                     enabled = !state.isSavingProfile,
                     onConfirm = { newBio ->
                         viewModel.updateBioInput(newBio)
-                        viewModel.saveProfileViaKit { updatedName, updatedBio ->
+                        viewModel.saveProfileViaKit(
+                            onSyncedUser = { appState.syncUpdatedUserProfile(it) },
+                        ) { updatedName, updatedBio ->
                             appState.syncLocalProfileInfo(updatedName, updatedBio)
                         }
                     },
@@ -692,6 +704,7 @@ private fun AccountMultiCardCarousel(
                                 AsyncImage(
                                     model = bannerUrl,
                                     contentDescription = "Profile Banner",
+                                    alignment = focalPointAlignment(userAttributes?.banner),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -721,7 +734,7 @@ private fun AccountMultiCardCarousel(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.CameraAlt,
+                                    imageVector = Icons.Outlined.Edit,
                                     contentDescription = "Change Banner",
                                     tint = Color.White,
                                     modifier = Modifier.size(16.dp),
@@ -740,6 +753,8 @@ private fun AccountMultiCardCarousel(
                                 primaryColor = colors.tint,
                                 size = 64.dp,
                                 fallbackRes = R.drawable.placeholder_user_profile,
+                                focalX = userAttributes?.profile?.focalX,
+                                focalY = userAttributes?.profile?.focalY,
                                 modifier = Modifier
                                     .border(2.dp, colors.bgSecondary, CircleShape)
                                     .clickable(enabled = !isUploading, onClick = onPickAvatar),
@@ -755,7 +770,7 @@ private fun AccountMultiCardCarousel(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.CameraAlt,
+                                    imageVector = Icons.Outlined.Edit,
                                     contentDescription = "Change Avatar",
                                     tint = Color.White,
                                     modifier = Modifier.size(12.dp),
@@ -838,6 +853,7 @@ private fun AccountMultiCardCarousel(
                                 AsyncImage(
                                     model = savedBannerUrl,
                                     contentDescription = "Saved Account Banner",
+                                    alignment = focalPointAlignment(savedAttributes?.banner),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -872,6 +888,8 @@ private fun AccountMultiCardCarousel(
                                 primaryColor = colors.bgTertiary,
                                 size = 64.dp,
                                 fallbackRes = R.drawable.placeholder_user_profile,
+                                focalX = savedAttributes?.profile?.focalX,
+                                focalY = savedAttributes?.profile?.focalY,
                                 modifier = Modifier.border(2.dp, colors.bgSecondary, CircleShape),
                             )
                         }

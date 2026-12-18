@@ -811,6 +811,28 @@ class KurozoraAppState(
         currentUserBio = cleanBio
     }
 
+    /**
+     * Synchronizes a freshly updated [User] (from Edit Profile or Settings media/profile updates)
+     * across reactive [KurozoraAppState] properties and [AccountManager] persistence so Profile
+     * and Settings screens immediately reflect changes without waiting for a network round-trip.
+     */
+    fun syncUpdatedUserProfile(updatedUser: User) {
+        currentUser = updatedUser
+        currentUserId = updatedUser.id
+        currentUserHandle = updatedUser.attributes.slug.ifBlank { updatedUser.attributes.username }
+        currentUserDisplayName = updatedUser.attributes.username.ifBlank { currentUserDisplayName }
+        if (!updatedUser.attributes.email.isNullOrBlank()) {
+            currentUserEmail = updatedUser.attributes.email.orEmpty()
+        }
+        currentUserBio = updatedUser.attributes.biography.orEmpty()
+        val currentAuthToken = accountManager?.activeAccount?.value?.token
+        if (accountManager != null &&
+            (accountManager.activeAccount.value?.id == updatedUser.id || !currentAuthToken.isNullOrBlank())
+        ) {
+            accountManager.updateCurrentUser(updatedUser, currentAuthToken)
+        }
+    }
+
     fun updateProfileInfo(displayName: String, bio: String) {
         syncLocalProfileInfo(displayName, bio)
         val cleanName = displayName.trim()
@@ -1210,7 +1232,7 @@ class KurozoraAppState(
         "/gamelist" -> {
             if (isAuthenticated && currentUserId.isNotBlank()) "/profile/$currentUserId/games" else "/gamelist"
         }
-        "/profile/settings/sessions", "/settings/sessions", "/profile/settings/blocked", "/settings/blocked", "/notifications", "/recap", "/explore/recap", "/sign-up/child" -> {
+        "/profile/edit", "/me/edit", "/settings/edit-profile", "/profile/settings/sessions", "/settings/sessions", "/profile/settings/blocked", "/settings/blocked", "/notifications", "/recap", "/explore/recap", "/sign-up/child" -> {
             if (isAuthenticated) {
                 normalized
             } else {

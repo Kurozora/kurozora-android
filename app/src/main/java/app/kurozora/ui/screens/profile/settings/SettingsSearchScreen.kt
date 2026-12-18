@@ -82,6 +82,16 @@ fun buildSettingsSearchIndex(
     } else {
         add(
             SettingsSearchResult(
+                key = SettingsPrefKeys.ACCOUNT_EDIT_PROFILE,
+                title = "Edit Profile",
+                subtitle = "Edit display name, username, biography, avatar, and banner",
+                category = SettingsCategory.ACCOUNT,
+                groupTitle = "Profile",
+                keywords = listOf("edit profile", "avatar", "banner", "username", "nickname", "bio", "profile"),
+            )
+        )
+        add(
+            SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_DISPLAY_NAME,
                 title = "Display Name",
                 subtitle = "Update your public Kurozora profile name",

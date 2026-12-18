@@ -68,6 +68,8 @@ fun UserCard(
                 imageUrl = avatarUrl,
                 primaryColor = avatarColor,
                 size = 48.dp,
+                focalX = attrs.profile?.focalX,
+                focalY = attrs.profile?.focalY,
             )
             if (isOnline) {
                 Box(
