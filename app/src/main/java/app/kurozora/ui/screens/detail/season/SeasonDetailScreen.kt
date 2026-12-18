@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kurozora.core.util.usableImageUrl
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
 import app.kurozora.ui.components.ErrorState
@@ -58,6 +59,7 @@ import app.kurozora.ui.components.PaginationFooter
 import app.kurozora.ui.components.ShimmerCard
 import app.kurozora.ui.components.ShimmerDetailBanner
 import app.kurozora.ui.components.episodeGridColumns
+import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.ui.components.performAppHaptic
 import app.kurozora.ui.components.cards.EpisodeCard
 import app.kurozora.ui.components.cards.SeasonCard
@@ -283,9 +285,24 @@ fun SeasonDetailScreen(
                 }
 
                 // Redesigned Season summary card (3:4 poster + Premiere/Episodes/Score table) right before Synopsis
+                val seasonPosterUrl = season.attributes.poster.usableImageUrl()
+                val seasonPosterSubtitle = stringResource(R.string.lightbox_poster)
                 SeasonCard(
                     season = season,
                     onClick = {},
+                    onPosterClick = seasonPosterUrl?.let { url ->
+                        {
+                            appState.openMediaLightbox(
+                                items = listOf(
+                                    MediaLightboxItem(
+                                        url = url,
+                                        title = season.attributes.title.ifBlank { "Season ${season.attributes.number}" },
+                                        subtitle = seasonPosterSubtitle,
+                                    )
+                                )
+                            )
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
 

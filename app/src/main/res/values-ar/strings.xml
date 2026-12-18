@@ -1257,4 +1257,21 @@
     <string name="library_action_unhide">إظهار في المكتبة</string>
     <string name="library_action_rewatch_count">إعادات المشاهدة: %1$d</string>
     <string name="library_import_progress">جارٍ استيراد المكتبة: %1$d / %2$d</string>
+
+    <!-- Fullscreen Media Lightbox -->
+    <string name="lightbox_close">إغلاق عارض الصور</string>
+    <string name="lightbox_share">مشاركة الصورة</string>
+    <string name="lightbox_save">حفظ الصورة</string>
+    <string name="lightbox_copy_link">نسخ الرابط</string>
+    <string name="lightbox_open_in_browser">فتح في المتصفح</string>
+    <string name="lightbox_saved_to">تم الحفظ في %1$s</string>
+    <string name="lightbox_save_failed">فشل حفظ الصورة</string>
+    <string name="lightbox_share_failed">فشل مشاركة الصورة</string>
+    <string name="lightbox_link_copied">تم نسخ الرابط إلى الحافظة</string>
+    <string name="lightbox_load_error">تعذر تحميل الصورة</string>
+    <string name="lightbox_poster">الملصق</string>
+    <string name="lightbox_banner">الغلاف</string>
+    <string name="lightbox_artwork">العمل الفني</string>
+    <string name="lightbox_portrait">الصورة الشخصية</string>
+    <string name="lightbox_logo">الشعار</string>
 </resources>

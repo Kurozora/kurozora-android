@@ -73,6 +73,7 @@ import app.kurozora.ui.components.KurozoraGlobalFooter
 import app.kurozora.ui.components.KurozoraPosterArtwork
 import app.kurozora.ui.components.SectionHeaderRow
 import app.kurozora.ui.components.ShimmerDetailBanner
+import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.ui.components.performAppHaptic
 import app.kurozora.ui.components.cards.EpisodeCard
 import app.kurozora.ui.screens.detail.DetailCollapsibleTextSection
@@ -544,6 +545,19 @@ private fun EpisodeHeroHeader(
     val showId = episode.relationships?.shows?.data?.firstOrNull()?.id
     val trailerUrl = parentShow?.attributes?.videoUrl?.trim()
     val signInRequiredTitle = stringResource(R.string.auth_sign_in_required)
+    val episodeTitle = attrs.title.ifBlank { "Episode ${attrs.number}" }
+    val bannerSubtitle = stringResource(R.string.lightbox_banner)
+    val posterSubtitle = stringResource(R.string.lightbox_poster)
+    val episodeLightboxItems = remember(bannerUrl, posterUrl, episodeTitle, bannerSubtitle, posterSubtitle) {
+        buildList {
+            bannerUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                add(MediaLightboxItem(url = url, title = episodeTitle, subtitle = bannerSubtitle))
+            }
+            posterUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                add(MediaLightboxItem(url = url, title = episodeTitle, subtitle = posterSubtitle))
+            }
+        }
+    }
 
     Column(
         modifier = modifier,
@@ -558,7 +572,19 @@ private fun EpisodeHeroHeader(
                 .aspectRatio(16f / 9f)
                 .clip(KurozoraDimens.ShapeXl)
                 .background(Brush.linearGradient(listOf(bannerColor, Color(0xFF090D16))))
-                .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl),
+                .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
+                .then(
+                    if (!bannerUrl.isNullOrBlank() && episodeLightboxItems.isNotEmpty()) {
+                        Modifier.clickable {
+                            appState.openMediaLightbox(
+                                items = episodeLightboxItems,
+                                preferredUrl = bannerUrl,
+                            )
+                        }
+                    } else {
+                        Modifier
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
             if (!bannerUrl.isNullOrBlank()) {
@@ -618,13 +644,26 @@ private fun EpisodeHeroHeader(
             verticalAlignment = Alignment.Top
         ) {
             KurozoraPosterArtwork(
-                title = attrs.title.ifBlank { "Episode ${attrs.number}" },
+                title = episodeTitle,
                 posterUrl = posterUrl,
                 primaryColor = bannerColor,
                 secondaryColor = Color(0xFF090D16),
                 cornerRadius = 10.dp,
                 fallbackRes = R.drawable.placeholder_anime_poster,
-                modifier = Modifier.size(width = 82.dp, height = 116.dp)
+                modifier = Modifier
+                    .size(width = 82.dp, height = 116.dp)
+                    .then(
+                        if (!posterUrl.isNullOrBlank() && episodeLightboxItems.isNotEmpty()) {
+                            Modifier.clickable {
+                                appState.openMediaLightbox(
+                                    items = episodeLightboxItems,
+                                    preferredUrl = posterUrl,
+                                )
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
             )
 
             Column(

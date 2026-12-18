@@ -69,6 +69,7 @@ import app.kurozora.ui.components.KurozoraGlobalFooter
 import app.kurozora.ui.components.KurozoraPosterArtwork
 import app.kurozora.ui.components.LibraryStatusPillButton
 import app.kurozora.ui.components.SectionHeaderRow
+import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.ui.components.performAppHaptic
 import app.kurozora.ui.components.cards.AnimeCard
 import app.kurozora.ui.components.cards.CastCard
@@ -373,6 +374,19 @@ fun DetailContent(
         }
     }
 
+    val posterSubtitle = stringResource(R.string.lightbox_poster)
+    val bannerSubtitle = stringResource(R.string.lightbox_banner)
+    val heroLightboxItems = remember(detail.posterUrl, detail.bannerUrl, detail.title, posterSubtitle, bannerSubtitle) {
+        buildList {
+            detail.posterUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                add(MediaLightboxItem(url = url, title = detail.title, subtitle = posterSubtitle))
+            }
+            detail.bannerUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                add(MediaLightboxItem(url = url, title = detail.title, subtitle = bannerSubtitle))
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -382,15 +396,27 @@ fun DetailContent(
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val bannerHeight = detailHeroBannerHeightDp(maxWidth.value).dp
             val cardTopPadding = detailHeroCardTopPaddingDp(bannerHeight.value).dp
+            val bannerModel = detail.bannerUrl ?: detail.posterUrl
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(bannerHeight)
-                    .background(Brush.linearGradient(listOf(primaryColor, secondaryColor))),
+                    .background(Brush.linearGradient(listOf(primaryColor, secondaryColor)))
+                    .then(
+                        if (!bannerModel.isNullOrBlank() && heroLightboxItems.isNotEmpty()) {
+                            Modifier.clickable {
+                                appState.openMediaLightbox(
+                                    items = heroLightboxItems,
+                                    preferredUrl = bannerModel,
+                                )
+                            }
+                        } else {
+                            Modifier
+                        }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                val bannerModel = detail.bannerUrl ?: detail.posterUrl
                 if (bannerModel != null) {
                     AsyncImage(
                         model = bannerModel,
@@ -449,6 +475,11 @@ fun DetailContent(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.Top
                 ) {
+                    val posterSizeModifier = if (detail.kind == KKLibrary.Kind.GAMES) {
+                        Modifier.size(104.dp)
+                    } else {
+                        Modifier.width(104.dp).aspectRatio(2f / 3f)
+                    }
                     KurozoraPosterArtwork(
                         title = detail.title,
                         posterUrl = detail.posterUrl,
@@ -457,11 +488,18 @@ fun DetailContent(
                         accentColor = accentColor,
                         isBookCover = detail.kind == KKLibrary.Kind.LITERATURES,
                         cornerRadius = if (detail.kind == KKLibrary.Kind.GAMES) 16.dp else 8.dp,
-                        modifier = if (detail.kind == KKLibrary.Kind.GAMES) {
-                            Modifier.size(104.dp)
-                        } else {
-                            Modifier.width(104.dp).aspectRatio(2f / 3f)
-                        }
+                        modifier = posterSizeModifier.then(
+                            if (!detail.posterUrl.isNullOrBlank() && heroLightboxItems.isNotEmpty()) {
+                                Modifier.clickable {
+                                    appState.openMediaLightbox(
+                                        items = heroLightboxItems,
+                                        preferredUrl = detail.posterUrl,
+                                    )
+                                }
+                            } else {
+                                Modifier
+                            }
+                        )
                     )
 
                     Column(

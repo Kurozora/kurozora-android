@@ -78,6 +78,7 @@ import app.kurozora.core.util.formatNumber
 import app.kurozora.core.util.isolateLtr
 import app.kurozora.core.util.parseHexColor
 import app.kurozora.core.util.usableImageUrl
+import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
 import app.kurozora.ui.components.ErrorState
@@ -334,13 +335,31 @@ fun SongDetailScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             val albumFallbackPainter = painterResource(R.drawable.placeholder_music_album)
+            val artworkSubtitle = attrs.artist.takeIf { it.isNotBlank() } ?: stringResource(R.string.lightbox_artwork)
             Box(
                 modifier = Modifier
                     .size(210.dp)
                     .shadow(16.dp, KurozoraDimens.ShapeXl)
                     .clip(KurozoraDimens.ShapeXl)
                     .background(Brush.linearGradient(listOf(artworkBg, Color(0xFF0F172A))))
-                    .border(1.dp, colors.iconFrameBorder, KurozoraDimens.ShapeXl),
+                    .border(1.dp, colors.iconFrameBorder, KurozoraDimens.ShapeXl)
+                    .then(
+                        if (!artworkUrl.isNullOrBlank()) {
+                            Modifier.clickable {
+                                appState.openMediaLightbox(
+                                    items = listOf(
+                                        MediaLightboxItem(
+                                            url = artworkUrl,
+                                            title = attrs.title,
+                                            subtitle = artworkSubtitle,
+                                        )
+                                    )
+                                )
+                            }
+                        } else {
+                            Modifier
+                        }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 if (!artworkUrl.isNullOrBlank()) {

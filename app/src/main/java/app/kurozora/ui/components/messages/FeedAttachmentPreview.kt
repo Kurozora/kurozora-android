@@ -50,10 +50,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.kurozora.ui.R
 import app.kurozora.ui.components.InlineTranslateActionRow
+import app.kurozora.ui.components.media.KurozoraMediaLightbox
+import app.kurozora.ui.components.media.MediaLightboxItem
+import app.kurozora.ui.components.media.MediaLightboxState
 import app.kurozora.ui.components.rememberInlineTranslation
 import app.kurozora.ui.theme.LocalKurozoraColors
 import coil3.compose.AsyncImage
@@ -180,13 +181,16 @@ fun FeedRichMessageContent(
     }
 
     lightboxMedia?.let { media ->
-        FeedMediaLightboxDialog(
-            media = media,
+        KurozoraMediaLightbox(
+            state = MediaLightboxState(
+                items = listOf(
+                    MediaLightboxItem(
+                        url = media.mediaUrl,
+                        title = media.badgeLabel,
+                    )
+                )
+            ),
             onDismiss = { lightboxMedia = null },
-            onOpenInBrowser = {
-                lightboxMedia = null
-                onOpenLink(media.sourceUrl)
-            },
         )
     }
 }
@@ -586,80 +590,6 @@ private fun FeedWebEmbedTextBlock(
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-@Composable
-private fun FeedMediaLightboxDialog(
-    media: LightboxMedia,
-    onDismiss: () -> Unit,
-    onOpenInBrowser: () -> Unit,
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.92f))
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() },
-                    onClick = onDismiss,
-                ),
-        ) {
-            AsyncImage(
-                model = media.mediaUrl,
-                contentDescription = media.badgeLabel ?: "Full screen media preview",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.Center)
-                    .padding(horizontal = 12.dp, vertical = 72.dp),
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.55f)),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close media viewer",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.14f))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
-                        .clickable(onClick = onOpenInBrowser)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = "Open in Browser ↗",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
         }
     }
 }

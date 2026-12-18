@@ -1212,4 +1212,21 @@
     <string name="library_action_unhide">ライブラリに表示</string>
     <string name="library_action_rewatch_count">再視聴回数: %1$d</string>
     <string name="library_import_progress">ライブラリをインポート中: %1$d / %2$d</string>
+
+    <!-- Fullscreen Media Lightbox -->
+    <string name="lightbox_close">画像ビューアを閉じる</string>
+    <string name="lightbox_share">画像を共有</string>
+    <string name="lightbox_save">画像を保存</string>
+    <string name="lightbox_copy_link">リンクをコピー</string>
+    <string name="lightbox_open_in_browser">ブラウザで開く</string>
+    <string name="lightbox_saved_to">%1$s に保存しました</string>
+    <string name="lightbox_save_failed">画像の保存に失敗しました</string>
+    <string name="lightbox_share_failed">画像の共有に失敗しました</string>
+    <string name="lightbox_link_copied">リンクをクリップボードにコピーしました</string>
+    <string name="lightbox_load_error">画像を読み込めませんでした</string>
+    <string name="lightbox_poster">ポスター</string>
+    <string name="lightbox_banner">バナー</string>
+    <string name="lightbox_artwork">アートワーク</string>
+    <string name="lightbox_portrait">ポートレート</string>
+    <string name="lightbox_logo">ロゴ</string>
 </resources>

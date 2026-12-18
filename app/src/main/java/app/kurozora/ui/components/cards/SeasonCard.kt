@@ -41,7 +41,8 @@ import java.util.Locale
 fun SeasonCard(
     season: Season,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPosterClick: (() -> Unit)? = null,
 ) {
     val colors = LocalKurozoraColors.current
     val attrs = season.attributes
@@ -69,6 +70,13 @@ fun SeasonCard(
             modifier = Modifier
                 .width(112.dp)
                 .height(152.dp)
+                .then(
+                    if (onPosterClick != null && !posterUrl.isNullOrBlank()) {
+                        Modifier.clickable(onClick = onPosterClick)
+                    } else {
+                        Modifier
+                    }
+                )
         )
 
         Spacer(modifier = Modifier.width(14.dp))

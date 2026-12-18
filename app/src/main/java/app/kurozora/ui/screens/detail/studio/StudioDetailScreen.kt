@@ -53,6 +53,7 @@ import app.kurozora.ui.components.KurozoraCircularPortrait
 import app.kurozora.ui.components.KurozoraGlobalFooter
 import app.kurozora.ui.components.SectionHeaderRow
 import app.kurozora.ui.components.ShimmerDetailBanner
+import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.ui.components.cards.AnimeCard
 import app.kurozora.ui.components.cards.GameCard
 import app.kurozora.ui.components.cards.LiteratureCard
@@ -235,13 +236,38 @@ fun StudioDetailScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            val logoSubtitle = stringResource(R.string.lightbox_logo)
+            val portraitSubtitle = stringResource(R.string.lightbox_portrait)
+            val studioLightboxItems = remember(attrs.logo, attrs.profile, attrs.name, logoSubtitle, portraitSubtitle) {
+                buildList {
+                    attrs.logo.usableImageUrl()?.let { url ->
+                        add(MediaLightboxItem(url = url, title = attrs.name, subtitle = logoSubtitle))
+                    }
+                    attrs.profile.usableImageUrl()?.let { url ->
+                        add(MediaLightboxItem(url = url, title = attrs.name, subtitle = portraitSubtitle))
+                    }
+                }
+            }
             KurozoraCircularPortrait(
                 name = attrs.name,
                 imageUrl = logoUrl,
                 primaryColor = logoColor,
                 size = 128.dp,
                 fallbackRes = R.drawable.placeholder_studio_profile,
-                modifier = Modifier.border(2.dp, colors.borderPrimary, CircleShape)
+                modifier = Modifier
+                    .border(2.dp, colors.borderPrimary, CircleShape)
+                    .then(
+                        if (!logoUrl.isNullOrBlank() && studioLightboxItems.isNotEmpty()) {
+                            Modifier.clickable {
+                                appState.openMediaLightbox(
+                                    items = studioLightboxItems,
+                                    preferredUrl = logoUrl,
+                                )
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
             )
             Text(attrs.name, color = colors.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             attrs.japaneseName?.takeIf { it.isNotBlank() && it != attrs.name }?.let { jp ->

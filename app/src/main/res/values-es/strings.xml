@@ -1221,4 +1221,21 @@
     <string name="library_action_unhide">Mostrar en la biblioteca</string>
     <string name="library_action_rewatch_count">Revisionados: %1$d</string>
     <string name="library_import_progress">Importando biblioteca: %1$d / %2$d</string>
+
+    <!-- Fullscreen Media Lightbox -->
+    <string name="lightbox_close">Cerrar visor de imágenes</string>
+    <string name="lightbox_share">Compartir imagen</string>
+    <string name="lightbox_save">Guardar imagen</string>
+    <string name="lightbox_copy_link">Copiar enlace</string>
+    <string name="lightbox_open_in_browser">Abrir en el navegador</string>
+    <string name="lightbox_saved_to">Guardado en %1$s</string>
+    <string name="lightbox_save_failed">No se pudo guardar la imagen</string>
+    <string name="lightbox_share_failed">No se pudo compartir la imagen</string>
+    <string name="lightbox_link_copied">Enlace copiado al portapapeles</string>
+    <string name="lightbox_load_error">No se pudo cargar la imagen</string>
+    <string name="lightbox_poster">Póster</string>
+    <string name="lightbox_banner">Banner</string>
+    <string name="lightbox_artwork">Portada</string>
+    <string name="lightbox_portrait">Retrato</string>
+    <string name="lightbox_logo">Logotipo</string>
 </resources>

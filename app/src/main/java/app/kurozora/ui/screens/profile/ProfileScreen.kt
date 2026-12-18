@@ -105,6 +105,7 @@ import app.kurozora.ui.components.cards.FeedMessageCard
 import app.kurozora.ui.components.cards.GameCard
 import app.kurozora.ui.components.cards.LiteratureCard
 import app.kurozora.ui.components.cards.MediaCardViewMode
+import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.ui.screens.detail.BlockUserConfirmationDialog
 import app.kurozora.ui.screens.detail.ReportReviewModal
 import app.kurozora.ui.screens.detail.UserReportReasons
@@ -1150,6 +1151,18 @@ private fun ProfileHeader(
     var isProfileMoreMenuOpen by remember { mutableStateOf(false) }
     var isReportUserModalOpen by remember { mutableStateOf(false) }
     val haptics = rememberKurozoraHaptics()
+    val bannerSubtitle = stringResource(R.string.lightbox_banner)
+    val avatarSubtitle = "@${attrs.slug}"
+    val profileLightboxItems = remember(avatarUrl, bannerUrl, displayName, avatarSubtitle, bannerSubtitle) {
+        buildList {
+            avatarUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                add(MediaLightboxItem(url = url, title = displayName, subtitle = avatarSubtitle))
+            }
+            bannerUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                add(MediaLightboxItem(url = url, title = displayName, subtitle = bannerSubtitle))
+            }
+        }
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -1158,6 +1171,18 @@ private fun ProfileHeader(
                     .fillMaxWidth()
                     .height(190.dp)
                     .background(bannerColor)
+                    .then(
+                        if (!bannerUrl.isNullOrBlank() && profileLightboxItems.isNotEmpty()) {
+                            Modifier.clickable {
+                                appState.openMediaLightbox(
+                                    items = profileLightboxItems,
+                                    preferredUrl = bannerUrl,
+                                )
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (bannerUrl != null) {
                     AsyncImage(
@@ -1288,7 +1313,20 @@ private fun ProfileHeader(
                             fallbackRes = R.drawable.placeholder_user_profile,
                             focalX = attrs.profile?.focalX,
                             focalY = attrs.profile?.focalY,
-                            modifier = Modifier.border(3.dp, colors.bgPrimary, CircleShape)
+                            modifier = Modifier
+                                .border(3.dp, colors.bgPrimary, CircleShape)
+                                .then(
+                                    if (!avatarUrl.isNullOrBlank() && profileLightboxItems.isNotEmpty()) {
+                                        Modifier.clickable {
+                                            appState.openMediaLightbox(
+                                                items = profileLightboxItems,
+                                                preferredUrl = avatarUrl,
+                                            )
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                         )
                         if (isOnline) {
                             Box(

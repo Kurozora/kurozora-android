@@ -47,6 +47,7 @@ import app.kurozora.ui.components.KurozoraCircularPortrait
 import app.kurozora.ui.components.KurozoraGlobalFooter
 import app.kurozora.ui.components.SectionHeaderRow
 import app.kurozora.ui.components.ShimmerDetailBanner
+import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.ui.components.cards.AnimeCard
 import app.kurozora.ui.components.cards.GameCard
 import app.kurozora.ui.components.cards.LiteratureCard
@@ -217,13 +218,32 @@ fun CharacterDetailScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            val portraitSubtitle = stringResource(R.string.lightbox_portrait)
             KurozoraCircularPortrait(
                 name = attrs.name,
                 imageUrl = imageUrl,
                 primaryColor = avatarColor,
                 size = 128.dp,
                 fallbackRes = R.drawable.placeholder_person_poster,
-                modifier = Modifier.border(2.dp, colors.borderPrimary, CircleShape)
+                modifier = Modifier
+                    .border(2.dp, colors.borderPrimary, CircleShape)
+                    .then(
+                        if (!imageUrl.isNullOrBlank()) {
+                            Modifier.clickable {
+                                appState.openMediaLightbox(
+                                    items = listOf(
+                                        MediaLightboxItem(
+                                            url = imageUrl,
+                                            title = attrs.name,
+                                            subtitle = portraitSubtitle,
+                                        )
+                                    )
+                                )
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
             )
             Text(attrs.name, color = colors.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             attrs.nicknames?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }?.let { nicks ->

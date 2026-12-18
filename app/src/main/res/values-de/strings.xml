@@ -1222,4 +1222,21 @@
     <string name="library_action_unhide">In Bibliothek anzeigen</string>
     <string name="library_action_rewatch_count">Wiederholungen: %1$d</string>
     <string name="library_import_progress">Bibliothek wird importiert: %1$d / %2$d</string>
+
+    <!-- Fullscreen Media Lightbox -->
+    <string name="lightbox_close">Bildbetrachter schließen</string>
+    <string name="lightbox_share">Bild teilen</string>
+    <string name="lightbox_save">Bild speichern</string>
+    <string name="lightbox_copy_link">Link kopieren</string>
+    <string name="lightbox_open_in_browser">Im Browser öffnen</string>
+    <string name="lightbox_saved_to">Gespeichert unter %1$s</string>
+    <string name="lightbox_save_failed">Bild konnte nicht gespeichert werden</string>
+    <string name="lightbox_share_failed">Bild konnte nicht geteilt werden</string>
+    <string name="lightbox_link_copied">Link in die Zwischenablage kopiert</string>
+    <string name="lightbox_load_error">Bild konnte nicht geladen werden</string>
+    <string name="lightbox_poster">Poster</string>
+    <string name="lightbox_banner">Banner</string>
+    <string name="lightbox_artwork">Cover</string>
+    <string name="lightbox_portrait">Porträt</string>
+    <string name="lightbox_logo">Logo</string>
 </resources>

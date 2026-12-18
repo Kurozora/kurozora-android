@@ -3,4 +3,5 @@
     <cache-path name="camera_captures" path="camera_captures/" />
     <cache-path name="cropped_media" path="cropped_media/" />
     <cache-path name="shared_stickers" path="shared_stickers/" />
+    <cache-path name="shared_media" path="shared_media/" />
 </paths>

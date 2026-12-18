@@ -41,6 +41,9 @@ import app.kurozora.core.util.toKitReportReason
 import app.kurozora.ui.components.ErrorMessageProvider
 import app.kurozora.ui.components.isRouteActive
 import app.kurozora.ui.components.cards.MediaCardViewMode
+import app.kurozora.ui.components.media.MediaLightboxHelpers
+import app.kurozora.ui.components.media.MediaLightboxItem
+import app.kurozora.ui.components.media.MediaLightboxState
 import app.kurozora.ui.model.AppIconOption
 import app.kurozora.ui.model.UiCatalogData
 import app.kurozora.ui.navigation.canonicalTransitionKey
@@ -426,6 +429,24 @@ class KurozoraAppState(
     var activeSubscriptionSheet by mutableStateOf<SubscriptionSheetPayload?>(null)
     var isSearchTipsModalOpen by mutableStateOf(false)
     var activeShareUrl by mutableStateOf<Pair<String, String>?>(null)
+    var activeMediaLightbox by mutableStateOf<MediaLightboxState?>(null)
+
+    fun openMediaLightbox(
+        items: List<MediaLightboxItem>,
+        preferredUrl: String? = null,
+        initialIndex: Int = 0,
+    ) {
+        val state = MediaLightboxHelpers.buildState(
+            candidates = items,
+            preferredUrl = preferredUrl,
+            preferredIndex = initialIndex,
+        ) ?: return
+        activeMediaLightbox = state
+    }
+
+    fun dismissMediaLightbox() {
+        activeMediaLightbox = null
+    }
 
     fun hasActiveSessionToken(): Boolean =
         isMockKitMode || !accountManager?.activeAccount?.value?.token.isNullOrBlank()
@@ -1466,6 +1487,10 @@ class KurozoraAppState(
     }
 
     fun navigateBack(): Boolean {
+        if (activeMediaLightbox != null) {
+            activeMediaLightbox = null
+            return true
+        }
         if (isLyricsOverlayOpen) {
             isLyricsOverlayOpen = false
             _isFullscreenVideoMode = false

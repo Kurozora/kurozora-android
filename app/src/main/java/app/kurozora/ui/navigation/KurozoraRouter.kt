@@ -136,6 +136,7 @@ fun KurozoraRouter(
 ) {
     BackHandler(
         enabled = appState.canNavigateBack() ||
+            appState.activeMediaLightbox != null ||
             appState.isLyricsOverlayOpen ||
             appState.isSearchOverlayOpen ||
             appState.isMobileNavDrawerOpen
