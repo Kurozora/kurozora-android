@@ -2,8 +2,6 @@ package app.kurozora.ui.screens.detail
 
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import app.kurozora.ui.components.ChoiceChipRow
-import app.kurozora.ui.components.ChoiceChip
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -161,7 +159,6 @@ fun DetailContent(
     onVoteReview: (suspend (reviewId: String, isHelpful: Boolean) -> String?)? = null,
     onDeleteReview: (suspend (reviewId: String) -> String?)? = null,
     onLanguagesClick: (() -> Unit)? = null,
-    onCastLanguageSelected: ((String) -> Unit)? = null,
 ) {
     val colors = LocalKurozoraColors.current
     val resources = LocalResources.current
@@ -989,18 +986,6 @@ fun DetailContent(
                 title = stringResource(R.string.detail_cast),
                 onSeeAllClick = { appState.navigate(buildSubRoute("cast", "Cast")) }
             )
-            if (detail.castLanguages.size > 1 && onCastLanguageSelected != null) {
-                val castLanguageLabel = stringResource(R.string.cast_language_picker_label)
-                ChoiceChipRow(
-                    choices = detail.castLanguages.map { ChoiceChip(it.code, it.name) },
-                    selected = detail.selectedCastLanguage ?: detail.castLanguages.first().code,
-                    onSelected = onCastLanguageSelected,
-                    enabled = !detail.isLoadingCast,
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .semantics { contentDescription = castLanguageLabel },
-                )
-            }
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)

@@ -56,7 +56,6 @@ fun GameDetailScreen(
             onVoteReview = { reviewId, isHelpful -> viewModel.voteReview(reviewId, isHelpful) },
             onDeleteReview = { reviewId -> viewModel.deleteReview(reviewId) },
             onLanguagesClick = { viewModel.loadSupportedLanguages() },
-            onCastLanguageSelected = { viewModel.selectCastLanguage(it) },
         )
     }
 }

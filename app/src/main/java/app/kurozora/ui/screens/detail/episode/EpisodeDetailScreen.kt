@@ -3,8 +3,6 @@ package app.kurozora.ui.screens.detail.episode
 import kurozorakit.data.models.episode.viewing.EpisodeViewing
 import app.kurozora.ui.components.cards.PersonCard
 import app.kurozora.ui.components.cards.CastCard
-import app.kurozora.ui.components.ChoiceChipRow
-import app.kurozora.ui.components.ChoiceChip
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -475,21 +473,12 @@ fun EpisodeDetailScreen(
             items = infoCards
         )
 
-        // 6b. Cast (with voice language picker) & Staff
+        // 6b. Cast & Staff
         if (state.cast.isNotEmpty()) {
             SectionHeaderRow(
                 title = stringResource(R.string.detail_cast),
                 onSeeAllClick = { appState.navigate("/episodes/${episode.id}/cast") }
             )
-            if (state.castLanguages.size > 1) {
-                ChoiceChipRow(
-                    choices = state.castLanguages.map { ChoiceChip(it.code, it.name) },
-                    selected = state.selectedCastLanguage ?: state.castLanguages.first().code,
-                    onSelected = { viewModel.selectCastLanguage(it) },
-                    enabled = !state.isLoadingCast,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)

@@ -78,11 +78,6 @@ data class DetailData(
     val givenReview: String? = null,
     val seasons: List<Season> = emptyList(),
     val cast: List<Cast> = emptyList(),
-    /** Languages the cast is voiced in; the picker shows only with two or more. */
-    val castLanguages: List<Language> = emptyList(),
-    /** The picked cast language code, or null for the server default (the first language). */
-    val selectedCastLanguage: String? = null,
-    val isLoadingCast: Boolean = false,
     val characters: List<Character> = emptyList(),
     val staff: List<Staff> = emptyList(),
     val people: List<Person> = emptyList(),

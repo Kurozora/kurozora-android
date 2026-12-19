@@ -83,10 +83,7 @@ class EpisodeDetailViewModel(
                 }
             }
             val suggestionsD = async { kurozoraKit.episode().getEpisodeSuggestions(sdkEp.id, limit = 12) }
-            val castD = async { fetchCast(sdkEp.id, language = null) }
-            val castLanguagesD = async {
-                (kurozoraKit.episode().getEpisodeCastLanguages(sdkEp.id) as? Result.Success)?.data?.data.orEmpty().distinctBy { it.code }
-            }
+            val castD = async { fetchCast(sdkEp.id) }
             val staffD = async {
                 (kurozoraKit.episode().getEpisodeStaff(sdkEp.id, limit = 15) as? Result.Success)?.data?.data.orEmpty()
             }
@@ -113,7 +110,6 @@ class EpisodeDetailViewModel(
             val parentShow = parentShowD?.await()
 
             val cast = castD.await().orEmpty()
-            val castLanguages = castLanguagesD.await()
             val staff = staffD.await()
 
             val reviewsRes = reviewsD.await()
@@ -130,7 +126,6 @@ class EpisodeDetailViewModel(
                         reviews = reviews,
                         reviewsError = reviewsError,
                         cast = cast,
-                        castLanguages = castLanguages,
                         staff = staff,
                     )
                 } else current
@@ -139,33 +134,12 @@ class EpisodeDetailViewModel(
     }
 
     /** Fetches and hydrates the first page of the episode's cast; null on failure. */
-    private suspend fun fetchCast(episodeId: String, language: String?): List<Cast>? {
-        val ids = (kurozoraKit.episode().getEpisodeCast(episodeId, limit = 15, language = language) as? Result.Success)
+    private suspend fun fetchCast(episodeId: String): List<Cast>? {
+        val ids = (kurozoraKit.episode().getEpisodeCast(episodeId, limit = 15) as? Result.Success)
             ?.data?.data?.map { it.id } ?: return null
         if (ids.isEmpty()) return emptyList()
         val map = itemBatchFetcher.fetchTyped<Cast>(ItemType.Cast, ids)
         return ids.mapNotNull { map[it] }
-    }
-
-    /** Reloads the cast shelf with the cast voicing in [languageCode]. */
-    fun selectCastLanguage(languageCode: String) {
-        val current = _state.value
-        val episodeId = current.episode?.id ?: return
-        val effective = current.selectedCastLanguage ?: current.castLanguages.firstOrNull()?.code
-        if (effective == languageCode || current.isLoadingCast) return
-        val previousLanguage = current.selectedCastLanguage
-        _state.update { it.copy(selectedCastLanguage = languageCode, isLoadingCast = true) }
-        viewModelScope.launch {
-            val cast = fetchCast(episodeId, languageCode)
-            _state.update {
-                if (it.episode?.id != episodeId) return@update it
-                it.copy(
-                    cast = cast ?: it.cast,
-                    selectedCastLanguage = if (cast != null) languageCode else previousLanguage,
-                    isLoadingCast = false,
-                )
-            }
-        }
     }
 
     /** Loads the signed-in user's viewings of this episode. */
