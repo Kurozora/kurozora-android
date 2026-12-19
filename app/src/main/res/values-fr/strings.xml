@@ -1882,4 +1882,20 @@
         <item quantity="one">%1$d titre</item>
         <item quantity="other">%1$d titres</item>
     </plurals>
+
+    <!-- Weekly digest -->
+    <string name="digest_title">Ta semaine</string>
+    <string name="digest_sign_in_message">Connecte-toi pour voir ton récap hebdomadaire des nouveaux épisodes, sorties et recommandations.</string>
+    <string name="digest_empty">Rien de nouveau cette semaine pour l\'instant. Ajoute des titres à ta bibliothèque et reviens bientôt.</string>
+    <string name="digest_momentum_caption">Ta semaine en chiffres</string>
+    <string name="digest_momentum_episodes">épisodes regardés</string>
+    <string name="digest_momentum_time">de visionnage</string>
+    <string name="digest_momentum_finished">titres terminés</string>
+    <string name="digest_milestone">Plus que %1$s épisodes avant %2$s épisodes regardés !</string>
+    <string name="digest_week_streak">Tu es sur une série de %1$s semaines de visionnage !</string>
+    <string name="digest_see_recap">Voir ton Re:CAP</string>
+    <string name="digest_duration_hours_minutes">%1$s h %2$s min</string>
+    <string name="digest_duration_hours">%1$s h</string>
+    <string name="digest_duration_minutes">%1$s min</string>
+    <string name="notif_cat_digest">TA SEMAINE</string>
 </resources>

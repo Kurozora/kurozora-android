@@ -1879,4 +1879,20 @@
         <item quantity="one">%1$d başlık</item>
         <item quantity="other">%1$d başlık</item>
     </plurals>
+
+    <!-- Weekly digest -->
+    <string name="digest_title">Haftan</string>
+    <string name="digest_sign_in_message">Yeni bölümler, çıkışlar ve önerilerden oluşan haftalık özetini görmek için giriş yap.</string>
+    <string name="digest_empty">Bu hafta henüz yeni bir şey yok. Kitaplığına içerik ekle ve yakında tekrar bak.</string>
+    <string name="digest_momentum_caption">Rakamlarla haftan</string>
+    <string name="digest_momentum_episodes">bölüm izlendi</string>
+    <string name="digest_momentum_time">izleme süresi</string>
+    <string name="digest_momentum_finished">içerik bitirildi</string>
+    <string name="digest_milestone">%2$s izlenen bölüme sadece %1$s bölüm kaldı!</string>
+    <string name="digest_week_streak">%1$s haftalık izleme serisindesin!</string>
+    <string name="digest_see_recap">Re:CAP\'ini gör</string>
+    <string name="digest_duration_hours_minutes">%1$s sa %2$s dk</string>
+    <string name="digest_duration_hours">%1$s sa</string>
+    <string name="digest_duration_minutes">%1$s dk</string>
+    <string name="notif_cat_digest">HAFTAN</string>
 </resources>

@@ -2,6 +2,7 @@ package app.kurozora.ui.navigation
 
 import app.kurozora.ui.screens.profile.settings.LibraryEmbedEditorScreen
 import app.kurozora.ui.screens.profile.settings.LibraryEmbedsScreen
+import app.kurozora.ui.screens.digest.DigestScreen
 import app.kurozora.ui.screens.upnext.UpNextScreen
 import app.kurozora.ui.screens.upnext.UpNextTab
 import androidx.activity.compose.BackHandler
@@ -841,6 +842,7 @@ fun KurozoraRouter(
                 initialMessageId = segments.getOrNull(1),
             )
             segments[0] == "notifications" -> NotificationScreen(appState = appState)
+            segments[0] == "digest" -> DigestScreen(appState = appState)
             segments[0] == "recap" -> {
                 val yearParam = queryParams["year"]?.toIntOrNull() ?: segments.getOrNull(1)?.toIntOrNull()
                 val monthParam = queryParams["month"]?.toIntOrNull() ?: segments.getOrNull(2)?.toIntOrNull()

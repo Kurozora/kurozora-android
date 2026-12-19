@@ -1865,4 +1865,20 @@
     <plurals name="embeds_titles_count">
         <item quantity="other">%1$d作品</item>
     </plurals>
+
+    <!-- Weekly digest -->
+    <string name="digest_title">今週のまとめ</string>
+    <string name="digest_sign_in_message">新しいエピソードやリリース、おすすめをまとめた週間ダイジェストを見るにはサインインしてください。</string>
+    <string name="digest_empty">今週はまだ新しい情報がありません。ライブラリに作品を追加して、また確認してください。</string>
+    <string name="digest_momentum_caption">数字で見る今週</string>
+    <string name="digest_momentum_episodes">視聴したエピソード</string>
+    <string name="digest_momentum_time">視聴時間</string>
+    <string name="digest_momentum_finished">完走した作品</string>
+    <string name="digest_milestone">視聴エピソード%2$s話まであと%1$s話！</string>
+    <string name="digest_week_streak">%1$s週連続で視聴中！</string>
+    <string name="digest_see_recap">Re:CAPを見る</string>
+    <string name="digest_duration_hours_minutes">%1$s時間%2$s分</string>
+    <string name="digest_duration_hours">%1$s時間</string>
+    <string name="digest_duration_minutes">%1$s分</string>
+    <string name="notif_cat_digest">今週のまとめ</string>
 </resources>

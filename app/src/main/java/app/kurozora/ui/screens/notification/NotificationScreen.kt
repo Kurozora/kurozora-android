@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -160,6 +161,21 @@ fun NotificationScreen(
                                     .size(22.dp)
                                     .clickable { viewModel.exitSelectMode() }
                             )
+                        } else if (appState.isAuthenticated && !state.isSelectMode) {
+                            // Weekly digest entry, like the iOS app's sparkles button in Notifications.
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .clip(KurozoraDimens.ShapeMd)
+                                    .background(colors.bgSecondary)
+                                    .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
+                                    .clickable { appState.navigate("/digest") }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = colors.tint, modifier = Modifier.size(14.dp))
+                                Text(stringResource(R.string.digest_title), color = colors.tint, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
                         }
                     }
 

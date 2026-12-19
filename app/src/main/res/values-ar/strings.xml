@@ -1935,4 +1935,20 @@
         <item quantity="many">%1$d عنوانًا</item>
         <item quantity="other">%1$d عنوان</item>
     </plurals>
+
+    <!-- Weekly digest -->
+    <string name="digest_title">أسبوعك</string>
+    <string name="digest_sign_in_message">سجّل الدخول لرؤية ملخصك الأسبوعي للحلقات والإصدارات الجديدة والتوصيات.</string>
+    <string name="digest_empty">لا جديد هذا الأسبوع بعد. أضف أعمالًا إلى مكتبتك وعُد قريبًا.</string>
+    <string name="digest_momentum_caption">أسبوعك بالأرقام</string>
+    <string name="digest_momentum_episodes">حلقات تمت مشاهدتها</string>
+    <string name="digest_momentum_time">وقت المشاهدة</string>
+    <string name="digest_momentum_finished">أعمال مكتملة</string>
+    <string name="digest_milestone">تبقّت %1$s حلقات فقط للوصول إلى %2$s حلقة مشاهدة!</string>
+    <string name="digest_week_streak">أنت في سلسلة مشاهدة لمدة %1$s أسابيع!</string>
+    <string name="digest_see_recap">شاهد Re:CAP الخاص بك</string>
+    <string name="digest_duration_hours_minutes">%1$s س %2$s د</string>
+    <string name="digest_duration_hours">%1$s س</string>
+    <string name="digest_duration_minutes">%1$s د</string>
+    <string name="notif_cat_digest">أسبوعك</string>
 </resources>

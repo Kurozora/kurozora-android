@@ -87,6 +87,7 @@ import app.kurozora.ui.screens.kotodama.KotodamaStatsViewModel
 import app.kurozora.ui.screens.leaderboard.LeaderboardViewModel
 import app.kurozora.ui.screens.library.LibraryViewModel
 import app.kurozora.ui.screens.list.ItemListViewModel
+import app.kurozora.ui.screens.digest.DigestViewModel
 import app.kurozora.ui.screens.upnext.UpNextViewModel
 import app.kurozora.ui.screens.profile.settings.LibraryEmbedsViewModel
 import app.kurozora.ui.screens.main.MainViewModel
@@ -354,6 +355,7 @@ val appModule = module {
     viewModel { ChartsViewModel(get(), get()) }
     viewModel { ItemListViewModel(get(), get()) }
     viewModel { UpNextViewModel(get(), get()) }
+    viewModel { DigestViewModel(get(), get()) }
     viewModel { LibraryEmbedsViewModel(get()) }
     viewModel { TrailersViewModel(get(), get(), get()) }
 

@@ -1880,4 +1880,20 @@
         <item quantity="one">%1$d Titel</item>
         <item quantity="other">%1$d Titel</item>
     </plurals>
+
+    <!-- Weekly digest -->
+    <string name="digest_title">Deine Woche</string>
+    <string name="digest_sign_in_message">Melde dich an, um deine wöchentliche Übersicht mit neuen Folgen, Veröffentlichungen und Empfehlungen zu sehen.</string>
+    <string name="digest_empty">Diese Woche gibt es noch nichts Neues. Füge Titel zu deiner Bibliothek hinzu und schau bald wieder vorbei.</string>
+    <string name="digest_momentum_caption">Deine Woche in Zahlen</string>
+    <string name="digest_momentum_episodes">Folgen angesehen</string>
+    <string name="digest_momentum_time">geschaut</string>
+    <string name="digest_momentum_finished">Titel beendet</string>
+    <string name="digest_milestone">Nur noch %1$s Folgen bis zu %2$s angesehenen Folgen!</string>
+    <string name="digest_week_streak">Du schaust seit %1$s Wochen am Stück!</string>
+    <string name="digest_see_recap">Dein Re:CAP ansehen</string>
+    <string name="digest_duration_hours_minutes">%1$s Std. %2$s Min.</string>
+    <string name="digest_duration_hours">%1$s Std.</string>
+    <string name="digest_duration_minutes">%1$s Min.</string>
+    <string name="notif_cat_digest">DEINE WOCHE</string>
 </resources>

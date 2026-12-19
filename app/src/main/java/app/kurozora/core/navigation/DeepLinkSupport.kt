@@ -127,6 +127,7 @@ object KurozoraDeepLinkParser {
         "/search",
         "/feed",
         "/notifications",
+        "/digest",
         "/leaderboard",
         "/leaderboards",
         "/kotodama",
