@@ -189,6 +189,7 @@ object SettingsPrefKeys {
     const val LIBRARY_IMPORT_XML = "library_import_xml"
     const val LIBRARY_DELETE_LIBRARY = "library_delete_library"
     const val LIBRARY_EXPORT_REMINDERS_ICS = "library_export_reminders_ics"
+    const val LIBRARY_EMBEDS = "library_embeds"
 
     // 4. Browse & Content
     const val BROWSE_DEFAULT_VIEW_MODE = "browse_default_view_mode"

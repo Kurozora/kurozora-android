@@ -1,5 +1,9 @@
 package app.kurozora.ui.navigation
 
+import app.kurozora.ui.screens.profile.settings.LibraryEmbedEditorScreen
+import app.kurozora.ui.screens.profile.settings.LibraryEmbedsScreen
+import app.kurozora.ui.screens.upnext.UpNextScreen
+import app.kurozora.ui.screens.upnext.UpNextTab
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -588,6 +592,11 @@ fun KurozoraRouter(
                         title = queryParamTitle,
                         appState = appState
                     )
+                    sub == "cast" || sub == "staff" -> ItemListScreen(
+                        source = ItemListSource.EpisodeSubList(episodeId, sub),
+                        title = queryParamTitle,
+                        appState = appState
+                    )
                     else -> EpisodeDetailScreen(episodeId = episodeId, appState = appState)
                 }
             }
@@ -615,6 +624,7 @@ fun KurozoraRouter(
                     sub == "manga" || sub == "literatures" -> ItemListScreen(source = ItemListSource.CharacterLiteratures(id), title = queryParamTitle, appState = appState)
                     sub == "games" -> ItemListScreen(source = ItemListSource.CharacterGames(id), title = queryParamTitle, appState = appState)
                     sub == "people" -> ItemListScreen(source = ItemListSource.CharacterPeople(id), title = queryParamTitle, appState = appState)
+                    sub == "episodes" -> ItemListScreen(source = ItemListSource.CharacterEpisodes(id), title = queryParamTitle, appState = appState)
                     sub == "reviews" -> ItemListScreen(source = ItemListSource.CharacterReviews(id), title = queryParamTitle, appState = appState)
                     else -> CharacterDetailScreen(characterId = id, appState = appState)
                 }
@@ -627,6 +637,7 @@ fun KurozoraRouter(
                 when {
                     id == null -> SearchScreen(catalogType = "people", title = "People", subtitle = "Voice actors, directors, mangaka & composers", appState = appState)
                     sub == "characters" -> ItemListScreen(source = ItemListSource.PersonCharacters(id), title = queryParamTitle, appState = appState)
+                    sub == "episodes" -> ItemListScreen(source = ItemListSource.PersonEpisodes(id), title = queryParamTitle, appState = appState)
                     sub == "anime" || sub == "shows" -> ItemListScreen(source = ItemListSource.PersonShows(id), title = queryParamTitle, appState = appState)
                     sub == "manga" || sub == "literatures" -> ItemListScreen(source = ItemListSource.PersonLiteratures(id), title = queryParamTitle, appState = appState)
                     sub == "games" -> ItemListScreen(source = ItemListSource.PersonGames(id), title = queryParamTitle, appState = appState)
@@ -817,6 +828,12 @@ fun KurozoraRouter(
             segments[0] == "reminders" -> {
                 ReminderScreen(appState = appState)
             }
+            segments[0] == "up-next" -> {
+                UpNextScreen(
+                    appState = appState,
+                    initialTab = UpNextTab.fromRouteKey(segments.getOrNull(1) ?: queryParams["tab"]),
+                )
+            }
 
             // 21. Feed, Notifications, Re:CAP, Settings Aliases & Leaderboards
             segments[0] == "feed" -> FeedScreen(
@@ -858,6 +875,12 @@ fun KurozoraRouter(
                     segments.getOrNull(1) == "edit-profile" -> EditProfileScreen(appState = appState)
                     segments.getOrNull(1) == "sessions" -> ActiveSessionsScreen(appState = appState)
                     segments.getOrNull(1) == "blocked" -> BlockedAccountsScreen(appState = appState)
+                    segments.getOrNull(1) == "library" && segments.getOrNull(2) == "embeds" -> {
+                        when (val embedId = segments.getOrNull(3)) {
+                            null -> LibraryEmbedsScreen(appState = appState)
+                            else -> LibraryEmbedEditorScreen(embedId = embedId, appState = appState)
+                        }
+                    }
                     segments.getOrNull(1) == "account" && segments.getOrNull(2) == "personal-info" ->
                         PersonalInformationScreen(appState = appState)
                     segments.getOrNull(1) == "account" && segments.getOrNull(2) == "email-verification" ->

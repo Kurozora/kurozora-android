@@ -16,7 +16,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.WatchStatus
+import kurozorakit.data.enums.ViewingDatePrecision
 import kurozorakit.data.models.episode.Episode
+import kurozorakit.data.models.episode.viewing.EpisodeViewingResponse
+import kurozorakit.data.models.show.cast.Cast
 import kurozorakit.shared.Result
 
 /**
@@ -80,6 +83,13 @@ class EpisodeDetailViewModel(
                 }
             }
             val suggestionsD = async { kurozoraKit.episode().getEpisodeSuggestions(sdkEp.id, limit = 12) }
+            val castD = async { fetchCast(sdkEp.id, language = null) }
+            val castLanguagesD = async {
+                (kurozoraKit.episode().getEpisodeCastLanguages(sdkEp.id) as? Result.Success)?.data?.data.orEmpty().distinctBy { it.code }
+            }
+            val staffD = async {
+                (kurozoraKit.episode().getEpisodeStaff(sdkEp.id, limit = 15) as? Result.Success)?.data?.data.orEmpty()
+            }
             val reviewsD = async { kurozoraKit.episode().getEpisodeReviews(sdkEp.id, limit = 15) }
 
             val nextRelId = sdkEp.relationships?.nextEpisodes?.data?.firstOrNull()?.id?.takeIf { it.isNotBlank() }
@@ -102,6 +112,10 @@ class EpisodeDetailViewModel(
                 .filter { it.id != sdkEp.id && it.id != upNext?.id && it.id != prevEpisode?.id }
             val parentShow = parentShowD?.await()
 
+            val cast = castD.await().orEmpty()
+            val castLanguages = castLanguagesD.await()
+            val staff = staffD.await()
+
             val reviewsRes = reviewsD.await()
             val reviews = (reviewsRes as? Result.Success)?.data?.data.orEmpty()
             val reviewsError = (reviewsRes as? Result.Error)?.let { ErrorMessageProvider.getMessage(it.error) }
@@ -115,8 +129,101 @@ class EpisodeDetailViewModel(
                         suggestions = suggestions,
                         reviews = reviews,
                         reviewsError = reviewsError,
+                        cast = cast,
+                        castLanguages = castLanguages,
+                        staff = staff,
                     )
                 } else current
+            }
+        }
+    }
+
+    /** Fetches and hydrates the first page of the episode's cast; null on failure. */
+    private suspend fun fetchCast(episodeId: String, language: String?): List<Cast>? {
+        val ids = (kurozoraKit.episode().getEpisodeCast(episodeId, limit = 15, language = language) as? Result.Success)
+            ?.data?.data?.map { it.id } ?: return null
+        if (ids.isEmpty()) return emptyList()
+        val map = itemBatchFetcher.fetchTyped<Cast>(ItemType.Cast, ids)
+        return ids.mapNotNull { map[it] }
+    }
+
+    /** Reloads the cast shelf with the cast voicing in [languageCode]. */
+    fun selectCastLanguage(languageCode: String) {
+        val current = _state.value
+        val episodeId = current.episode?.id ?: return
+        val effective = current.selectedCastLanguage ?: current.castLanguages.firstOrNull()?.code
+        if (effective == languageCode || current.isLoadingCast) return
+        val previousLanguage = current.selectedCastLanguage
+        _state.update { it.copy(selectedCastLanguage = languageCode, isLoadingCast = true) }
+        viewModelScope.launch {
+            val cast = fetchCast(episodeId, languageCode)
+            _state.update {
+                if (it.episode?.id != episodeId) return@update it
+                it.copy(
+                    cast = cast ?: it.cast,
+                    selectedCastLanguage = if (cast != null) languageCode else previousLanguage,
+                    isLoadingCast = false,
+                )
+            }
+        }
+    }
+
+    /** Loads the signed-in user's viewings of this episode. */
+    fun loadViewings(force: Boolean = false) {
+        val current = _state.value
+        val episodeId = current.episode?.id ?: return
+        if (current.isLoadingViewings || (!force && current.viewings != null)) return
+        _state.update { it.copy(isLoadingViewings = true) }
+        viewModelScope.launch {
+            val res = kurozoraKit.user().getMyEpisodeViewings(episodeIds = listOf(episodeId), limit = 100)
+            _state.update {
+                if (it.episode?.id != episodeId) return@update it
+                it.copy(
+                    viewings = (res as? Result.Success)?.data?.data ?: it.viewings,
+                    isLoadingViewings = false,
+                )
+            }
+        }
+    }
+
+    /**
+     * Adds [times] viewings of this episode. Returns the new watched state, or an error message.
+     */
+    suspend fun addViewings(precision: ViewingDatePrecision, watchedAt: Long?, times: Int = 1): Pair<Boolean?, String?> =
+        mutateViewings { episodeId -> kurozoraKit.user().addEpisodeViewings(listOf(episodeId), precision, watchedAt, times) }
+
+    /** Changes the date of one viewing. */
+    suspend fun updateViewing(viewingId: String, precision: ViewingDatePrecision, watchedAt: Long?): Pair<Boolean?, String?> =
+        mutateViewings { kurozoraKit.user().updateEpisodeViewings(listOf(viewingId), precision, watchedAt) }
+
+    /** Removes one viewing; removing the last one marks the episode unwatched. */
+    suspend fun deleteViewing(viewingId: String): Pair<Boolean?, String?> =
+        mutateViewings { kurozoraKit.user().deleteEpisodeViewings(listOf(viewingId)) }
+
+    private suspend fun mutateViewings(
+        request: suspend (episodeId: String) -> Result<EpisodeViewingResponse>,
+    ): Pair<Boolean?, String?> {
+        val episodeId = _state.value.episode?.id ?: return null to null
+        if (_state.value.isMutatingViewings) return null to null
+        _state.update { it.copy(isMutatingViewings = true) }
+        return when (val res = request(episodeId)) {
+            is Result.Success -> {
+                val viewings = res.data.data.filter { it.relationships.episodeId == null || it.relationships.episodeId == episodeId }
+                val isWatched = viewings.isNotEmpty()
+                val status = if (isWatched) WatchStatus.watched else WatchStatus.notWatched
+                _state.update {
+                    if (it.episode?.id != episodeId) return@update it.copy(isMutatingViewings = false)
+                    it.copy(
+                        viewings = viewings,
+                        episode = it.episode.copy(attributes = it.episode.attributes.updated(status)),
+                        isMutatingViewings = false,
+                    )
+                }
+                isWatched to null
+            }
+            is Result.Error -> {
+                _state.update { it.copy(isMutatingViewings = false) }
+                null to ErrorMessageProvider.getMessage(res.error)
             }
         }
     }
@@ -157,6 +264,7 @@ class EpisodeDetailViewModel(
                         isMutatingWatchStatus = false
                     )
                 }
+                if (_state.value.viewings != null) loadViewings(force = true)
                 (confirmed == WatchStatus.watched) to null
             }
             is Result.Error -> {

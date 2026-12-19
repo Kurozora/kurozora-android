@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.detail.character
 
+import kurozorakit.data.models.episode.Episode
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.items.ItemBatchFetcher
@@ -76,6 +77,14 @@ class CharacterDetailViewModel(
                     ids.mapNotNull { map[it] }
                 } else emptyList()
             }
+            val episodesD = async {
+                val ids = (kurozoraKit.character().getCharacterEpisodes(sdkChar.id, limit = 15) as? Result.Success)
+                    ?.data?.data?.map { it.id }.orEmpty().take(15)
+                if (ids.isNotEmpty()) {
+                    val map = itemBatchFetcher.fetchTyped<Episode>(ItemType.Episode, ids)
+                    ids.mapNotNull { map[it] }
+                } else emptyList()
+            }
             val gamesD = async {
                 val ids = (kurozoraKit.character().getCharacterGames(sdkChar.id, limit = 15) as? Result.Success)
                     ?.data?.data?.map { it.id }.orEmpty().take(15)
@@ -97,6 +106,7 @@ class CharacterDetailViewModel(
             val shows = showsD.await()
             val lits = litsD.await()
             val games = gamesD.await()
+            val episodes = episodesD.await()
             val people = peopleD.await()
             val reviewsRes = reviewsD.await()
             val reviews = (reviewsRes as? Result.Success)?.data?.data.orEmpty()
@@ -108,6 +118,7 @@ class CharacterDetailViewModel(
                         appearances = shows,
                         literatures = lits,
                         games = games,
+                        episodes = episodes,
                         people = people,
                         reviews = reviews,
                         reviewsError = reviewsError,

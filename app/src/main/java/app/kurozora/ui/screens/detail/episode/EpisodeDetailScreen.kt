@@ -1,5 +1,10 @@
 package app.kurozora.ui.screens.detail.episode
 
+import kurozorakit.data.models.episode.viewing.EpisodeViewing
+import app.kurozora.ui.components.cards.PersonCard
+import app.kurozora.ui.components.cards.CastCard
+import app.kurozora.ui.components.ChoiceChipRow
+import app.kurozora.ui.components.ChoiceChip
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -147,6 +152,24 @@ fun EpisodeDetailScreen(
     val seasonId = episode.relationships?.seasons?.data?.firstOrNull()?.id
     val parentShow = state.parentShow
     var showLibraryRequiredForReminder by remember(episode.id) { mutableStateOf(false) }
+    var viewingEditor by remember(episode.id) { mutableStateOf<ViewingEditorMode?>(null) }
+    var pendingViewingDelete by remember(episode.id) { mutableStateOf<EpisodeViewing?>(null) }
+    val canTrackViewings = appState.isAuthenticated || appState.isMockKitMode
+    val updateFailedTitle = stringResource(R.string.viewings_update_failed)
+
+    LaunchedEffect(episode.id, canTrackViewings) {
+        if (canTrackViewings) viewModel.loadViewings()
+    }
+    val runViewingMutation: (suspend () -> Pair<Boolean?, String?>) -> Unit = { mutation ->
+        scope.launch {
+            val (isNowWatched, err) = mutation()
+            if (err != null) {
+                appState.presentAlert(updateFailedTitle, err)
+            } else if (isNowWatched != null) {
+                appState.watchedEpisodes[episode.id] = isNowWatched
+            }
+        }
+    }
 
     LaunchedEffect(showId, parentShow?.attributes?.library?.status, parentShow?.attributes?.library?.isReminded) {
         if (showId != null) {
@@ -403,6 +426,21 @@ fun EpisodeDetailScreen(
         // 3. Shared Reference DetailStatsStrip
         DetailStatsStrip(stats = statsItems)
 
+        // 3b. Watch History (viewings & rewatches)
+        if (canTrackViewings) {
+            EpisodeViewingsSection(
+                viewings = state.viewings,
+                isLoading = state.isLoadingViewings,
+                isMutating = state.isMutatingViewings,
+                onAdd = { viewingEditor = ViewingEditorMode.Add },
+                onEdit = { viewingEditor = ViewingEditorMode.Edit(it) },
+                onDelete = { pendingViewingDelete = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+
         // 4. Synopsis
         DetailCollapsibleTextSection(
             title = stringResource(R.string.detail_synopsis),
@@ -436,6 +474,64 @@ fun EpisodeDetailScreen(
             title = stringResource(R.string.detail_information),
             items = infoCards
         )
+
+        // 6b. Cast (with voice language picker) & Staff
+        if (state.cast.isNotEmpty()) {
+            SectionHeaderRow(
+                title = stringResource(R.string.detail_cast),
+                onSeeAllClick = { appState.navigate("/episodes/${episode.id}/cast") }
+            )
+            if (state.castLanguages.size > 1) {
+                ChoiceChipRow(
+                    choices = state.castLanguages.map { ChoiceChip(it.code, it.name) },
+                    selected = state.selectedCastLanguage ?: state.castLanguages.first().code,
+                    onSelected = { viewModel.selectCastLanguage(it) },
+                    enabled = !state.isLoadingCast,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                itemsIndexed(
+                    items = state.cast,
+                    key = { idx, castEntry -> "ep-cast-${castEntry.id}_$idx" },
+                ) { _, castEntry ->
+                    val character = castEntry.relationships.characters.data.firstOrNull()
+                    val person = castEntry.relationships.people.data.firstOrNull()
+                    CastCard(
+                        cast = castEntry,
+                        onCharacterClick = { character?.let { appState.navigate("/characters/${it.id}") } },
+                        onPersonClick = { person?.let { appState.navigate("/people/${it.id}") } }
+                    )
+                }
+            }
+        }
+        if (state.staff.isNotEmpty()) {
+            SectionHeaderRow(
+                title = stringResource(R.string.detail_staff),
+                onSeeAllClick = { appState.navigate("/episodes/${episode.id}/staff") }
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                itemsIndexed(
+                    items = state.staff,
+                    key = { idx, st -> "ep-staff-${st.id}_$idx" },
+                ) { _, st ->
+                    val person = st.relationships.person.data.firstOrNull()
+                    if (person != null) {
+                        PersonCard(
+                            person = person,
+                            subtitle = st.attributes.role.name,
+                            onClick = { appState.navigate("/people/${person.id}") }
+                        )
+                    }
+                }
+            }
+        }
 
         // 7. Up Next & Previous Episode (cleanly below Ratings & Reviews and Information)
         EpisodeUpNextSection(
@@ -478,6 +574,42 @@ fun EpisodeDetailScreen(
             onNavigate = { appState.navigate(it) }
         )
         Spacer(modifier = Modifier.height(80.dp))
+    }
+
+    viewingEditor?.let { mode ->
+        ViewingEditorDialog(
+            mode = mode,
+            onDismiss = { viewingEditor = null },
+            onConfirm = { precision, watchedAt, times ->
+                viewingEditor = null
+                runViewingMutation {
+                    when (mode) {
+                        ViewingEditorMode.Add -> viewModel.addViewings(precision, watchedAt, times)
+                        is ViewingEditorMode.Edit -> viewModel.updateViewing(mode.viewing.id, precision, watchedAt)
+                    }
+                }
+            },
+        )
+    }
+
+    pendingViewingDelete?.let { viewing ->
+        AlertDialog(
+            onDismissRequest = { pendingViewingDelete = null },
+            containerColor = colors.bgPrimary,
+            title = { Text(stringResource(R.string.viewings_remove_title), color = colors.textPrimary) },
+            text = { Text(stringResource(R.string.viewings_remove_message), color = colors.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingViewingDelete = null
+                    runViewingMutation { viewModel.deleteViewing(viewing.id) }
+                }) { Text(stringResource(R.string.viewings_remove), color = colors.dangerRed) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingViewingDelete = null }) {
+                    Text(stringResource(R.string.action_cancel), color = colors.textSecondary)
+                }
+            },
+        )
     }
 
     if (showLibraryRequiredForReminder && showId != null) {

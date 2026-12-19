@@ -169,6 +169,7 @@ val CatalogNavItems = listOf(
 
 val PersonalNavItems = listOf(
     NavMenuItem("Library", "/library", "library", R.string.nav_library),
+    NavMenuItem("Up Next", "/up-next", "play_fill", R.string.nav_up_next),
     NavMenuItem("Favorites", "/favorites", "heart", R.string.nav_favorites),
     NavMenuItem("Reminders", "/reminders", "bell", R.string.nav_reminders),
     NavMenuItem("Re:CAP", "/recap", "recap", R.string.nav_recap),

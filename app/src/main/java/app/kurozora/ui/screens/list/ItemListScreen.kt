@@ -1,5 +1,9 @@
 package app.kurozora.ui.screens.list
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import app.kurozora.ui.components.ChoiceChipRow
+import app.kurozora.ui.components.ChoiceChip
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -266,6 +270,9 @@ fun ItemListScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             ItemListHeader(
                 source = source,
+                castLanguages = state.castLanguages,
+                selectedCastLanguage = state.selectedCastLanguage,
+                onCastLanguageSelected = viewModel::selectCastLanguage,
                 title = state.title.ifBlank { title },
                 subtitle = state.subtitle.ifBlank { subtitle },
                 itemCount = 0,
@@ -283,6 +290,9 @@ fun ItemListScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             ItemListHeader(
                 source = source,
+                castLanguages = state.castLanguages,
+                selectedCastLanguage = state.selectedCastLanguage,
+                onCastLanguageSelected = viewModel::selectCastLanguage,
                 title = state.title.ifBlank { title },
                 subtitle = state.subtitle.ifBlank { subtitle },
                 itemCount = 0,
@@ -322,6 +332,9 @@ fun ItemListScreen(
                 item(key = "header-${source.cacheKey}") {
                     ItemListHeader(
                         source = source,
+                        castLanguages = state.castLanguages,
+                        selectedCastLanguage = state.selectedCastLanguage,
+                        onCastLanguageSelected = viewModel::selectCastLanguage,
                         title = state.title.ifBlank { title },
                         subtitle = state.subtitle.ifBlank { subtitle },
                         itemCount = state.itemIds.size,
@@ -444,6 +457,9 @@ fun ItemListScreen(
                     ) {
                         ItemListHeader(
                             source = source,
+                            castLanguages = state.castLanguages,
+                            selectedCastLanguage = state.selectedCastLanguage,
+                            onCastLanguageSelected = viewModel::selectCastLanguage,
                             title = state.title.ifBlank { title },
                             subtitle = state.subtitle.ifBlank { subtitle },
                             itemCount = state.itemIds.size,
@@ -657,8 +673,12 @@ private fun ItemListHeader(
     appState: KurozoraAppState,
     horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
     trailingAction: (@Composable () -> Unit)? = null,
+    castLanguages: List<kurozorakit.data.models.language.Language> = emptyList(),
+    selectedCastLanguage: String? = null,
+    onCastLanguageSelected: (String) -> Unit = {},
 ) {
     val colors = LocalKurozoraColors.current
+    val castLanguageLabel = stringResource(R.string.cast_language_picker_label)
     val parentRoute = when (source) {
         is ItemListSource.ShowSubList -> "/anime/${source.showId}"
         is ItemListSource.LiteratureSubList -> "/manga/${source.literatureId}"
@@ -683,6 +703,9 @@ private fun ItemListHeader(
         is ItemListSource.StudioPredecessors -> "/studios/${source.studioId}"
         is ItemListSource.StudioSuccessors -> "/studios/${source.studioId}"
         is ItemListSource.StudioReviews -> "/studios/${source.studioId}"
+        is ItemListSource.EpisodeSubList -> "/episodes/${source.episodeId}"
+        is ItemListSource.CharacterEpisodes -> "/characters/${source.characterId}"
+        is ItemListSource.PersonEpisodes -> "/people/${source.personId}"
         else -> null
     }
     Column(
@@ -781,6 +804,15 @@ private fun ItemListHeader(
                 }
             }
             else -> Unit
+        }
+        if (castLanguages.size > 1) {
+            val selectedCode = selectedCastLanguage ?: castLanguages.first().code
+            ChoiceChipRow(
+                choices = castLanguages.map { ChoiceChip(it.code, it.name) },
+                selected = selectedCode,
+                onSelected = onCastLanguageSelected,
+                modifier = Modifier.semantics { contentDescription = castLanguageLabel },
+            )
         }
     }
 }

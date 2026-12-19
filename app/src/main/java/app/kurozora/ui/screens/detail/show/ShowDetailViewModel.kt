@@ -264,6 +264,9 @@ class ShowDetailViewModel(
                     (kurozoraKit.show().getShowLanguages(sdkShow.id, limit = 50) as? Result.Success)?.data?.data
                 }.getOrNull()
             }
+            val castLanguagesD = async {
+                (kurozoraKit.show().getShowCastLanguages(sdkShow.id) as? Result.Success)?.data?.data.orEmpty().distinctBy { it.code }
+            }
 
             val seasons = seasonsD.await()
             val cast = castD.await()
@@ -277,6 +280,7 @@ class ShowDetailViewModel(
             val reviewsRes = reviewsD.await()
             val pgRes = pgD.await()
             val supportedLanguages = languagesD.await()
+            val castLanguages = castLanguagesD.await()
 
             val reviews = (reviewsRes as? Result.Success)?.data?.data.orEmpty()
             val reviewsError = (reviewsRes as? Result.Error)?.let { ErrorMessageProvider.getMessage(it.error) }
@@ -294,6 +298,7 @@ class ShowDetailViewModel(
                         detail = current.detail.copy(
                             seasons = seasons,
                             cast = cast,
+                            castLanguages = castLanguages,
                             studios = studios,
                             primaryStudioId = resolvedPrimaryStudioId ?: current.detail.primaryStudioId,
                             staff = staff,
@@ -311,6 +316,39 @@ class ShowDetailViewModel(
                         )
                     )
                 } else current
+            }
+        }
+    }
+
+    /** Reloads the cast shelf with the cast voicing in [languageCode]. */
+    fun selectCastLanguage(languageCode: String) {
+        val current = _state.value as? ShowDetailState.Success ?: return
+        val detail = current.detail
+        val effective = detail.selectedCastLanguage ?: detail.castLanguages.firstOrNull()?.code
+        if (effective == languageCode || detail.isLoadingCast) return
+        val showId = detail.id
+        _state.update {
+            if (it is ShowDetailState.Success && it.detail.id == showId) {
+                it.copy(detail = it.detail.copy(selectedCastLanguage = languageCode, isLoadingCast = true))
+            } else it
+        }
+        viewModelScope.launch {
+            val ids = (kurozoraKit.show().getShowCast(showId, limit = 15, language = languageCode) as? Result.Success)
+                ?.data?.data?.map { it.id }
+            val cast = ids?.let { list ->
+                val map = if (list.isEmpty()) emptyMap() else itemBatchFetcher.fetchTyped<Cast>(ItemType.Cast, list)
+                list.mapNotNull { map[it] }
+            }
+            _state.update {
+                if (it is ShowDetailState.Success && it.detail.id == showId) {
+                    it.copy(
+                        detail = it.detail.copy(
+                            cast = cast ?: it.detail.cast,
+                            selectedCastLanguage = if (cast != null) languageCode else detail.selectedCastLanguage,
+                            isLoadingCast = false,
+                        )
+                    )
+                } else it
             }
         }
     }

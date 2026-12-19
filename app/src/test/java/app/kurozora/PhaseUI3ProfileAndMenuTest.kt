@@ -412,9 +412,9 @@ class PhaseUI3ProfileAndMenuTest {
 
     @Test
     fun kurozoraShell_menuConsolidationAndTablessProfileInvariantsHold() {
-        // Consolidated personal nav items: Library, Favorites, Reminders, Re:CAP
+        // Consolidated personal nav items: Library, Up Next, Favorites, Reminders, Re:CAP
         assertEquals(
-            listOf("Library" to "/library", "Favorites" to "/favorites", "Reminders" to "/reminders", "Re:CAP" to "/recap"),
+            listOf("Library" to "/library", "Up Next" to "/up-next", "Favorites" to "/favorites", "Reminders" to "/reminders", "Re:CAP" to "/recap"),
             PersonalNavItems.map { it.label to it.route }
         )
 

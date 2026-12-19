@@ -3,6 +3,7 @@ package app.kurozora.ui.screens.detail
 import kurozorakit.data.enums.KKLibrary
 import kurozorakit.data.models.character.Character
 import kurozorakit.data.models.game.Game
+import kurozorakit.data.models.language.Language
 import kurozorakit.data.models.language.MediaLanguage
 import kurozorakit.data.models.literature.Literature
 import kurozorakit.data.models.parentalguide.ParentalGuideEntry
@@ -77,6 +78,11 @@ data class DetailData(
     val givenReview: String? = null,
     val seasons: List<Season> = emptyList(),
     val cast: List<Cast> = emptyList(),
+    /** Languages the cast is voiced in; the picker shows only with two or more. */
+    val castLanguages: List<Language> = emptyList(),
+    /** The picked cast language code, or null for the server default (the first language). */
+    val selectedCastLanguage: String? = null,
+    val isLoadingCast: Boolean = false,
     val characters: List<Character> = emptyList(),
     val staff: List<Staff> = emptyList(),
     val people: List<Person> = emptyList(),

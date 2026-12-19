@@ -39,6 +39,8 @@ class ItemListViewModel(
     private var activeItemType: ItemType = ItemType.Show
     private var pageJob: Job? = null
     private var reviewSummaryJob: Job? = null
+    private var castLanguagesJob: Job? = null
+    private var selectedCastLanguage: String? = null
 
     private val loader = LazyItemLoader<Any>(
         scope = viewModelScope,
@@ -113,6 +115,9 @@ class ItemListViewModel(
         activeSource = source
         pageJob?.cancel()
         reviewSummaryJob?.cancel()
+        val keepsCastLanguages = previousSource == source && source.supportsCastLanguages
+        if (!keepsCastLanguages) selectedCastLanguage = null
+        val preservedCastLanguages = if (keepsCastLanguages) _state.value.castLanguages else emptyList()
 
         val initialType = defaultItemTypeFor(source)
         val nonClearingRefresh = isRefresh && previousSource == source && _state.value.itemIds.isNotEmpty()
@@ -135,6 +140,8 @@ class ItemListViewModel(
                     page = PagedState<Any>().startInitialLoad(clearExisting = true),
                     reviewSummary = preservedSummary,
                     isRefreshing = false,
+                    castLanguages = preservedCastLanguages,
+                    selectedCastLanguage = selectedCastLanguage,
                 )
             }
         } else {
@@ -148,6 +155,16 @@ class ItemListViewModel(
 
         pageJob = viewModelScope.launch {
             fetchPage(source = source, nextUrl = null, isInitial = true)
+        }
+
+        if (source.supportsCastLanguages && preservedCastLanguages.isEmpty()) {
+            castLanguagesJob?.cancel()
+            castLanguagesJob = viewModelScope.launch {
+                val languages = fetchCastLanguages(source)
+                if (activeSource == source) {
+                    _state.update { it.copy(castLanguages = if (languages.size > 1) languages else emptyList()) }
+                }
+            }
         }
 
         if (initialType == ItemType.Review) {
@@ -189,6 +206,27 @@ class ItemListViewModel(
             forceRefresh = true,
             isRefresh = hasLoadedItems,
         )
+    }
+
+    /**
+     * Reloads the cast voicing in [languageCode]; null returns to the server's default language.
+     */
+    fun selectCastLanguage(languageCode: String?) {
+        val source = activeSource ?: return
+        if (!source.supportsCastLanguages || selectedCastLanguage == languageCode) return
+        selectedCastLanguage = languageCode
+        val current = _state.value
+        loadSource(source = source, title = current.title, subtitle = current.subtitle, forceRefresh = true)
+    }
+
+    private suspend fun fetchCastLanguages(source: ItemListSource): List<kurozorakit.data.models.language.Language> {
+        val result = when (source) {
+            is ItemListSource.ShowSubList -> kurozoraKit.show().getShowCastLanguages(source.showId)
+            is ItemListSource.GameSubList -> kurozoraKit.game().getGameCastLanguages(source.gameId)
+            is ItemListSource.EpisodeSubList -> kurozoraKit.episode().getEpisodeCastLanguages(source.episodeId)
+            else -> return emptyList()
+        }
+        return (result as? Result.Success)?.data?.data.orEmpty().distinctBy { it.code }
     }
 
     fun requestItemHydration(itemId: String) {
@@ -709,6 +747,22 @@ class ItemListViewModel(
             is ItemListSource.StudioSuccessors -> kurozoraKit.studio().getStudioSuccessors(source.studioId, next = nextUrl, limit = limit).map {
                 PagePayload(ItemType.Studio, it.data.map { s -> s.id }, it.next)
             }
+            is ItemListSource.EpisodeSubList -> if (source.kind.equals("staff", ignoreCase = true)) {
+                kurozoraKit.episode().getEpisodeStaff(source.episodeId, next = nextUrl, limit = limit).map {
+                    val map = it.data.associateBy { s -> s.id }
+                    PagePayload(ItemType.Staff, it.data.map { s -> s.id }, it.next, inlineObjects = map)
+                }
+            } else {
+                kurozoraKit.episode().getEpisodeCast(source.episodeId, next = nextUrl, limit = limit, language = selectedCastLanguage).map {
+                    PagePayload(ItemType.Cast, it.data.map { c -> c.id }, it.next)
+                }
+            }
+            is ItemListSource.CharacterEpisodes -> kurozoraKit.character().getCharacterEpisodes(source.characterId, next = nextUrl, limit = limit).map {
+                PagePayload(ItemType.Episode, it.data.map { x -> x.id }, it.next)
+            }
+            is ItemListSource.PersonEpisodes -> kurozoraKit.people().getPersonEpisodes(source.personId, next = nextUrl, limit = limit).map {
+                PagePayload(ItemType.Episode, it.data.map { x -> x.id }, it.next)
+            }
             is ItemListSource.StudioReviews -> kurozoraKit.studio().getStudioReviews(source.studioId, next = nextUrl, limit = limit).map {
                 val map = it.data.associateBy { r -> r.id }
                 PagePayload(ItemType.Review, it.data.map { r -> r.id }, it.next, inlineObjects = map)
@@ -873,7 +927,7 @@ class ItemListViewModel(
         "seasons" -> kurozoraKit.show().getShowSeasons(showId, next = nextUrl, limit = limit).map {
             PagePayload(ItemType.Season, it.data.map { s -> s.id }, it.next)
         }
-        "cast" -> kurozoraKit.show().getShowCast(showId, next = nextUrl, limit = limit).map {
+        "cast" -> kurozoraKit.show().getShowCast(showId, next = nextUrl, limit = limit, language = selectedCastLanguage).map {
             PagePayload(ItemType.Cast, it.data.map { c -> c.id }, it.next)
         }
         "characters" -> kurozoraKit.show().getShowCharacters(showId, next = nextUrl, limit = limit).map {
@@ -989,7 +1043,7 @@ class ItemListViewModel(
         nextUrl: String?,
         limit: Int,
     ): Result<PagePayload> = when (kind.lowercase()) {
-        "cast" -> kurozoraKit.game().getGameCast(gameId, next = nextUrl, limit = limit).map {
+        "cast" -> kurozoraKit.game().getGameCast(gameId, next = nextUrl, limit = limit, language = selectedCastLanguage).map {
             PagePayload(ItemType.Cast, it.data.map { c -> c.id }, it.next)
         }
         "characters" -> kurozoraKit.game().getGameCharacters(gameId, next = nextUrl, limit = limit).map {
@@ -1119,6 +1173,9 @@ class ItemListViewModel(
         is ItemListSource.PersonCharacters -> ItemType.Character
         is ItemListSource.StudioPredecessors,
         is ItemListSource.StudioSuccessors -> ItemType.Studio
+        is ItemListSource.EpisodeSubList -> if (source.kind.equals("staff", ignoreCase = true)) ItemType.Staff else ItemType.Cast
+        is ItemListSource.CharacterEpisodes,
+        is ItemListSource.PersonEpisodes -> ItemType.Episode
     }
 
     private fun defaultTitleFor(source: ItemListSource): String = when (source) {
@@ -1155,6 +1212,9 @@ class ItemListViewModel(
         is ItemListSource.StudioPredecessors -> "Predecessor Studios"
         is ItemListSource.StudioSuccessors -> "Successor Studios"
         is ItemListSource.StudioReviews -> "Studio Reviews"
+        is ItemListSource.EpisodeSubList -> subListTitleFor(source.kind)
+        is ItemListSource.CharacterEpisodes -> "Episode Appearances"
+        is ItemListSource.PersonEpisodes -> "Episode Credits"
     }
 
     private fun defaultSubtitleFor(source: ItemListSource): String = when (source) {

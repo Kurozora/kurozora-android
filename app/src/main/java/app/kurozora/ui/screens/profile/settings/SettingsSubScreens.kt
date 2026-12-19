@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ChildCare
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Close
@@ -1338,6 +1339,14 @@ private fun LibrarySettingsSubScreen(
                         viewModel.clearDangerActionError()
                         callbacks.onOpenDangerAction("library")
                     },
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    key = SettingsPrefKeys.LIBRARY_EMBEDS,
+                    title = stringResource(R.string.embeds_title),
+                    subtitle = stringResource(R.string.embeds_settings_sub),
+                    icon = Icons.Outlined.Code,
+                    enabled = appState.isAuthenticated || appState.isMockKitMode,
+                    onClick = { appState.navigate("/settings/library/embeds") },
                 ),
             ),
         ),

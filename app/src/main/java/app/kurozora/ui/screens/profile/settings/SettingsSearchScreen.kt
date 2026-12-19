@@ -445,6 +445,16 @@ fun buildSettingsSearchIndex(
             keywords = listOf("ics", "ical", "calendar", "export", "reminders"),
         )
     )
+    add(
+        SettingsSearchResult(
+            key = SettingsPrefKeys.LIBRARY_EMBEDS,
+            title = "Library Embeds",
+            subtitle = "Show your library on other websites",
+            category = SettingsCategory.LIBRARY,
+            groupTitle = "Manage Library",
+            keywords = listOf("embed", "widget", "website", "iframe", "share library"),
+        )
+    )
 
     // 4. Browse & Content
     add(

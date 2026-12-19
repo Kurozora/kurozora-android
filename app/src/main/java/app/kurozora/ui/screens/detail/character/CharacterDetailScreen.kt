@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.detail.character
 
+import kurozorakit.data.enums.WatchStatus
+import app.kurozora.ui.components.cards.EpisodeCard
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -391,6 +393,31 @@ fun CharacterDetailScreen(
                         libraryStatus = appState.getLibraryStatus(KKLibrary.Kind.GAMES, game.id, game.attributes.library?.status),
                         onStatusSelected = { appState.setLibraryStatus(KKLibrary.Kind.GAMES, game.id, it) },
                         onClick = { appState.navigate("/games/${game.id}") }
+                    )
+                }
+            }
+        }
+
+        // Episodes
+        if (state.episodes.isNotEmpty()) {
+            SectionHeaderRow(
+                title = stringResource(R.string.detail_episode_appearances),
+                seeAllText = stringResource(R.string.action_see_all),
+                onSeeAllClick = { appState.navigate("/characters/${ch.id}/episodes") }
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                itemsIndexed(
+                    items = state.episodes,
+                    key = { idx, ep -> "character-ep_${ch.id}_${ep.id}_$idx" }
+                ) { _, ep ->
+                    EpisodeCard(
+                        episode = ep,
+                        isWatched = appState.watchedEpisodes[ep.id] ?: (ep.attributes.watchStatus == WatchStatus.watched),
+                        onToggleWatched = { appState.toggleEpisodeWatched(ep.id) },
+                        onClick = { appState.navigate("/episodes/${ep.id}") }
                     )
                 }
             }

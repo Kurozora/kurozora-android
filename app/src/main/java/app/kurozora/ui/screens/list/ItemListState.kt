@@ -2,6 +2,7 @@ package app.kurozora.ui.screens.list
 
 import app.kurozora.core.util.PagedState
 import app.kurozora.ui.screens.explore.ItemType
+import kurozorakit.data.models.language.Language
 
 /**
  * Strongly-typed data source descriptor for [ItemListViewModel] and [ItemListScreen].
@@ -143,7 +144,29 @@ sealed interface ItemListSource {
     data class StudioReviews(val studioId: String) : ItemListSource {
         override val cacheKey: String = "studio:$studioId:reviews"
     }
+
+    /** Episode credits: [kind] is `cast` or `staff`. */
+    data class EpisodeSubList(val episodeId: String, val kind: String) : ItemListSource {
+        override val cacheKey: String = "episode:$episodeId:$kind"
+    }
+
+    data class CharacterEpisodes(val characterId: String) : ItemListSource {
+        override val cacheKey: String = "character:$characterId:episodes"
+    }
+
+    data class PersonEpisodes(val personId: String) : ItemListSource {
+        override val cacheKey: String = "person:$personId:episodes"
+    }
 }
+
+/** Whether [this] lists a cast whose voice language can be picked (anime, game or episode cast). */
+val ItemListSource.supportsCastLanguages: Boolean
+    get() = when (this) {
+        is ItemListSource.ShowSubList -> kind.equals("cast", ignoreCase = true)
+        is ItemListSource.GameSubList -> kind.equals("cast", ignoreCase = true)
+        is ItemListSource.EpisodeSubList -> kind.equals("cast", ignoreCase = true)
+        else -> false
+    }
 
 data class ReviewTargetSummary(
     val targetId: String,
@@ -166,6 +189,10 @@ data class ItemListState(
     val loadingItems: Set<String> = emptySet(),
     val reviewSummary: ReviewTargetSummary? = null,
     val isRefreshing: Boolean = false,
+    /** Languages the listed cast is voiced in; empty when the source has no cast or only one language. */
+    val castLanguages: List<Language> = emptyList(),
+    /** The picked cast language code, or null for the server default. */
+    val selectedCastLanguage: String? = null,
 ) {
     val itemIds: List<String> get() = page.ids
     val next: String? get() = page.nextUrl

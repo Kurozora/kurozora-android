@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.detail.character
 
+import kurozorakit.data.models.episode.Episode
 import kurozorakit.data.models.character.Character
 import kurozorakit.data.models.game.Game
 import kurozorakit.data.models.literature.Literature
@@ -13,6 +14,7 @@ data class CharacterDetailState(
     val literatures: List<Literature> = emptyList(),
     val games: List<Game> = emptyList(),
     val people: List<Person> = emptyList(),
+    val episodes: List<Episode> = emptyList(),
     val reviews: List<Review> = emptyList(),
     val reviewsError: String? = null,
     val isLoading: Boolean = false,

@@ -258,8 +258,12 @@ class GameDetailViewModel(
                     (kurozoraKit.game().getGameLanguages(sdkGame.id, limit = 50) as? Result.Success)?.data?.data
                 }.getOrNull()
             }
+            val castLanguagesD = async {
+                (kurozoraKit.game().getGameCastLanguages(sdkGame.id) as? Result.Success)?.data?.data.orEmpty().distinctBy { it.code }
+            }
 
             val cast = castD.await()
+            val castLanguages = castLanguagesD.await()
             val characters = charsD.await()
             val staff = staffD.await()
             val people = peopleD.await()
@@ -289,6 +293,7 @@ class GameDetailViewModel(
                     current.copy(
                         detail = current.detail.copy(
                             cast = cast,
+                            castLanguages = castLanguages,
                             characters = characters,
                             staff = staff,
                             people = people,
@@ -309,6 +314,39 @@ class GameDetailViewModel(
                         )
                     )
                 } else current
+            }
+        }
+    }
+
+    /** Reloads the cast shelf with the cast voicing in [languageCode]. */
+    fun selectCastLanguage(languageCode: String) {
+        val current = _state.value as? GameDetailState.Success ?: return
+        val detail = current.detail
+        val effective = detail.selectedCastLanguage ?: detail.castLanguages.firstOrNull()?.code
+        if (effective == languageCode || detail.isLoadingCast) return
+        val gameId = detail.id
+        _state.update {
+            if (it is GameDetailState.Success && it.detail.id == gameId) {
+                it.copy(detail = it.detail.copy(selectedCastLanguage = languageCode, isLoadingCast = true))
+            } else it
+        }
+        viewModelScope.launch {
+            val ids = (kurozoraKit.game().getGameCast(gameId, limit = 15, language = languageCode) as? Result.Success)
+                ?.data?.data?.map { it.id }
+            val cast = ids?.let { list ->
+                val map = if (list.isEmpty()) emptyMap() else itemBatchFetcher.fetchGameCast(list)
+                list.mapNotNull { map[it] }
+            }
+            _state.update {
+                if (it is GameDetailState.Success && it.detail.id == gameId) {
+                    it.copy(
+                        detail = it.detail.copy(
+                            cast = cast ?: it.detail.cast,
+                            selectedCastLanguage = if (cast != null) languageCode else detail.selectedCastLanguage,
+                            isLoadingCast = false,
+                        )
+                    )
+                } else it
             }
         }
     }
