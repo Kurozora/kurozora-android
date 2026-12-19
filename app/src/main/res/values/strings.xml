@@ -1400,13 +1400,8 @@
     <string name="contrib_renumber_overall">Number overall too, continuing from earlier seasons</string>
     <string name="contrib_renumber_no_changes">The episodes are already numbered this way.</string>
     <string name="contrib_renumber_applied">Episodes renumbered successfully.</string>
-    <string name="contrib_delete_title">Delete Entry</string>
     <string name="contrib_merge_title">Merge Entry</string>
-    <string name="contrib_delete_now">Delete Now</string>
     <string name="contrib_merge_now">Merge Now</string>
-    <string name="contrib_delete_duplicates_label">Duplicate Of (Optional)</string>
-    <string name="contrib_delete_add_duplicate">Add Duplicate Entry</string>
-    <string name="contrib_delete_grace_footer">Deletions wait 48 hours before taking effect and can be restored later.</string>
     <string name="contrib_merge_keeper_label">Keep Entry</string>
     <string name="contrib_merge_pick_keeper">Choose Keeper Entry</string>
     <string name="contrib_merge_what_moves">What Moves</string>

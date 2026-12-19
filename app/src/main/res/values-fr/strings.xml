@@ -1399,13 +1399,8 @@
     <string name="contrib_renumber_overall">Numéroter aussi globalement depuis les saisons précédentes</string>
     <string name="contrib_renumber_no_changes">Les épisodes sont déjà numérotés ainsi.</string>
     <string name="contrib_renumber_applied">Épisodes renumérotés avec succès.</string>
-    <string name="contrib_delete_title">Supprimer l\'entrée</string>
     <string name="contrib_merge_title">Fusionner l\'entrée</string>
-    <string name="contrib_delete_now">Supprimer maintenant</string>
     <string name="contrib_merge_now">Fusionner maintenant</string>
-    <string name="contrib_delete_duplicates_label">Doublon de (optionnel)</string>
-    <string name="contrib_delete_add_duplicate">Ajouter un doublon</string>
-    <string name="contrib_delete_grace_footer">Les suppressions attendent 48 heures et peuvent être restaurées.</string>
     <string name="contrib_merge_keeper_label">Entrée à conserver</string>
     <string name="contrib_merge_pick_keeper">Choisir l\'entrée cible</string>
     <string name="contrib_merge_what_moves">Ce qui est déplacé</string>

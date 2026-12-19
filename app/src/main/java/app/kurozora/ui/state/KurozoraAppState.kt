@@ -1521,7 +1521,6 @@ class KurozoraAppState(
             clean.endsWith("/history") ||
             clean.endsWith("/locks") ||
             clean.endsWith("/refresh") ||
-            clean.endsWith("/delete") ||
             clean.endsWith("/merge") ||
             clean.endsWith("/seasons/new") ||
             clean.endsWith("/episodes/new") ||

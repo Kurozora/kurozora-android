@@ -831,16 +831,15 @@ fun RenumberEpisodesScreen(
     }
 }
 
-// ─── Entry Removal (Delete / Merge) Screen ────────────────────────────────────
+// ─── Entry Merge Screen (Delete Entry is intentionally disabled on Android) ───
 
 @Composable
 fun EntryRemovalScreen(
     appState: KurozoraAppState,
     kind: ContributionEntryKind,
     entryId: String,
-    mode: EntryRemovalMode,
     routeSessionId: String? = null,
-    viewModel: EntryRemovalViewModel = kurozoraViewModel(key = "removal_${mode}_${kind.rawValue}_$entryId"),
+    viewModel: EntryRemovalViewModel = kurozoraViewModel(key = "merge_${kind.rawValue}_$entryId"),
 ) {
     val colors = LocalKurozoraColors.current
     val resources = LocalResources.current
@@ -849,20 +848,20 @@ fun EntryRemovalScreen(
     var showConfirmPassword by remember { mutableStateOf(false) }
     var approvingPending by remember { mutableStateOf(false) }
 
-    LaunchedEffect(kind, entryId, mode, routeSessionId) { viewModel.load(kind, entryId, mode) }
+    LaunchedEffect(kind, entryId, routeSessionId) { viewModel.load(kind, entryId) }
     LaunchedEffect(state.completed) {
         if (state.completed) {
             viewModel.consumeCompleted()
             appState.notifyCatalogMutated(kind, entryId)
             appState.presentAlert(
-                title = resources.getString(if (mode == EntryRemovalMode.DELETE) R.string.contrib_delete_title else R.string.contrib_merge_title),
+                title = resources.getString(R.string.contrib_merge_title),
                 message = resources.getString(R.string.contrib_removal_submitted),
             )
             appState.navigateBack()
         }
     }
 
-    val title = stringResource(if (mode == EntryRemovalMode.DELETE) R.string.contrib_delete_title else R.string.contrib_merge_title)
+    val title = stringResource(R.string.contrib_merge_title)
 
     Column(modifier = Modifier.fillMaxSize().background(colors.bgPrimary)) {
         ContributionTopBar(title = title, onBack = { appState.navigateBack() })
@@ -872,7 +871,7 @@ fun EntryRemovalScreen(
         if (state.isLoading) {
             Column(modifier = Modifier.padding(16.dp)) { ShimmerCard(modifier = Modifier.fillMaxWidth().height(120.dp)) }
         } else if (state.error != null) {
-            ErrorState(message = state.error.orEmpty(), onRetry = { viewModel.load(kind, entryId, mode) })
+            ErrorState(message = state.error.orEmpty(), onRetry = { viewModel.load(kind, entryId) })
         } else if (pending != null) {
             val requesterId = pending.relationships?.users?.data?.firstOrNull()?.id
             val isRequester = requesterId != null && requesterId == appState.currentUserId
@@ -908,7 +907,7 @@ fun EntryRemovalScreen(
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(
-                                text = stringResource(if (mode == EntryRemovalMode.DELETE) R.string.contrib_delete_now else R.string.contrib_merge_now),
+                                text = stringResource(R.string.contrib_merge_now),
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -922,79 +921,49 @@ fun EntryRemovalScreen(
             ) {
                 item(key = "rem_top") { Spacer(modifier = Modifier.height(6.dp)) }
 
-                if (mode == EntryRemovalMode.DELETE) {
-                    item(key = "del_dups") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.contrib_delete_duplicates_label), color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            state.duplicateMatches.forEach { m ->
-                                Row(
+                item(key = "merge_keeper") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.contrib_merge_keeper_label), color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        OutlinedButton(onClick = { showSearchPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = state.keeperMatch?.name ?: stringResource(R.string.contrib_merge_pick_keeper),
+                                color = colors.textPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (state.isLoadingMergePlan) {
+                            CircularProgressIndicator(color = colors.tint, modifier = Modifier.size(22.dp))
+                        }
+                        state.mergePlan?.let { plan ->
+                            if (plan.blockers.isNotEmpty()) {
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(colors.bgSecondary)
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFFEF4444).copy(alpha = 0.12f))
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Text(m.name, color = colors.textPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                    IconButton(onClick = { viewModel.removeDuplicate(m) }, modifier = Modifier.size(26.dp)) {
-                                        Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
+                                    plan.blockers.forEach { b ->
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                            Text(b, color = Color(0xFFEF4444), fontSize = 12.sp)
+                                        }
                                     }
                                 }
-                            }
-                            OutlinedButton(onClick = { showSearchPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Default.Add, contentDescription = null, tint = colors.tint, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.size(6.dp))
-                                Text(stringResource(R.string.contrib_delete_add_duplicate), color = colors.tint)
-                            }
-                            Text(stringResource(R.string.contrib_delete_grace_footer), color = colors.textSecondary, fontSize = 12.sp)
-                        }
-                    }
-                } else {
-                    item(key = "merge_keeper") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.contrib_merge_keeper_label), color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            OutlinedButton(onClick = { showSearchPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = state.keeperMatch?.name ?: stringResource(R.string.contrib_merge_pick_keeper),
-                                    color = colors.textPrimary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            if (state.isLoadingMergePlan) {
-                                CircularProgressIndicator(color = colors.tint, modifier = Modifier.size(22.dp))
-                            }
-                            state.mergePlan?.let { plan ->
-                                if (plan.blockers.isNotEmpty()) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFFEF4444).copy(alpha = 0.12f))
-                                            .padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        plan.blockers.forEach { b ->
-                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
-                                                Text(b, color = Color(0xFFEF4444), fontSize = 12.sp)
-                                            }
-                                        }
-                                    }
-                                } else if (!plan.lines.isNullOrEmpty()) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(colors.bgSecondary)
-                                            .border(1.dp, colors.borderPrimary, RoundedCornerShape(12.dp))
-                                            .padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Text(stringResource(R.string.contrib_merge_what_moves), color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        plan.lines.orEmpty().forEach { line ->
-                                            Text("• $line", color = colors.textSecondary, fontSize = 12.sp)
-                                        }
+                            } else if (!plan.lines.isNullOrEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(colors.bgSecondary)
+                                        .border(1.dp, colors.borderPrimary, RoundedCornerShape(12.dp))
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(stringResource(R.string.contrib_merge_what_moves), color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    plan.lines.orEmpty().forEach { line ->
+                                        Text("• $line", color = colors.textSecondary, fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -1013,10 +982,8 @@ fun EntryRemovalScreen(
                 }
             }
 
-            val canSubmit = state.note.isNotBlank() && !state.isSubmitting && (
-                mode == EntryRemovalMode.DELETE ||
-                    (state.keeperMatch != null && state.mergePlan != null && state.mergePlan!!.blockers.isEmpty())
-                )
+            val canSubmit = state.note.isNotBlank() && !state.isSubmitting &&
+                state.keeperMatch != null && state.mergePlan != null && state.mergePlan!!.blockers.isEmpty()
             HorizontalDivider(color = colors.borderPrimary)
             Box(modifier = Modifier.fillMaxWidth().background(colors.bgSecondary).padding(16.dp)) {
                 Button(
@@ -1041,8 +1008,7 @@ fun EntryRemovalScreen(
             isSearching = state.isSearching,
             onQueryChange = { viewModel.searchEntries(it) },
             onSelect = { m ->
-                if (mode == EntryRemovalMode.DELETE) viewModel.addDuplicate(m)
-                else viewModel.selectKeeper(m)
+                viewModel.selectKeeper(m)
                 showSearchPicker = false
             },
             onDismiss = { showSearchPicker = false },
@@ -1179,14 +1145,14 @@ fun DeletedEntriesScreen(
                                                 Text(if (isRequester) stringResource(R.string.contrib_action_withdraw) else stringResource(R.string.contrib_action_reject))
                                             }
                                         }
-                                        if (appState.isSuperAdmin) {
+                                        if (appState.isSuperAdmin && isMerge) {
                                             Button(
                                                 onClick = { pendingApproveAuthFor = contrib },
                                                 enabled = contrib.id !in state.busyIds,
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444), contentColor = Color.White),
                                                 modifier = Modifier.weight(1f),
                                             ) {
-                                                Text(stringResource(if (isMerge) R.string.contrib_merge_now else R.string.contrib_delete_now))
+                                                Text(stringResource(R.string.contrib_merge_now))
                                             }
                                         }
                                     } else if (attrs.status == ContributionStatus.APPLIED) {
@@ -1257,11 +1223,10 @@ fun DeletedEntriesScreen(
 
     val approveTarget = pendingApproveAuthFor
     if (approveTarget != null) {
-        val isMerge = approveTarget.attributes.kind == ContributionKind.MERGE
         IdentityConfirmationDialog(
-            title = stringResource(if (isMerge) R.string.contrib_merge_now else R.string.contrib_delete_now),
+            title = stringResource(R.string.contrib_merge_now),
             message = stringResource(R.string.contrib_identity_confirm_removal),
-            confirmLabel = stringResource(if (isMerge) R.string.contrib_merge_now else R.string.contrib_delete_now),
+            confirmLabel = stringResource(R.string.contrib_merge_now),
             isDestructive = true,
             isSubmitting = approveTarget.id in state.busyIds,
             errorMessage = state.identityError,

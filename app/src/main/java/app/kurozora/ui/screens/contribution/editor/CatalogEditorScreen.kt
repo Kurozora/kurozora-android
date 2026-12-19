@@ -378,13 +378,6 @@ fun CatalogEditorScreen(
                                         appState.navigate("/${target.entryKind.rawValue}/${target.entryId}/merge")
                                     },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.contrib_delete_title), color = Color(0xFFEF4444)) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        appState.navigate("/${target.entryKind.rawValue}/${target.entryId}/delete")
-                                    },
-                                )
                             }
                         }
                     }

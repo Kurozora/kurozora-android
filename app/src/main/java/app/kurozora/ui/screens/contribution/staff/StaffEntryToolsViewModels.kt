@@ -430,16 +430,12 @@ class RenumberEpisodesViewModel(
     }
 }
 
-// ─── Admin Entry Removal (Delete / Merge) & Deleted Entries ───────────────────
-
-enum class EntryRemovalMode { DELETE, MERGE }
+// ─── Admin Entry Merge & Deleted Entries (Restore / Undo) ─────────────────────
 
 data class EntryRemovalUiState(
-    val mode: EntryRemovalMode = EntryRemovalMode.DELETE,
     val isLoading: Boolean = false,
     val error: String? = null,
     val pendingContribution: Contribution? = null,
-    val duplicateMatches: List<EditableMatch> = emptyList(),
     val keeperMatch: EditableMatch? = null,
     val mergePlan: MergePlan? = null,
     val isLoadingMergePlan: Boolean = false,
@@ -463,17 +459,12 @@ class EntryRemovalViewModel(
     private var activeEntryId: String? = null
     private var searchJob: Job? = null
 
-    fun load(kind: ContributionEntryKind, entryId: String, mode: EntryRemovalMode) {
+    fun load(kind: ContributionEntryKind, entryId: String) {
         activeKind = kind
         activeEntryId = entryId
         viewModelScope.launch {
-            _state.update { EntryRemovalUiState(mode = mode, isLoading = true) }
-            val res = if (mode == EntryRemovalMode.DELETE) {
-                kurozoraKit.contribution().getPendingDelete(kind, entryId)
-            } else {
-                kurozoraKit.contribution().getPendingMerge(kind, entryId)
-            }
-            when (res) {
+            _state.update { EntryRemovalUiState(isLoading = true) }
+            when (val res = kurozoraKit.contribution().getPendingMerge(kind, entryId)) {
                 is Result.Success -> _state.update {
                     it.copy(isLoading = false, pendingContribution = res.data.data.firstOrNull())
                 }
@@ -491,28 +482,14 @@ class EntryRemovalViewModel(
     fun searchEntries(query: String) {
         val kind = activeKind ?: return
         val entryId = activeEntryId ?: return
-        val field = if (_state.value.mode == EntryRemovalMode.DELETE) "duplicate_of" else "keeper_id"
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             delay(250L)
             _state.update { it.copy(isSearching = true) }
-            when (val res = kurozoraKit.contribution().searchEditableMatches(kind, entryId, field, query)) {
+            when (val res = kurozoraKit.contribution().searchEditableMatches(kind, entryId, "keeper_id", query)) {
                 is Result.Success -> _state.update { it.copy(searchResults = res.data.data, isSearching = false) }
                 is Result.Error -> _state.update { it.copy(searchResults = emptyList(), isSearching = false) }
             }
-        }
-    }
-
-    fun addDuplicate(match: EditableMatch) {
-        _state.update { cur ->
-            if (cur.duplicateMatches.any { it.value == match.value }) cur
-            else cur.copy(duplicateMatches = cur.duplicateMatches + match)
-        }
-    }
-
-    fun removeDuplicate(match: EditableMatch) {
-        _state.update { cur ->
-            cur.copy(duplicateMatches = cur.duplicateMatches.filterNot { it.value == match.value })
         }
     }
 
@@ -537,17 +514,11 @@ class EntryRemovalViewModel(
         val entryId = activeEntryId ?: return
         val cur = _state.value
         if (cur.note.isBlank() || cur.isSubmitting) return
+        val keeperId = cur.keeperMatch?.value?.intValue ?: return
         val cred = IdentityCredential.Password(password)
         viewModelScope.launch {
             _state.update { it.copy(isSubmitting = true, identityError = null) }
-            val res = if (cur.mode == EntryRemovalMode.DELETE) {
-                val dupIds = cur.duplicateMatches.mapNotNull { it.value.intValue }
-                kurozoraKit.contribution().deleteEntry(kind, entryId, dupIds, cur.note.trim(), cred)
-            } else {
-                val keeperId = cur.keeperMatch?.value?.intValue ?: return@launch
-                kurozoraKit.contribution().mergeEntry(kind, entryId, keeperId, cur.note.trim(), cred)
-            }
-            when (res) {
+            when (val res = kurozoraKit.contribution().mergeEntry(kind, entryId, keeperId, cur.note.trim(), cred)) {
                 is Result.Success -> _state.update { it.copy(isSubmitting = false, completed = true) }
                 is Result.Error -> _state.update {
                     it.copy(isSubmitting = false, identityError = ErrorMessageProvider.getDetailedMessage(res.error))
@@ -561,13 +532,8 @@ class EntryRemovalViewModel(
         val entryId = activeEntryId ?: return
         viewModelScope.launch {
             _state.update { it.copy(isSubmitting = true) }
-            val res = if (_state.value.mode == EntryRemovalMode.DELETE) {
-                kurozoraKit.contribution().cancelDelete(kind, entryId)
-            } else {
-                kurozoraKit.contribution().cancelMerge(kind, entryId)
-            }
-            when (res) {
-                is Result.Success -> load(kind, entryId, _state.value.mode)
+            when (val res = kurozoraKit.contribution().cancelMerge(kind, entryId)) {
+                is Result.Success -> load(kind, entryId)
                 is Result.Error -> {
                     _state.update { it.copy(isSubmitting = false) }
                     topBannerState?.showError(ErrorMessageProvider.getDetailedMessage(res.error))
@@ -582,12 +548,7 @@ class EntryRemovalViewModel(
         val cred = IdentityCredential.Password(password)
         viewModelScope.launch {
             _state.update { it.copy(isSubmitting = true, identityError = null) }
-            val res = if (_state.value.mode == EntryRemovalMode.DELETE) {
-                kurozoraKit.contribution().approveDelete(kind, entryId, cred)
-            } else {
-                kurozoraKit.contribution().approveMerge(kind, entryId, cred)
-            }
-            when (res) {
+            when (val res = kurozoraKit.contribution().approveMerge(kind, entryId, cred)) {
                 is Result.Success -> _state.update { it.copy(isSubmitting = false, completed = true) }
                 is Result.Error -> _state.update {
                     it.copy(isSubmitting = false, identityError = ErrorMessageProvider.getDetailedMessage(res.error))
@@ -696,13 +657,12 @@ class DeletedEntriesViewModel(
     fun approvePending(contribution: Contribution, password: String, onDone: () -> Unit) {
         val kind = contribution.attributes.entryKind ?: return
         val entryId = contribution.attributes.entryID ?: return
-        val isMerge = contribution.attributes.kind == kurozorakit.data.enums.ContributionKind.MERGE
+        // Entry deletion approval is intentionally disabled on Android for catalog safety.
+        if (contribution.attributes.kind != kurozorakit.data.enums.ContributionKind.MERGE) return
         val cred = IdentityCredential.Password(password)
         viewModelScope.launch {
             _state.update { it.copy(busyIds = it.busyIds + contribution.id, identityError = null) }
-            val res = if (isMerge) kurozoraKit.contribution().approveMerge(kind, entryId, cred)
-            else kurozoraKit.contribution().approveDelete(kind, entryId, cred)
-            when (res) {
+            when (val res = kurozoraKit.contribution().approveMerge(kind, entryId, cred)) {
                 is Result.Success -> {
                     _state.update { it.copy(busyIds = it.busyIds - contribution.id) }
                     onDone()

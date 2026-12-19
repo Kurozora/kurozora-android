@@ -1390,13 +1390,8 @@
     <string name="contrib_renumber_overall">前のシーズンから続く通算話数も振り直す</string>
     <string name="contrib_renumber_no_changes">エピソードはすでにこの番号順です。</string>
     <string name="contrib_renumber_applied">エピソード番号を振り直しました。</string>
-    <string name="contrib_delete_title">項目を削除</string>
     <string name="contrib_merge_title">項目を統合</string>
-    <string name="contrib_delete_now">今すぐ削除</string>
     <string name="contrib_merge_now">今すぐ統合</string>
-    <string name="contrib_delete_duplicates_label">重複先（任意）</string>
-    <string name="contrib_delete_add_duplicate">重複項目を追加</string>
-    <string name="contrib_delete_grace_footer">削除は適用まで48時間待機し、後から復元できます。</string>
     <string name="contrib_merge_keeper_label">統合先の項目</string>
     <string name="contrib_merge_pick_keeper">統合先を選択</string>
     <string name="contrib_merge_what_moves">移行されるデータ</string>

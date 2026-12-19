@@ -1399,13 +1399,8 @@
     <string name="contrib_renumber_overall">Önceki sezonlardan devam ederek genel numarayı da güncelle</string>
     <string name="contrib_renumber_no_changes">Bölümler zaten bu şekilde numaralandırılmış.</string>
     <string name="contrib_renumber_applied">Bölümler başarıyla yeniden numaralandırıldı.</string>
-    <string name="contrib_delete_title">Kaydı Sil</string>
     <string name="contrib_merge_title">Kaydı Birleştir</string>
-    <string name="contrib_delete_now">Şimdi Sil</string>
     <string name="contrib_merge_now">Şimdi Birleştir</string>
-    <string name="contrib_delete_duplicates_label">Kopyası Olduğu Kayıtlar (İsteğe Bağlı)</string>
-    <string name="contrib_delete_add_duplicate">Kopya Kayıt Ekle</string>
-    <string name="contrib_delete_grace_footer">Silme işlemleri uygulanmadan önce 48 saat bekler ve daha sonra geri yüklenebilir.</string>
     <string name="contrib_merge_keeper_label">Korunacak Kayıt</string>
     <string name="contrib_merge_pick_keeper">Korunacak Kaydı Seç</string>
     <string name="contrib_merge_what_moves">Neler Taşınır</string>

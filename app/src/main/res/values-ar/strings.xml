@@ -1435,13 +1435,8 @@
     <string name="contrib_renumber_overall">ترقيم الإجمالي أيضًا استمرارًا من المواسم السابقة</string>
     <string name="contrib_renumber_no_changes">الحلقات مرقّمة بهذا الشكل بالفعل.</string>
     <string name="contrib_renumber_applied">تمت إعادة ترقيم الحلقات بنجاح.</string>
-    <string name="contrib_delete_title">حذف العنصر</string>
     <string name="contrib_merge_title">دمج العنصر</string>
-    <string name="contrib_delete_now">حذف الآن</string>
     <string name="contrib_merge_now">دمج الآن</string>
-    <string name="contrib_delete_duplicates_label">مكرر لـ (اختياري)</string>
-    <string name="contrib_delete_add_duplicate">إضافة عنصر مكرر</string>
-    <string name="contrib_delete_grace_footer">تنتظر عمليات الحذف 48 ساعة قبل التنفيذ ويمكن استعادتها لاحقًا.</string>
     <string name="contrib_merge_keeper_label">العنصر الذي سيبقى</string>
     <string name="contrib_merge_pick_keeper">اختر العنصر الهدف</string>
     <string name="contrib_merge_what_moves">ما سيتم نقله</string>

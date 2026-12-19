@@ -19,7 +19,6 @@ import app.kurozora.ui.screens.contribution.editor.ImageMetadataDraft
 import app.kurozora.ui.screens.contribution.staff.DeletedEntriesViewModel
 import app.kurozora.ui.screens.contribution.staff.EntryHistoryViewModel
 import app.kurozora.ui.screens.contribution.staff.EntryLocksViewModel
-import app.kurozora.ui.screens.contribution.staff.EntryRemovalMode
 import app.kurozora.ui.screens.contribution.staff.EntryRemovalViewModel
 import app.kurozora.ui.screens.contribution.staff.EpisodeToolsViewModel
 import app.kurozora.ui.screens.contribution.staff.ImporterSuggestionsViewModel
@@ -345,9 +344,9 @@ class UserContributionSystemTest {
         awaitUntil { renumVm.state.value.applied }
         assertTrue(renumVm.state.value.applied)
 
-        // Merge Plan (self-merge blocked; distinct keeper allowed) + Delete & DeletedEntries Restore
+        // Merge Plan (self-merge blocked; distinct keeper allowed) + Merge submit & DeletedEntries list
         val mergeVm = EntryRemovalViewModel(kit)
-        mergeVm.load(ContributionEntryKind.SHOW, "1", EntryRemovalMode.MERGE)
+        mergeVm.load(ContributionEntryKind.SHOW, "1")
         awaitUntil { !mergeVm.state.value.isLoading }
         mergeVm.selectKeeper(EditableMatch(ContributionValue.of(1), "Self"))
         awaitUntil { mergeVm.state.value.mergePlan != null }
@@ -355,14 +354,10 @@ class UserContributionSystemTest {
         mergeVm.selectKeeper(EditableMatch(ContributionValue.of(2), "Other"))
         awaitUntil { mergeVm.state.value.mergePlan != null && mergeVm.state.value.mergePlan!!.blockers.isEmpty() }
         assertTrue(mergeVm.state.value.mergePlan!!.blockers.isEmpty())
-
-        val delVm = EntryRemovalViewModel(kit)
-        delVm.load(ContributionEntryKind.SHOW, "1", EntryRemovalMode.DELETE)
-        awaitUntil { !delVm.state.value.isLoading }
-        delVm.updateNote("Duplicate entry")
-        delVm.submitWithPassword("pw")
-        awaitUntil { delVm.state.value.completed }
-        assertTrue(delVm.state.value.completed)
+        mergeVm.updateNote("Duplicate entry")
+        mergeVm.submitWithPassword("pw")
+        awaitUntil { mergeVm.state.value.completed }
+        assertTrue(mergeVm.state.value.completed)
 
         val deletedListVm = DeletedEntriesViewModel(kit)
         deletedListVm.load()
@@ -376,8 +371,8 @@ class UserContributionSystemTest {
         assertFalse(epToolsVm.state.value.applied)
         renumVm.consumeApplied()
         assertFalse(renumVm.state.value.applied)
-        delVm.consumeCompleted()
-        assertFalse(delVm.state.value.completed)
+        mergeVm.consumeCompleted()
+        assertFalse(mergeVm.state.value.completed)
     }
 
     @Test

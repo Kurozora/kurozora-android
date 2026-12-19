@@ -1400,13 +1400,8 @@
     <string name="contrib_renumber_overall">Gesamtnummerierung aus früheren Staffeln fortführen</string>
     <string name="contrib_renumber_no_changes">Die Episoden sind bereits so nummeriert.</string>
     <string name="contrib_renumber_applied">Episoden erfolgreich neu nummeriert.</string>
-    <string name="contrib_delete_title">Eintrag löschen</string>
     <string name="contrib_merge_title">Eintrag zusammenführen</string>
-    <string name="contrib_delete_now">Jetzt löschen</string>
     <string name="contrib_merge_now">Jetzt zusammenführen</string>
-    <string name="contrib_delete_duplicates_label">Duplikat von (optional)</string>
-    <string name="contrib_delete_add_duplicate">Duplikat hinzufügen</string>
-    <string name="contrib_delete_grace_footer">Löschungen warten 48 Stunden und können später wiederhergestellt werden.</string>
     <string name="contrib_merge_keeper_label">Ziel-Eintrag behalten</string>
     <string name="contrib_merge_pick_keeper">Ziel-Eintrag wählen</string>
     <string name="contrib_merge_what_moves">Was verschoben wird</string>

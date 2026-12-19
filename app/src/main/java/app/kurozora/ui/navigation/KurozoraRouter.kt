@@ -30,7 +30,6 @@ import app.kurozora.ui.screens.contribution.editor.CatalogEditorTarget
 import app.kurozora.ui.screens.contribution.staff.DeletedEntriesScreen
 import app.kurozora.ui.screens.contribution.staff.EntryHistoryScreen
 import app.kurozora.ui.screens.contribution.staff.EntryLocksScreen
-import app.kurozora.ui.screens.contribution.staff.EntryRemovalMode
 import app.kurozora.ui.screens.contribution.staff.EntryRemovalScreen
 import app.kurozora.ui.screens.contribution.staff.EpisodeToolsScreen
 import app.kurozora.ui.screens.contribution.staff.ImporterSuggestionsScreen
@@ -264,7 +263,7 @@ fun KurozoraRouter(
                 RenumberEpisodesScreen(appState = appState, seasonId = segments[1], routeSessionId = entry.id)
             }
             segments.size == 3 && ContributionEntryKind.fromRawValue(segments[0]) != null &&
-                segments[2] in setOf("edit", "history", "locks", "refresh", "delete", "merge") -> {
+                segments[2] in setOf("edit", "history", "locks", "refresh", "merge") -> {
                 val entryKind = ContributionEntryKind.fromRawValue(segments[0])!!
                 val entryId = segments[1]
                 when (segments[2]) {
@@ -272,8 +271,7 @@ fun KurozoraRouter(
                     "history" -> EntryHistoryScreen(appState = appState, kind = entryKind, entryId = entryId, routeSessionId = entry.id)
                     "locks" -> EntryLocksScreen(appState = appState, kind = entryKind, entryId = entryId, routeSessionId = entry.id)
                     "refresh" -> RefreshSourcesScreen(appState = appState, kind = entryKind, entryId = entryId, routeSessionId = entry.id)
-                    "delete" -> EntryRemovalScreen(appState = appState, kind = entryKind, entryId = entryId, mode = EntryRemovalMode.DELETE, routeSessionId = entry.id)
-                    else -> EntryRemovalScreen(appState = appState, kind = entryKind, entryId = entryId, mode = EntryRemovalMode.MERGE, routeSessionId = entry.id)
+                    else -> EntryRemovalScreen(appState = appState, kind = entryKind, entryId = entryId, routeSessionId = entry.id)
                 }
             }
 

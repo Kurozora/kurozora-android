@@ -128,6 +128,5 @@ sealed class Screen(
     data object RefreshSources : Screen("/{kind}/{entryId}/refresh", "Refresh from Sources")
     data object EpisodeTools : Screen("/seasons/{seasonId}/episodes/tools", "Episode Tools")
     data object RenumberEpisodes : Screen("/seasons/{seasonId}/episodes/renumber", "Renumber Episodes")
-    data object DeleteEntry : Screen("/{kind}/{entryId}/delete", "Delete Entry")
     data object MergeEntry : Screen("/{kind}/{entryId}/merge", "Merge Entry")
 }
