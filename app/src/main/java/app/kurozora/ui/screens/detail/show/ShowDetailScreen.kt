@@ -1,14 +1,15 @@
 package app.kurozora.ui.screens.detail.show
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.components.ErrorState
 import app.kurozora.ui.components.ShimmerDetailBanner
+import app.kurozora.ui.screens.contribution.components.CatalogDetailLoadEffect
 import app.kurozora.ui.screens.detail.DetailContent
 import app.kurozora.ui.state.KurozoraAppState
+import kurozorakit.data.enums.ContributionEntryKind
 
 /**
  * `ShowDetailScreen` (`/anime/{id}`) displaying live `Show` SDK details.
@@ -19,11 +20,15 @@ fun ShowDetailScreen(
     appState: KurozoraAppState,
     viewModel: ShowDetailViewModel = kurozoraViewModel(key = "show:$showId")
 ) {
-    LaunchedEffect(showId) {
-        viewModel.fetchShowDetails(showId)
-    }
-
     val state by viewModel.state.collectAsState()
+    CatalogDetailLoadEffect(
+        appState = appState,
+        kind = ContributionEntryKind.SHOW,
+        entryId = showId,
+        resolvedId = (state as? ShowDetailState.Success)?.detail?.id,
+    ) { forceRefresh ->
+        viewModel.fetchShowDetails(showId, forceRefresh = forceRefresh)
+    }
     when (val current = state) {
         is ShowDetailState.Loading -> ShimmerDetailBanner()
         is ShowDetailState.Error -> ErrorState(

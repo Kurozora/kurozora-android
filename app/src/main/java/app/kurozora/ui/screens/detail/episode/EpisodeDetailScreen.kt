@@ -76,6 +76,7 @@ import app.kurozora.ui.components.ShimmerDetailBanner
 import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.ui.components.performAppHaptic
 import app.kurozora.ui.components.cards.EpisodeCard
+import app.kurozora.ui.screens.contribution.components.CatalogDetailLoadEffect
 import app.kurozora.ui.screens.detail.DetailCollapsibleTextSection
 import app.kurozora.ui.screens.detail.DetailInfoCardModel
 import app.kurozora.ui.screens.detail.DetailStatModel
@@ -105,8 +106,13 @@ fun EpisodeDetailScreen(
     appState: KurozoraAppState,
     viewModel: EpisodeDetailViewModel = kurozoraViewModel(key = "episode:$episodeId")
 ) {
-    LaunchedEffect(episodeId) {
-        viewModel.fetchEpisodeDetails(episodeId)
+    CatalogDetailLoadEffect(
+        appState = appState,
+        kind = kurozorakit.data.enums.ContributionEntryKind.EPISODE,
+        entryId = episodeId,
+        resolvedId = viewModel.state.collectAsState().value.episode?.id,
+    ) { forceRefresh ->
+        viewModel.fetchEpisodeDetails(episodeId, forceRefresh = forceRefresh)
     }
 
     val colors = LocalKurozoraColors.current
@@ -752,8 +758,10 @@ private fun EpisodeHeroHeader(
                                 }
                             }
                         }
-                        CircularEpisodeBtn(Icons.Default.Edit, stringResource(R.string.action_edit), colors.textPrimary) {
-                            appState.navigate("/episodes/${episode.id}/edit")
+                        if (appState.canContribute) {
+                            CircularEpisodeBtn(Icons.Default.Edit, stringResource(R.string.contrib_suggest_edit), colors.textPrimary) {
+                                appState.navigate("/episodes/${episode.id}/edit")
+                            }
                         }
                         CircularEpisodeBtn(Icons.Default.Share, stringResource(R.string.action_share), colors.tint) {
                             onShareClick()

@@ -130,6 +130,8 @@ object KurozoraDeepLinkParser {
         "/leaderboard",
         "/leaderboards",
         "/stickers",
+        "/contributions",
+        "/profile/contributions",
     )
 
     private val TRUSTED_INTERNAL_PREFIXES = listOf(

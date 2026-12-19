@@ -22,6 +22,22 @@ import app.kurozora.ui.screens.airseason.AirSeasonScreen
 import app.kurozora.ui.screens.auth.AuthScreen
 import app.kurozora.ui.screens.auth.SignUpChildScreen
 import app.kurozora.ui.screens.charts.ChartsScreen
+import app.kurozora.ui.screens.contribution.CommunityReviewScreen
+import app.kurozora.ui.screens.contribution.ContributionsHubScreen
+import app.kurozora.ui.screens.contribution.MyContributionsScreen
+import app.kurozora.ui.screens.contribution.editor.CatalogEditorScreen
+import app.kurozora.ui.screens.contribution.editor.CatalogEditorTarget
+import app.kurozora.ui.screens.contribution.staff.DeletedEntriesScreen
+import app.kurozora.ui.screens.contribution.staff.EntryHistoryScreen
+import app.kurozora.ui.screens.contribution.staff.EntryLocksScreen
+import app.kurozora.ui.screens.contribution.staff.EntryRemovalMode
+import app.kurozora.ui.screens.contribution.staff.EntryRemovalScreen
+import app.kurozora.ui.screens.contribution.staff.EpisodeToolsScreen
+import app.kurozora.ui.screens.contribution.staff.ImporterSuggestionsScreen
+import app.kurozora.ui.screens.contribution.staff.RefreshSourcesScreen
+import app.kurozora.ui.screens.contribution.staff.RenumberEpisodesScreen
+import app.kurozora.ui.screens.contribution.staff.StaffReviewQueueScreen
+import kurozorakit.data.enums.ContributionEntryKind
 import app.kurozora.ui.screens.detail.character.CharacterDetailScreen
 import app.kurozora.ui.screens.detail.episode.EpisodeDetailScreen
 import app.kurozora.ui.screens.detail.game.GameDetailScreen
@@ -204,6 +220,55 @@ fun KurozoraRouter(
                 val segments = path.trim('/').split('/').filter { it.isNotEmpty() }
 
             when {
+            // 0. User Contributions, Catalog Editor & Staff Tools (intercept before catalog detail fallbacks)
+            segments.size == 1 && segments[0] == "contributions" -> {
+                ContributionsHubScreen(appState = appState)
+            }
+            segments.size == 2 && segments[0] == "profile" && segments[1] == "contributions" -> {
+                MyContributionsScreen(appState = appState, routeSessionId = entry.id)
+            }
+            segments.size == 2 && segments[0] == "contributions" && segments[1] == "review" -> {
+                CommunityReviewScreen(appState = appState, routeSessionId = entry.id)
+            }
+            segments.size == 3 && segments[0] == "contributions" && segments[1] == "new" -> {
+                val entryKind = ContributionEntryKind.fromRawValue(segments[2]) ?: ContributionEntryKind.SHOW
+                CatalogEditorScreen(appState = appState, target = CatalogEditorTarget.NewEntry(entryKind), routeSessionId = entry.id)
+            }
+            segments.size == 2 && segments[0] == "staff" && segments[1] == "review" -> {
+                StaffReviewQueueScreen(appState = appState, routeSessionId = entry.id)
+            }
+            segments.size == 2 && segments[0] == "staff" && segments[1] == "suggestions" -> {
+                ImporterSuggestionsScreen(appState = appState, routeSessionId = entry.id)
+            }
+            segments.size == 2 && segments[0] == "staff" && segments[1] == "deleted" -> {
+                DeletedEntriesScreen(appState = appState, routeSessionId = entry.id)
+            }
+            segments.size == 4 && segments[0] == "anime" && segments[2] == "seasons" && segments[3] == "new" -> {
+                CatalogEditorScreen(appState = appState, target = CatalogEditorTarget.NewSeason(segments[1]), routeSessionId = entry.id)
+            }
+            segments.size == 4 && segments[0] == "seasons" && segments[2] == "episodes" && segments[3] == "new" -> {
+                CatalogEditorScreen(appState = appState, target = CatalogEditorTarget.NewEpisode(segments[1]), routeSessionId = entry.id)
+            }
+            segments.size == 4 && segments[0] == "seasons" && segments[2] == "episodes" && segments[3] == "tools" -> {
+                EpisodeToolsScreen(appState = appState, seasonId = segments[1], routeSessionId = entry.id)
+            }
+            segments.size == 4 && segments[0] == "seasons" && segments[2] == "episodes" && segments[3] == "renumber" -> {
+                RenumberEpisodesScreen(appState = appState, seasonId = segments[1], routeSessionId = entry.id)
+            }
+            segments.size == 3 && ContributionEntryKind.fromRawValue(segments[0]) != null &&
+                segments[2] in setOf("edit", "history", "locks", "refresh", "delete", "merge") -> {
+                val entryKind = ContributionEntryKind.fromRawValue(segments[0])!!
+                val entryId = segments[1]
+                when (segments[2]) {
+                    "edit" -> CatalogEditorScreen(appState = appState, target = CatalogEditorTarget.Entry(entryKind, entryId), routeSessionId = entry.id)
+                    "history" -> EntryHistoryScreen(appState = appState, kind = entryKind, entryId = entryId, routeSessionId = entry.id)
+                    "locks" -> EntryLocksScreen(appState = appState, kind = entryKind, entryId = entryId, routeSessionId = entry.id)
+                    "refresh" -> RefreshSourcesScreen(appState = appState, kind = entryKind, entryId = entryId, routeSessionId = entry.id)
+                    "delete" -> EntryRemovalScreen(appState = appState, kind = entryKind, entryId = entryId, mode = EntryRemovalMode.DELETE, routeSessionId = entry.id)
+                    else -> EntryRemovalScreen(appState = appState, kind = entryKind, entryId = entryId, mode = EntryRemovalMode.MERGE, routeSessionId = entry.id)
+                }
+            }
+
             // 1. Explore Landing (`/`)
             segments.isEmpty() -> {
                 ExploreScreen(appState = appState)

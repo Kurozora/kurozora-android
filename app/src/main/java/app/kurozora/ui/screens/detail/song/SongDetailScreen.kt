@@ -87,6 +87,7 @@ import app.kurozora.ui.components.SectionHeaderRow
 import app.kurozora.ui.components.ShimmerDetailBanner
 import app.kurozora.ui.components.cards.AnimeCard
 import app.kurozora.ui.components.cards.GameCard
+import app.kurozora.ui.screens.contribution.components.CatalogDetailLoadEffect
 import app.kurozora.ui.screens.detail.DetailInfoCardModel
 import app.kurozora.ui.screens.detail.DetailStatModel
 import app.kurozora.ui.screens.detail.DetailStatsStrip
@@ -115,10 +116,6 @@ fun SongDetailScreen(
     appState: KurozoraAppState,
     viewModel: SongDetailViewModel = kurozoraViewModel(key = "song:$songId")
 ) {
-    LaunchedEffect(songId) {
-        viewModel.fetchSongDetails(songId)
-    }
-
     val colors = LocalKurozoraColors.current
     val locale = currentAppLocale()
     val context = LocalContext.current
@@ -126,6 +123,15 @@ fun SongDetailScreen(
     val clipboardManager = LocalClipboardManager.current
     val coroutineScope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
+
+    CatalogDetailLoadEffect(
+        appState = appState,
+        kind = kurozorakit.data.enums.ContributionEntryKind.SONG,
+        entryId = songId,
+        resolvedId = state.song?.id,
+    ) { forceRefresh ->
+        viewModel.fetchSongDetails(songId, forceRefresh = forceRefresh)
+    }
 
     var clipboardBanner by remember(songId) { mutableStateOf<String?>(null) }
     LaunchedEffect(clipboardBanner) {
@@ -556,6 +562,16 @@ fun SongDetailScreen(
                                 }
                             }
                         )
+                        if (appState.canContribute) {
+                            HorizontalDivider(color = colors.borderPrimary)
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.contrib_suggest_edit), color = colors.textPrimary, fontSize = 13.sp) },
+                                onClick = {
+                                    viewModel.setMoreMenuOpen(false)
+                                    appState.navigate("/songs/${song.id}/edit")
+                                }
+                            )
+                        }
                     }
                 }
             }

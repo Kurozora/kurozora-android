@@ -83,6 +83,7 @@ import androidx.compose.material.icons.outlined.SwitchAccount
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.rounded.PersonAdd
@@ -558,6 +559,20 @@ private fun AccountSettingsSubScreen(
                         onClick = callbacks.onOpenAccountSwitcher,
                     )
                 )
+                if (appState.canContribute) {
+                    add(
+                        Preference.PreferenceItem.TextPreference(
+                            key = SettingsPrefKeys.ACCOUNT_CONTRIBUTIONS,
+                            title = stringResource(
+                                if (appState.hasContributionHubExtraItems) R.string.contrib_hub_title
+                                else R.string.contrib_your_contributions_title
+                            ),
+                            subtitle = stringResource(R.string.contrib_hub_subtitle),
+                            icon = Icons.Outlined.Verified,
+                            onClick = { appState.navigate(appState.contributionsLandingRoute) },
+                        )
+                    )
+                }
                 add(
                     Preference.PreferenceItem.TextPreference(
                         key = SettingsPrefKeys.ACCOUNT_SESSIONS,

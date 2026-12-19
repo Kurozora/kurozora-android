@@ -58,6 +58,8 @@ import app.kurozora.ui.components.cards.AnimeCard
 import app.kurozora.ui.components.cards.GameCard
 import app.kurozora.ui.components.cards.LiteratureCard
 import app.kurozora.ui.components.cards.StudioCard
+import app.kurozora.ui.screens.contribution.components.CatalogDetailLoadEffect
+import app.kurozora.ui.screens.contribution.components.SuggestEditActionButton
 import app.kurozora.ui.screens.detail.DetailCollapsibleTextSection
 import app.kurozora.ui.screens.detail.DetailInfoCardModel
 import app.kurozora.ui.screens.detail.DetailStatModel
@@ -83,13 +85,17 @@ fun StudioDetailScreen(
     appState: KurozoraAppState,
     viewModel: StudioDetailViewModel = kurozoraViewModel(key = "studio:$studioId")
 ) {
-    LaunchedEffect(studioId) {
-        viewModel.fetchStudioDetails(studioId)
-    }
-
     val colors = LocalKurozoraColors.current
     val locale = currentAppLocale()
     val state by viewModel.state.collectAsState()
+    CatalogDetailLoadEffect(
+        appState = appState,
+        kind = kurozorakit.data.enums.ContributionEntryKind.STUDIO,
+        entryId = studioId,
+        resolvedId = state.studio?.id,
+    ) { forceRefresh ->
+        viewModel.fetchStudioDetails(studioId, forceRefresh = forceRefresh)
+    }
     if (state.isLoading && state.studio == null) {
         ShimmerDetailBanner()
         return
@@ -275,6 +281,9 @@ fun StudioDetailScreen(
             }
             if (!foundedYear.isNullOrBlank()) {
                 Text("Founded $foundedYear", color = colors.textSecondary, fontSize = 13.sp)
+            }
+            if (appState.canContribute) {
+                SuggestEditActionButton(onClick = { appState.navigate("/studios/${studio.id}/edit") })
             }
         }
 

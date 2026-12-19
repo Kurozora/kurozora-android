@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -31,6 +32,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kurozora.core.settings.AndroidAppIconManager
+import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.core.util.currentAppLocale
 import app.kurozora.ui.R
 import app.kurozora.ui.theme.LocalKurozoraColors
@@ -48,6 +51,7 @@ enum class UserBadgeType {
     VERIFIED,
     STAFF,
     DEVELOPER,
+    CONTRIBUTOR,
     EARLY_SUPPORTER,
     PRO,
     SUBSCRIBER,
@@ -74,6 +78,7 @@ private fun subscriberDateFormatter(locale: Locale): DateTimeFormatter =
 private val BadgeColorVerified = Color(0xFFF97316)
 private val BadgeColorStaff = Color(0xFFF472B6)
 private val BadgeColorDeveloper = Color(0xFF22C55E)
+private val BadgeColorContributor = Color(0xFFF97316)
 private val BadgeColorEarlySupporter = Color(0xFF38BDF8)
 private val BadgeColorPro = Color(0xFF8B5CF6)
 
@@ -154,6 +159,17 @@ fun resolveUserBadges(
                 description = "This account is an active developer.",
                 drawableRes = R.drawable.ic_badge_developer,
                 tintColor = BadgeColorDeveloper,
+            ),
+        )
+    }
+    if (attrs.isContributor) {
+        add(
+            ResolvedUserBadge(
+                type = UserBadgeType.CONTRIBUTOR,
+                title = "Contributor",
+                description = "This account helps keep the Kurozora catalog accurate by contributing edits.",
+                drawableRes = R.drawable.ic_badge_contributor,
+                tintColor = BadgeColorContributor,
             ),
         )
     }
@@ -245,6 +261,15 @@ fun resolveLocalizedUserBadges(
             description = stringResource(R.string.badge_developer_desc),
             drawableRes = R.drawable.ic_badge_developer,
             tintColor = BadgeColorDeveloper,
+        )
+    }
+    if (attrs.isContributor) {
+        result += ResolvedUserBadge(
+            type = UserBadgeType.CONTRIBUTOR,
+            title = stringResource(R.string.badge_contributor_title),
+            description = stringResource(R.string.badge_contributor_desc),
+            drawableRes = R.drawable.ic_badge_contributor,
+            tintColor = BadgeColorContributor,
         )
     }
     if (attrs.isEarlySupporter) {
@@ -344,6 +369,7 @@ fun UserBadgeShelf(
     val activeBadge = inspectedBadge
     if (interactive && activeBadge != null) {
         val colors = LocalKurozoraColors.current
+        val context = LocalContext.current
         AlertDialog(
             onDismissRequest = { inspectedBadge = null },
             containerColor = colors.bgSecondary,
@@ -380,6 +406,23 @@ fun UserBadgeShelf(
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
+            dismissButton = if (activeBadge.type == UserBadgeType.CONTRIBUTOR) {
+                {
+                    TextButton(
+                        onClick = {
+                            inspectedBadge = null
+                            AndroidAppIconManager.suppressNextBackgroundApply()
+                            ExternalLinkUtils.openExternalUrl(context, "https://kurozora.app/kb/contributing")
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.badge_contributor_cta),
+                            color = colors.tint,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            } else null,
             confirmButton = {
                 TextButton(onClick = { inspectedBadge = null }) {
                     Text(

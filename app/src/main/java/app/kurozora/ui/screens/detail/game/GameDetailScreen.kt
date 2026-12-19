@@ -1,14 +1,15 @@
 package app.kurozora.ui.screens.detail.game
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.components.ErrorState
 import app.kurozora.ui.components.ShimmerDetailBanner
+import app.kurozora.ui.screens.contribution.components.CatalogDetailLoadEffect
 import app.kurozora.ui.screens.detail.DetailContent
 import app.kurozora.ui.state.KurozoraAppState
+import kurozorakit.data.enums.ContributionEntryKind
 
 /**
  * `GameDetailScreen` (`/games/{id}`) displaying live `Game` SDK details.
@@ -19,11 +20,15 @@ fun GameDetailScreen(
     appState: KurozoraAppState,
     viewModel: GameDetailViewModel = kurozoraViewModel(key = "game:$gameId")
 ) {
-    LaunchedEffect(gameId) {
-        viewModel.fetchGameDetails(gameId)
-    }
-
     val state by viewModel.state.collectAsState()
+    CatalogDetailLoadEffect(
+        appState = appState,
+        kind = ContributionEntryKind.GAME,
+        entryId = gameId,
+        resolvedId = (state as? GameDetailState.Success)?.detail?.id,
+    ) { forceRefresh ->
+        viewModel.fetchGameDetails(gameId, forceRefresh = forceRefresh)
+    }
     when (val current = state) {
         is GameDetailState.Loading -> ShimmerDetailBanner()
         is GameDetailState.Error -> ErrorState(

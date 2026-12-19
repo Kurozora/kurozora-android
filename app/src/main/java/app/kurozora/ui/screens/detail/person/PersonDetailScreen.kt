@@ -52,6 +52,8 @@ import app.kurozora.ui.components.cards.AnimeCard
 import app.kurozora.ui.components.cards.CharacterCard
 import app.kurozora.ui.components.cards.GameCard
 import app.kurozora.ui.components.cards.LiteratureCard
+import app.kurozora.ui.screens.contribution.components.CatalogDetailLoadEffect
+import app.kurozora.ui.screens.contribution.components.SuggestEditActionButton
 import app.kurozora.ui.screens.detail.DetailCollapsibleTextSection
 import app.kurozora.ui.screens.detail.DetailInfoCardModel
 import app.kurozora.ui.screens.detail.DetailStatModel
@@ -75,13 +77,17 @@ fun PersonDetailScreen(
     appState: KurozoraAppState,
     viewModel: PersonDetailViewModel = kurozoraViewModel(key = "person:$personId")
 ) {
-    LaunchedEffect(personId) {
-        viewModel.fetchPersonDetails(personId)
-    }
-
     val colors = LocalKurozoraColors.current
     val locale = currentAppLocale()
     val state by viewModel.state.collectAsState()
+    CatalogDetailLoadEffect(
+        appState = appState,
+        kind = kurozorakit.data.enums.ContributionEntryKind.PERSON,
+        entryId = personId,
+        resolvedId = state.person?.id,
+    ) { forceRefresh ->
+        viewModel.fetchPersonDetails(personId, forceRefresh = forceRefresh)
+    }
     if (state.isLoading && state.person == null) {
         ShimmerDetailBanner()
         return
@@ -254,6 +260,9 @@ fun PersonDetailScreen(
                 .joinToString(" · ")
             if (sub.isNotBlank()) {
                 Text(sub, color = colors.textSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
+            }
+            if (appState.canContribute) {
+                SuggestEditActionButton(onClick = { appState.navigate("/people/${person.id}/edit") })
             }
         }
 

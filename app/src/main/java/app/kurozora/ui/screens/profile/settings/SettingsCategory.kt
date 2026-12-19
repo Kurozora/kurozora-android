@@ -158,6 +158,7 @@ object SettingsPrefKeys {
     const val ACCOUNT_2FA = "account_2fa"
     const val ACCOUNT_SWITCHER = "account_switcher"
     const val ACCOUNT_SESSIONS = "account_sessions"
+    const val ACCOUNT_CONTRIBUTIONS = "account_contributions"
     const val ACCOUNT_BLOCKED = "account_blocked"
     const val ACCOUNT_CHILD = "account_child"
     const val ACCOUNT_FAMILY_WEB = "account_family_web"

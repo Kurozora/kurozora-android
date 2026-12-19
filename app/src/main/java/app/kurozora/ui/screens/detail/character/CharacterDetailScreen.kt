@@ -52,6 +52,8 @@ import app.kurozora.ui.components.cards.AnimeCard
 import app.kurozora.ui.components.cards.GameCard
 import app.kurozora.ui.components.cards.LiteratureCard
 import app.kurozora.ui.components.cards.PersonCard
+import app.kurozora.ui.screens.contribution.components.CatalogDetailLoadEffect
+import app.kurozora.ui.screens.contribution.components.SuggestEditActionButton
 import app.kurozora.ui.screens.detail.DetailCollapsibleTextSection
 import app.kurozora.ui.screens.detail.DetailInfoCardModel
 import app.kurozora.ui.screens.detail.DetailStatModel
@@ -74,13 +76,17 @@ fun CharacterDetailScreen(
     appState: KurozoraAppState,
     viewModel: CharacterDetailViewModel = kurozoraViewModel(key = "character:$characterId")
 ) {
-    LaunchedEffect(characterId) {
-        viewModel.fetchCharacterDetails(characterId)
-    }
-
     val colors = LocalKurozoraColors.current
     val locale = currentAppLocale()
     val state by viewModel.state.collectAsState()
+    CatalogDetailLoadEffect(
+        appState = appState,
+        kind = kurozorakit.data.enums.ContributionEntryKind.CHARACTER,
+        entryId = characterId,
+        resolvedId = state.character?.id,
+    ) { forceRefresh ->
+        viewModel.fetchCharacterDetails(characterId, forceRefresh = forceRefresh)
+    }
     if (state.isLoading && state.character == null) {
         ShimmerDetailBanner()
         return
@@ -248,6 +254,9 @@ fun CharacterDetailScreen(
             Text(attrs.name, color = colors.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             attrs.nicknames?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }?.let { nicks ->
                 Text(nicks.joinToString(" · "), color = colors.textSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
+            }
+            if (appState.canContribute) {
+                SuggestEditActionButton(onClick = { appState.navigate("/characters/${ch.id}/edit") })
             }
         }
 

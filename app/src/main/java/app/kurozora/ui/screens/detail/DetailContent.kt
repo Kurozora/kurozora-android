@@ -626,16 +626,18 @@ fun DetailContent(
                                     }
                                 }
 
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.bgSecondary)
-                                        .border(1.dp, colors.borderPrimary, CircleShape)
-                                        .clickable { appState.navigate("$baseRoute/edit") },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.action_edit), tint = colors.textSecondary, modifier = Modifier.size(15.dp))
+                                if (appState.canContribute) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.bgSecondary)
+                                            .border(1.dp, colors.borderPrimary, CircleShape)
+                                            .clickable { appState.navigate("$baseRoute/edit") },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.contrib_suggest_edit), tint = colors.textSecondary, modifier = Modifier.size(15.dp))
+                                    }
                                 }
                             }
                         }

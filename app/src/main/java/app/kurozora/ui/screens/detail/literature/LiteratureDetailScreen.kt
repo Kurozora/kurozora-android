@@ -1,14 +1,15 @@
 package app.kurozora.ui.screens.detail.literature
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.components.ErrorState
 import app.kurozora.ui.components.ShimmerDetailBanner
+import app.kurozora.ui.screens.contribution.components.CatalogDetailLoadEffect
 import app.kurozora.ui.screens.detail.DetailContent
 import app.kurozora.ui.state.KurozoraAppState
+import kurozorakit.data.enums.ContributionEntryKind
 
 /**
  * `LiteratureDetailScreen` (`/manga/{id}`) displaying live `Literature` SDK details.
@@ -19,11 +20,15 @@ fun LiteratureDetailScreen(
     appState: KurozoraAppState,
     viewModel: LiteratureDetailViewModel = kurozoraViewModel(key = "literature:$literatureId")
 ) {
-    LaunchedEffect(literatureId) {
-        viewModel.fetchLiteratureDetails(literatureId)
-    }
-
     val state by viewModel.state.collectAsState()
+    CatalogDetailLoadEffect(
+        appState = appState,
+        kind = ContributionEntryKind.LITERATURE,
+        entryId = literatureId,
+        resolvedId = (state as? LiteratureDetailState.Success)?.detail?.id,
+    ) { forceRefresh ->
+        viewModel.fetchLiteratureDetails(literatureId, forceRefresh = forceRefresh)
+    }
     when (val current = state) {
         is LiteratureDetailState.Loading -> ShimmerDetailBanner()
         is LiteratureDetailState.Error -> ErrorState(

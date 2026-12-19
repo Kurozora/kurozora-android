@@ -182,6 +182,16 @@ fun buildSettingsSearchIndex(
         )
         add(
             SettingsSearchResult(
+                key = SettingsPrefKeys.ACCOUNT_CONTRIBUTIONS,
+                title = "Contributions",
+                subtitle = "Suggest catalog edits, follow your contributions, and review changes",
+                category = SettingsCategory.ACCOUNT,
+                groupTitle = "Account & Security",
+                keywords = listOf("contributions", "contribute", "edit", "catalog", "review", "staff", "suggest"),
+            )
+        )
+        add(
+            SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_BLOCKED,
                 title = "Blocked Accounts",
                 subtitle = "Manage and unblock blocked users",

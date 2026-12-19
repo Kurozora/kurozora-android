@@ -102,11 +102,10 @@ class KurozoraAppStateTest {
         state.navigate("/sign-up/child")
         assertEquals("/sign-up/child", state.currentRoute)
 
-        // Authenticated /edit stays on page and presents catalog editor alert
+        // Authenticated /edit opens the native Catalog Editor directly without a legacy web-portal alert
         state.navigate("/anime/1/edit")
-        assertEquals("/sign-up/child", state.currentRoute)
-        assertNotNull(state.activeAlert)
-        state.activeAlert = null
+        assertEquals("/anime/1/edit", state.currentRoute)
+        assertNull(state.activeAlert)
 
         // Sign out switches back to guest mode
         state.signOut()

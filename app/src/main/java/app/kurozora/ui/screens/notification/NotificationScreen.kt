@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -488,6 +489,7 @@ private fun NotificationRow(
         "NEW SESSION" -> Icons.Default.History to Color(0xFF3B82F6)
         "NEW FOLLOWER" -> Icons.Default.PersonAdd to Color(0xFF10B981)
         "NEW EPISODE" -> Icons.Default.Tv to Color(0xFFFF9300)
+        "CONTRIBUTIONS" -> Icons.Default.Verified to Color(0xFFF97316)
         else -> Icons.Default.Notifications to Color(0xFF6366F1)
     }
 

@@ -174,7 +174,7 @@ ksp {
 
 dependencies {
     // KurozoraKit SDK (resolved from mavenLocal / Maven Central)
-    implementation("app.kurozora:kurozorakit:2.0.0") {
+    implementation("app.kurozora:kurozorakit:2.1.0") {
         exclude(group = "io.ktor", module = "ktor-client-cio")
     }
     implementation("io.ktor:ktor-client-okhttp:3.2.2")

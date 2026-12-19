@@ -63,6 +63,8 @@ import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.ui.components.performAppHaptic
 import app.kurozora.ui.components.cards.EpisodeCard
 import app.kurozora.ui.components.cards.SeasonCard
+import app.kurozora.ui.screens.contribution.components.CatalogDetailLoadEffect
+import app.kurozora.ui.screens.contribution.components.SuggestEditActionButton
 import app.kurozora.ui.screens.profile.CatalogSearchToolbarRow
 import app.kurozora.ui.screens.profile.OrangeOutlinedFilterChipRow
 import app.kurozora.ui.state.KurozoraAppState
@@ -88,14 +90,19 @@ fun SeasonDetailScreen(
     appState: KurozoraAppState,
     viewModel: SeasonDetailViewModel = kurozoraViewModel(key = "season:$seasonId")
 ) {
-    LaunchedEffect(seasonId) {
-        viewModel.fetchSeasonEpisodes(seasonId)
-    }
-
     val colors = LocalKurozoraColors.current
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
     val gridState = rememberLazyGridState()
+
+    CatalogDetailLoadEffect(
+        appState = appState,
+        kind = kurozorakit.data.enums.ContributionEntryKind.SEASON,
+        entryId = seasonId,
+        resolvedId = state.season?.id,
+    ) { forceRefresh ->
+        viewModel.fetchSeasonEpisodes(seasonId, forceRefresh = forceRefresh)
+    }
 
     if (state.isLoading && state.season == null) {
         ShimmerDetailBanner()
@@ -403,6 +410,11 @@ fun SeasonDetailScreen(
                                 )
                             }
                         }
+                    }
+                    if (appState.canContribute) {
+                        SuggestEditActionButton(
+                            onClick = { appState.navigate("/seasons/$seasonId/edit") },
+                        )
                     }
                 }
             }

@@ -114,6 +114,7 @@ import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
 import kurozorakit.data.enums.KKLibrary
+import kurozorakit.data.enums.ContributionEntryKind
 import kurozorakit.data.enums.KKSearchScope
 import kurozorakit.data.enums.KKSearchType
 import kurozorakit.data.enums.WatchStatus
@@ -1008,7 +1009,9 @@ private fun AllOverviewResultsList(
             query = state.query,
             tabLabel = "All Categories",
             activeFilterCount = state.activeFilterCount,
-            onClearFilters = onClearFilters
+            onClearFilters = onClearFilters,
+            canSuggestNew = appState.canContribute && state.scope == KKSearchScope.kurozora && state.query.isNotBlank(),
+            onSuggestNewKind = { kind -> appState.navigate("/contributions/new/${kind.rawValue}") },
         )
         return
     }
@@ -1682,8 +1685,11 @@ private fun EmptySearchResultsView(
     tabLabel: String,
     activeFilterCount: Int,
     onClearFilters: () -> Unit,
+    canSuggestNew: Boolean = false,
+    onSuggestNewKind: (ContributionEntryKind) -> Unit = {},
 ) {
     val colors = LocalKurozoraColors.current
+    var suggestMenuOpen by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1731,6 +1737,52 @@ private fun EmptySearchResultsView(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
+                }
+            }
+            if (canSuggestNew) {
+                Text(
+                    text = stringResource(R.string.contrib_search_missing_hint),
+                    color = colors.textSecondary,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
+                )
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .clip(KurozoraDimens.ShapeLg)
+                            .background(colors.tint)
+                            .clickable { suggestMenuOpen = true }
+                            .padding(horizontal = 18.dp, vertical = 9.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.contrib_suggest_something_new),
+                            color = colors.btnTintedText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = suggestMenuOpen,
+                        onDismissRequest = { suggestMenuOpen = false },
+                        containerColor = colors.bgSecondary,
+                    ) {
+                        ContributionEntryKind.suggestibleKinds.forEach { kind ->
+                            val labelRes = when (kind) {
+                                ContributionEntryKind.SHOW -> R.string.contrib_kind_show
+                                ContributionEntryKind.LITERATURE -> R.string.contrib_kind_literature
+                                ContributionEntryKind.GAME -> R.string.contrib_kind_game
+                                ContributionEntryKind.PERSON -> R.string.contrib_kind_person
+                                else -> R.string.contrib_kind_character
+                            }
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(labelRes), color = colors.textPrimary) },
+                                onClick = {
+                                    suggestMenuOpen = false
+                                    onSuggestNewKind(kind)
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }

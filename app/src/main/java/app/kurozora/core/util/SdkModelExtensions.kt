@@ -410,6 +410,7 @@ val UserNotification.categoryLabel: String
         UserNotificationType.NewFeedMessageReply,
         UserNotificationType.NewFeedMessageReShare,
         UserNotificationType.NewUserMention -> "FEED"
+        UserNotificationType.ContributionReviewed -> "CONTRIBUTIONS"
         else -> "KUROZORA"
     }
 
@@ -422,6 +423,7 @@ fun UserNotification.localizedCategoryLabel(): String = when (attributes.type) {
     UserNotificationType.NewFeedMessageReply,
     UserNotificationType.NewFeedMessageReShare,
     UserNotificationType.NewUserMention -> stringResource(R.string.notif_cat_feed)
+    UserNotificationType.ContributionReviewed -> stringResource(R.string.notif_cat_contributions)
     else -> stringResource(R.string.notif_cat_kurozora)
 }
 
@@ -438,6 +440,7 @@ val UserNotification.targetRoute: String
         UserNotificationType.LibraryImportFinished,
         UserNotificationType.LibraryImportUnsupported,
         UserNotificationType.LocalLibraryImportFinished -> "/library"
+        UserNotificationType.ContributionReviewed -> "/profile/contributions"
         else -> attributes.payload.userID?.takeIf { it.isNotBlank() }?.let { "/profile/$it" } ?: "/feed"
     }
 

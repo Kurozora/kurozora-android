@@ -72,4 +72,26 @@ object ErrorMessageProvider {
         val type = errorTypeFromError(error)
         return errorMessage(type, error.message)
     }
+
+    /**
+     * Returns the server's specific domain detail message when available (for example email
+     * verification prompts on 403, stale edit conflicts on 409, field validation on 422,
+     * moderation timeouts on 423, or rate/pending caps on 429), falling back to [getMessage].
+     */
+    fun getDetailedMessage(error: KurozoraError): String {
+        val raw = error.message?.trim().orEmpty()
+        val isGeneric = raw.isBlank() ||
+            raw.equals("Authentication failed", ignoreCase = true) ||
+            raw.equals("Access forbidden", ignoreCase = true) ||
+            raw.equals("Resource not found", ignoreCase = true) ||
+            raw.equals("Rate limit exceeded", ignoreCase = true) ||
+            raw.startsWith("Network error with status code:", ignoreCase = true)
+        return when (error) {
+            is KurozoraError.ApiError,
+            is KurozoraError.ValidationError,
+            is KurozoraError.RateLimitError,
+            is KurozoraError.AuthenticationError -> if (!isGeneric) raw else getMessage(error)
+            else -> getMessage(error)
+        }
+    }
 }

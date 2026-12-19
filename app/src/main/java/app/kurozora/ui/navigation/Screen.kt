@@ -101,4 +101,25 @@ sealed class Screen(
     data object Compare : Screen("/compare", "Compare")
     data object KurozoraPlus : Screen("/kurozora-plus", "Kurozora+")
     data object TipJar : Screen("/tip-jar", "Tip Jar")
+
+    // --- User Contributions & Catalog Editing ---
+    data object ContributionsHub : Screen("/contributions", "Contributions")
+    data object MyContributions : Screen("/profile/contributions", "Your Contributions")
+    data object CommunityReview : Screen("/contributions/review", "Review Changes")
+    data object NewContributionEntry : Screen("/contributions/new/{kind}", "Suggest New Entry")
+    data object EditCatalogEntry : Screen("/{kind}/{entryId}/edit", "Suggest an Edit")
+    data object NewSeasonEntry : Screen("/anime/{showId}/seasons/new", "Suggest a New Season")
+    data object NewEpisodeEntry : Screen("/seasons/{seasonId}/episodes/new", "Suggest a New Episode")
+
+    // --- Staff & Admin Contribution Tools ---
+    data object StaffReviewQueue : Screen("/staff/review", "Review Queue")
+    data object ImporterSuggestions : Screen("/staff/suggestions", "Suggestions")
+    data object DeletedEntries : Screen("/staff/deleted", "Deleted Entries")
+    data object EntryHistory : Screen("/{kind}/{entryId}/history", "History")
+    data object EntryLocks : Screen("/{kind}/{entryId}/locks", "Locks")
+    data object RefreshSources : Screen("/{kind}/{entryId}/refresh", "Refresh from Sources")
+    data object EpisodeTools : Screen("/seasons/{seasonId}/episodes/tools", "Episode Tools")
+    data object RenumberEpisodes : Screen("/seasons/{seasonId}/episodes/renumber", "Renumber Episodes")
+    data object DeleteEntry : Screen("/{kind}/{entryId}/delete", "Delete Entry")
+    data object MergeEntry : Screen("/{kind}/{entryId}/merge", "Merge Entry")
 }

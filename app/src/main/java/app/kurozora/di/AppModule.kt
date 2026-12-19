@@ -48,6 +48,18 @@ import app.kurozora.ui.components.messages.FeedLinkPreviewResolver
 import app.kurozora.ui.screens.airseason.AirSeasonViewModel
 import app.kurozora.ui.screens.auth.AuthViewModel
 import app.kurozora.ui.screens.charts.ChartsViewModel
+import app.kurozora.ui.screens.contribution.CommunityReviewViewModel
+import app.kurozora.ui.screens.contribution.MyContributionsViewModel
+import app.kurozora.ui.screens.contribution.editor.CatalogEditorViewModel
+import app.kurozora.ui.screens.contribution.staff.DeletedEntriesViewModel
+import app.kurozora.ui.screens.contribution.staff.EntryHistoryViewModel
+import app.kurozora.ui.screens.contribution.staff.EntryLocksViewModel
+import app.kurozora.ui.screens.contribution.staff.EntryRemovalViewModel
+import app.kurozora.ui.screens.contribution.staff.EpisodeToolsViewModel
+import app.kurozora.ui.screens.contribution.staff.ImporterSuggestionsViewModel
+import app.kurozora.ui.screens.contribution.staff.RefreshSourcesViewModel
+import app.kurozora.ui.screens.contribution.staff.RenumberEpisodesViewModel
+import app.kurozora.ui.screens.contribution.staff.StaffReviewViewModel
 import app.kurozora.ui.screens.detail.character.CharacterDetailViewModel
 import app.kurozora.ui.screens.detail.episode.EpisodeDetailViewModel
 import app.kurozora.ui.screens.detail.game.GameDetailViewModel
@@ -410,4 +422,18 @@ val appModule = module {
     viewModel { RecapItemViewModel(get(), get(), get()) }
     viewModel { LeaderboardViewModel(get(), get()) }
     viewModel { WelcomeViewModel(get()) }
+
+    // User Contributions, Catalog Editor & Staff Tools
+    viewModel { MyContributionsViewModel(get(), get()) }
+    viewModel { CommunityReviewViewModel(get(), get()) }
+    viewModel { CatalogEditorViewModel(get(), get()) }
+    viewModel { StaffReviewViewModel(get(), get()) }
+    viewModel { ImporterSuggestionsViewModel(get(), get()) }
+    viewModel { EntryHistoryViewModel(get(), get()) }
+    viewModel { EntryLocksViewModel(get(), get()) }
+    viewModel { RefreshSourcesViewModel(get(), get()) }
+    viewModel { EpisodeToolsViewModel(get(), get()) }
+    viewModel { RenumberEpisodesViewModel(get(), get()) }
+    viewModel { EntryRemovalViewModel(get(), get()) }
+    viewModel { DeletedEntriesViewModel(get(), get()) }
 }

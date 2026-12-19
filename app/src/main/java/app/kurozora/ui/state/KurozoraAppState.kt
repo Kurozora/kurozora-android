@@ -55,10 +55,12 @@ import kotlinx.coroutines.launch
 import kurozorakit.api.AccountUser
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.BlockStatus
+import kurozorakit.data.enums.ContributionEntryKind
 import kurozorakit.data.enums.KKLibrary
 import kurozorakit.data.enums.KKSearchScope
 import kurozorakit.data.enums.KKSearchType
 import kurozorakit.data.enums.ReadStatus
+import kurozorakit.data.enums.UserRole
 import java.net.URLEncoder
 import kurozorakit.data.models.character.Character
 import kurozorakit.data.models.episode.Episode
@@ -159,6 +161,67 @@ class KurozoraAppState(
 
     val hasPremiumEntitlement: Boolean
         get() = isCurrentUserSubscribed || isCurrentUserPro
+
+    // --- User Contribution & Catalog Editing Permissions ---
+    val canContribute: Boolean
+        get() = isAuthenticated && (currentUser?.attributes?.canContribute == true)
+
+    val canEditCatalog: Boolean
+        get() = isAuthenticated && (currentUser?.attributes?.canEditCatalog == true)
+
+    val canReviewContributions: Boolean
+        get() = isAuthenticated &&
+            (currentUser?.attributes?.canReviewContributions == true) &&
+            !canEditCatalog
+
+    val canAdminister: Boolean
+        get() = isAuthenticated && (currentUser?.attributes?.canAdminister == true)
+
+    val isSuperAdmin: Boolean
+        get() = isAuthenticated && (currentUser?.attributes?.role == UserRole.superAdmin)
+
+    /** True when the Contributions Hub contains items beyond "Your Contributions". */
+    val hasContributionHubExtraItems: Boolean
+        get() = canReviewContributions || canEditCatalog || canAdminister
+
+    /** Canonical Contributions landing route for Settings / Drawer smart routing. */
+    val contributionsLandingRoute: String
+        get() = if (hasContributionHubExtraItems) "/contributions" else "/profile/contributions"
+
+    fun canEditEntryKind(kind: ContributionEntryKind): Boolean = when {
+        !isAuthenticated -> false
+        kind.isOwnerOnly -> isSuperAdmin
+        kind.isEditorOnly -> canEditCatalog
+        else -> canContribute
+    }
+
+    /**
+     * Per-entry revision counters bumped after catalog edits, reverts, source refreshes, or episode tools.
+     * Detail screens observe [catalogRevisionFor] so navigating back after a mutation automatically refreshes.
+     */
+    private val catalogRevisionByKey = mutableStateMapOf<String, Int>()
+
+    fun notifyCatalogMutated(kind: ContributionEntryKind?, entryId: String?) {
+        if (kind == null) return
+        val kindKey = "${kind.rawValue}:*"
+        catalogRevisionByKey[kindKey] = (catalogRevisionByKey[kindKey] ?: 0) + 1
+        if (!entryId.isNullOrBlank()) {
+            val exactKey = "${kind.rawValue}:$entryId"
+            catalogRevisionByKey[exactKey] = (catalogRevisionByKey[exactKey] ?: 0) + 1
+        }
+    }
+
+    fun catalogRevisionFor(
+        kind: ContributionEntryKind,
+        entryId: String,
+        resolvedId: String? = null,
+    ): Int {
+        val exact = catalogRevisionByKey["${kind.rawValue}:$entryId"] ?: 0
+        val resolved = if (!resolvedId.isNullOrBlank() && resolvedId != entryId) {
+            catalogRevisionByKey["${kind.rawValue}:$resolvedId"] ?: 0
+        } else 0
+        return maxOf(exact, resolved)
+    }
 
     // Navigation & History Stack (ID-based routes for all SDK entities)
     private var sessionEpoch by mutableIntStateOf(0)
@@ -1385,13 +1448,9 @@ class KurozoraAppState(
                 "/sign-in"
             }
         }
-        else -> if (normalized.endsWith("/edit")) {
+        else -> if (isAuthProtectedContributionRoute(normalized)) {
             if (isAuthenticated) {
-                presentAlert(
-                    title = "Catalog Editor",
-                    message = "Editing catalog entries ($normalized) is handled via Kurozora's catalog contribution portal."
-                )
-                null
+                normalized
             } else {
                 presentAuthGateAlert(normalized)
                 "/sign-in"
@@ -1399,6 +1458,26 @@ class KurozoraAppState(
         } else {
             normalized
         }
+    }
+
+    private fun isAuthProtectedContributionRoute(normalizedPath: String): Boolean {
+        val clean = normalizedPath.substringBefore("?").trimEnd('/')
+        if (clean == "/contributions" || clean == "/profile/contributions" ||
+            clean == "/contributions/review" || clean.startsWith("/contributions/new/") ||
+            clean.startsWith("/staff/")
+        ) {
+            return true
+        }
+        return clean.endsWith("/edit") ||
+            clean.endsWith("/history") ||
+            clean.endsWith("/locks") ||
+            clean.endsWith("/refresh") ||
+            clean.endsWith("/delete") ||
+            clean.endsWith("/merge") ||
+            clean.endsWith("/seasons/new") ||
+            clean.endsWith("/episodes/new") ||
+            clean.endsWith("/episodes/tools") ||
+            clean.endsWith("/episodes/renumber")
     }
 
     fun navigate(route: String) {
