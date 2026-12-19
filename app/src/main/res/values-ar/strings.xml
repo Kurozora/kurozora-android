@@ -1791,4 +1791,31 @@
     <string name="kotodama_tile_hit">في المكان الصحيح</string>
     <string name="kotodama_tile_present">موجود في الكلمة، في مكان خاطئ</string>
     <string name="kotodama_tile_miss">غير موجود في الكلمة</string>
+
+    <!-- 3-tier rating system (Quick Reaction / Standard / Detailed Review) -->
+    <string name="rating_reaction_disliked">لم يعجبني</string>
+    <string name="rating_reaction_neutral">كان مقبولًا</string>
+    <string name="rating_reaction_liked">أحببته</string>
+    <string name="rating_remove_title">إزالة التقييم</string>
+    <string name="rating_remove_message">ستؤدي إزالة تقييمك أيضًا إلى حذف مراجعتك. هل تريد المتابعة؟</string>
+    <string name="rating_failed_title">فشل التقييم</string>
+    <string name="rating_category_story">القصة</string>
+    <string name="rating_category_characters">الشخصيات</string>
+    <string name="rating_category_world">العالم</string>
+    <string name="rating_category_pacing">الإيقاع</string>
+    <string name="rating_category_direction">الإخراج</string>
+    <string name="rating_category_emotional">الأثر العاطفي</string>
+    <string name="rating_category_visuals">المرئيات</string>
+    <string name="rating_category_sound">الصوت</string>
+    <string name="rating_category_enjoyment">المتعة</string>
+    <string name="rating_category_gameplay">أسلوب اللعب</string>
+    <string name="rating_category_replayability">قابلية إعادة اللعب</string>
+    <string name="review_category_note_placeholder">أضف ملاحظة حول %1$s (اختياري)</string>
+    <string name="review_category_add_note">+ إضافة ملاحظة</string>
+    <string name="review_detailed_loading">جارٍ تحميل فئات التقييم…</string>
+    <string name="review_detailed_overall">%1$s من 5 نجوم</string>
+    <string name="review_detailed_hint">قيّم كل جانب من 0 إلى 10. تقييمك العام هو متوسطها المرجّح.</string>
+    <string name="review_detailed_load_failed">تعذّر تحميل فئات التقييم، لذا يمكنك التقييم بالنجوم بدلًا من ذلك.</string>
+    <string name="review_detailed_load_failed_reason">تعذّر تحميل فئات التقييم (%1$s)، لذا يمكنك التقييم بالنجوم بدلًا من ذلك.</string>
+    <string name="review_pick_reaction">تفاعلك:</string>
 </resources>

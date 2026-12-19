@@ -1744,4 +1744,31 @@
     <string name="kotodama_tile_hit">richtige Stelle</string>
     <string name="kotodama_tile_present">im Wort, falsche Stelle</string>
     <string name="kotodama_tile_miss">nicht im Wort</string>
+
+    <!-- 3-tier rating system (Quick Reaction / Standard / Detailed Review) -->
+    <string name="rating_reaction_disliked">Hat mir nicht gefallen</string>
+    <string name="rating_reaction_neutral">War okay</string>
+    <string name="rating_reaction_liked">Geliebt</string>
+    <string name="rating_remove_title">Bewertung entfernen</string>
+    <string name="rating_remove_message">Wenn du deine Bewertung entfernst, wird auch deine Rezension gelöscht. Möchtest du fortfahren?</string>
+    <string name="rating_failed_title">Bewertung fehlgeschlagen</string>
+    <string name="rating_category_story">Handlung</string>
+    <string name="rating_category_characters">Charaktere</string>
+    <string name="rating_category_world">Welt</string>
+    <string name="rating_category_pacing">Tempo</string>
+    <string name="rating_category_direction">Regie</string>
+    <string name="rating_category_emotional">Emotionale Wirkung</string>
+    <string name="rating_category_visuals">Optik</string>
+    <string name="rating_category_sound">Sound</string>
+    <string name="rating_category_enjoyment">Spaß</string>
+    <string name="rating_category_gameplay">Gameplay</string>
+    <string name="rating_category_replayability">Wiederspielwert</string>
+    <string name="review_category_note_placeholder">Notiz zu %1$s hinzufügen (optional)</string>
+    <string name="review_category_add_note">+ Notiz hinzufügen</string>
+    <string name="review_detailed_loading">Bewertungskategorien werden geladen…</string>
+    <string name="review_detailed_overall">%1$s von 5 Sternen</string>
+    <string name="review_detailed_hint">Bewerte jeden Aspekt von 0 bis 10. Deine Gesamtbewertung ist ihr gewichteter Durchschnitt.</string>
+    <string name="review_detailed_load_failed">Die Bewertungskategorien konnten nicht geladen werden, du kannst stattdessen mit Sternen bewerten.</string>
+    <string name="review_detailed_load_failed_reason">Die Bewertungskategorien konnten nicht geladen werden (%1$s), du kannst stattdessen mit Sternen bewerten.</string>
+    <string name="review_pick_reaction">Deine Reaktion:</string>
 </resources>

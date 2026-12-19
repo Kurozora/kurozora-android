@@ -1746,4 +1746,31 @@
     <string name="kotodama_tile_hit">bonne place</string>
     <string name="kotodama_tile_present">dans le mot, mauvaise place</string>
     <string name="kotodama_tile_miss">absente du mot</string>
+
+    <!-- 3-tier rating system (Quick Reaction / Standard / Detailed Review) -->
+    <string name="rating_reaction_disliked">Je n\'ai pas aimé</string>
+    <string name="rating_reaction_neutral">C\'était correct</string>
+    <string name="rating_reaction_liked">J\'ai adoré</string>
+    <string name="rating_remove_title">Supprimer la note</string>
+    <string name="rating_remove_message">Supprimer votre note supprimera aussi votre critique. Voulez-vous continuer ?</string>
+    <string name="rating_failed_title">Échec de la notation</string>
+    <string name="rating_category_story">Histoire</string>
+    <string name="rating_category_characters">Personnages</string>
+    <string name="rating_category_world">Univers</string>
+    <string name="rating_category_pacing">Rythme</string>
+    <string name="rating_category_direction">Réalisation</string>
+    <string name="rating_category_emotional">Impact émotionnel</string>
+    <string name="rating_category_visuals">Visuels</string>
+    <string name="rating_category_sound">Son</string>
+    <string name="rating_category_enjoyment">Plaisir</string>
+    <string name="rating_category_gameplay">Gameplay</string>
+    <string name="rating_category_replayability">Rejouabilité</string>
+    <string name="review_category_note_placeholder">Ajouter une note sur %1$s (facultatif)</string>
+    <string name="review_category_add_note">+ Ajouter une note</string>
+    <string name="review_detailed_loading">Chargement des catégories de notation…</string>
+    <string name="review_detailed_overall">%1$s sur 5 étoiles</string>
+    <string name="review_detailed_hint">Notez chaque aspect de 0 à 10. Votre note globale est leur moyenne pondérée.</string>
+    <string name="review_detailed_load_failed">Impossible de charger les catégories de notation, vous pouvez noter avec des étoiles à la place.</string>
+    <string name="review_detailed_load_failed_reason">Impossible de charger les catégories de notation (%1$s), vous pouvez noter avec des étoiles à la place.</string>
+    <string name="review_pick_reaction">Votre réaction :</string>
 </resources>

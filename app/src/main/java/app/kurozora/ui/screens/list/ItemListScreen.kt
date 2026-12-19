@@ -574,28 +574,31 @@ fun ItemListScreen(
             val hasExisting = editing != null || effectiveRating != null || effectiveReviewText.isNotBlank()
             WriteReviewModal(
                 targetTitle = targetTitle,
-                initialScore = effectiveRating ?: 4.5,
+                initialScore = effectiveRating,
                 initialReviewText = effectiveReviewText,
                 initialRecommendation = editing?.attributes?.recommendation?.displayName ?: "Recommended",
                 initialIsSpoiler = editing?.attributes?.isSpoiler ?: false,
                 initialPrivateNotes = appState.getPrivateNoteFor(targetKind, targetId),
                 isEditing = hasExisting,
+                ratingStyle = appState.ratingStyleFor(targetKind),
+                loadRatingCategories = { appState.loadRatingCategoriesAsync(targetKind, targetId) },
                 onDismiss = {
                     isWriteReviewOpen = false
                     editingReview = null
                 },
-                onSubmit = { submittedScore, reviewText, recommendation, isSpoiler, privateNotes ->
+                onSubmit = { submission ->
                     val err = appState.submitReviewAsync(
                         targetId = targetId,
                         targetKind = targetKind,
-                        score = submittedScore,
-                        reviewText = reviewText,
-                        recommendation = recommendation,
-                        hasSpoiler = isSpoiler,
-                        privateNotes = privateNotes,
+                        score = submission.score,
+                        reviewText = submission.reviewText,
+                        recommendation = submission.recommendation,
+                        hasSpoiler = submission.isSpoiler,
+                        privateNotes = submission.privateNotes,
+                        categoryScores = submission.categoryScores,
                     )
                     if (err == null) {
-                        viewModel.updateLocalReviewSummary(submittedScore, reviewText)
+                        viewModel.updateLocalReviewSummary(submission.score, submission.reviewText)
                         viewModel.loadSource(
                             source = source,
                             title = state.title.ifBlank { title },

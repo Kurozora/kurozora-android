@@ -1731,4 +1731,31 @@
     <string name="kotodama_tile_hit">正しい位置</string>
     <string name="kotodama_tile_present">単語に含まれるが位置が違う</string>
     <string name="kotodama_tile_miss">単語に含まれない</string>
+
+    <!-- 3-tier rating system (Quick Reaction / Standard / Detailed Review) -->
+    <string name="rating_reaction_disliked">好きじゃなかった</string>
+    <string name="rating_reaction_neutral">まあまあだった</string>
+    <string name="rating_reaction_liked">大好き</string>
+    <string name="rating_remove_title">評価を削除</string>
+    <string name="rating_remove_message">評価を削除するとレビューも削除されます。続けますか？</string>
+    <string name="rating_failed_title">評価に失敗しました</string>
+    <string name="rating_category_story">ストーリー</string>
+    <string name="rating_category_characters">キャラクター</string>
+    <string name="rating_category_world">世界観</string>
+    <string name="rating_category_pacing">テンポ</string>
+    <string name="rating_category_direction">演出</string>
+    <string name="rating_category_emotional">感動</string>
+    <string name="rating_category_visuals">映像</string>
+    <string name="rating_category_sound">サウンド</string>
+    <string name="rating_category_enjoyment">楽しさ</string>
+    <string name="rating_category_gameplay">ゲームプレイ</string>
+    <string name="rating_category_replayability">リプレイ性</string>
+    <string name="review_category_note_placeholder">%1$sについてのメモを追加（任意）</string>
+    <string name="review_category_add_note">＋ メモを追加</string>
+    <string name="review_detailed_loading">評価カテゴリを読み込み中…</string>
+    <string name="review_detailed_overall">5つ星中 %1$s</string>
+    <string name="review_detailed_hint">各項目を0〜10で評価してください。総合評価はその加重平均です。</string>
+    <string name="review_detailed_load_failed">評価カテゴリを読み込めなかったため、星で評価できます。</string>
+    <string name="review_detailed_load_failed_reason">評価カテゴリを読み込めなかったため（%1$s）、星で評価できます。</string>
+    <string name="review_pick_reaction">あなたのリアクション：</string>
 </resources>

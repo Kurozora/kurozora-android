@@ -1746,4 +1746,31 @@
     <string name="kotodama_tile_hit">posición correcta</string>
     <string name="kotodama_tile_present">en la palabra, posición incorrecta</string>
     <string name="kotodama_tile_miss">no está en la palabra</string>
+
+    <!-- 3-tier rating system (Quick Reaction / Standard / Detailed Review) -->
+    <string name="rating_reaction_disliked">No me gustó</string>
+    <string name="rating_reaction_neutral">Estuvo bien</string>
+    <string name="rating_reaction_liked">Me encantó</string>
+    <string name="rating_remove_title">Eliminar valoración</string>
+    <string name="rating_remove_message">Al eliminar tu valoración también se eliminará tu reseña. ¿Quieres continuar?</string>
+    <string name="rating_failed_title">Error al valorar</string>
+    <string name="rating_category_story">Historia</string>
+    <string name="rating_category_characters">Personajes</string>
+    <string name="rating_category_world">Mundo</string>
+    <string name="rating_category_pacing">Ritmo</string>
+    <string name="rating_category_direction">Dirección</string>
+    <string name="rating_category_emotional">Impacto emocional</string>
+    <string name="rating_category_visuals">Apartado visual</string>
+    <string name="rating_category_sound">Sonido</string>
+    <string name="rating_category_enjoyment">Disfrute</string>
+    <string name="rating_category_gameplay">Jugabilidad</string>
+    <string name="rating_category_replayability">Rejugabilidad</string>
+    <string name="review_category_note_placeholder">Añade una nota sobre %1$s (opcional)</string>
+    <string name="review_category_add_note">+ Añadir una nota</string>
+    <string name="review_detailed_loading">Cargando categorías de valoración…</string>
+    <string name="review_detailed_overall">%1$s de 5 estrellas</string>
+    <string name="review_detailed_hint">Puntúa cada aspecto del 0 al 10. Tu valoración general es su media ponderada.</string>
+    <string name="review_detailed_load_failed">No se pudieron cargar las categorías de valoración, así que puedes valorar con estrellas.</string>
+    <string name="review_detailed_load_failed_reason">No se pudieron cargar las categorías de valoración (%1$s), así que puedes valorar con estrellas.</string>
+    <string name="review_pick_reaction">Tu reacción:</string>
 </resources>

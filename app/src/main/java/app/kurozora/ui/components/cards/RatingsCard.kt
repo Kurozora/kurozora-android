@@ -26,10 +26,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kurozora.ui.components.QuickReactionRow
 import app.kurozora.ui.R
 import app.kurozora.ui.components.KurozoraStarRating
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
+import kurozorakit.data.enums.EmojiScore
+import kurozorakit.data.enums.RatingStyle
 import java.util.Locale
 import kotlin.math.exp
 
@@ -49,6 +52,9 @@ fun RatingsAndReviewsCard(
     modifier: Modifier = Modifier,
     userRating: Double? = null,
     hasUserReview: Boolean = false,
+    ratingStyle: RatingStyle = RatingStyle.standard,
+    onQuickReaction: ((EmojiScore) -> Unit)? = null,
+    isQuickReactionEnabled: Boolean = true,
 ) {
     val colors = LocalKurozoraColors.current
     val hasRatings = remember(score, ratingsCount) {
@@ -142,34 +148,55 @@ fun RatingsAndReviewsCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(KurozoraDimens.ShapeMd)
-                    .clickable { onWriteReviewClick() }
-                    .padding(vertical = 2.dp),
-            ) {
-                if (hasUserRating) {
+            if (ratingStyle == RatingStyle.quickReaction && onQuickReaction != null) {
+                // Quick Reaction: one tap rates with an emoji; tapping the selected one removes the rating.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = stringResource(R.string.ratings_your_rating),
+                        text = stringResource(if (hasUserRating) R.string.ratings_your_rating else R.string.ratings_tap_to_rate),
                         color = colors.textSecondary,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = if (hasUserRating) FontWeight.Medium else FontWeight.Normal,
                     )
-                    KurozoraStarRating(
-                        score = userRating!!,
-                        showNumeric = true,
-                        starSize = 15.dp,
+                    QuickReactionRow(
+                        selected = EmojiScore.fromRating(userRating),
+                        onSelect = onQuickReaction,
+                        enabled = isQuickReactionEnabled,
+                        buttonSize = 34.dp,
                     )
-                } else {
-                    Text(stringResource(R.string.ratings_tap_to_rate), color = colors.textSecondary, fontSize = 12.sp)
-                    KurozoraStarRating(
-                        score = 0.0,
-                        showNumeric = false,
-                        starSize = 15.dp,
-                        inactiveColor = colors.tint,
-                    )
+                }
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(KurozoraDimens.ShapeMd)
+                        .clickable { onWriteReviewClick() }
+                        .padding(vertical = 2.dp),
+                ) {
+                    if (hasUserRating) {
+                        Text(
+                            text = stringResource(R.string.ratings_your_rating),
+                            color = colors.textSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        KurozoraStarRating(
+                            score = userRating!!,
+                            showNumeric = true,
+                            starSize = 15.dp,
+                        )
+                    } else {
+                        Text(stringResource(R.string.ratings_tap_to_rate), color = colors.textSecondary, fontSize = 12.sp)
+                        KurozoraStarRating(
+                            score = 0.0,
+                            showNumeric = false,
+                            starSize = 15.dp,
+                            inactiveColor = colors.tint,
+                        )
+                    }
                 }
             }
             Row(

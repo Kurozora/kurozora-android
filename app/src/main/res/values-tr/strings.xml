@@ -1743,4 +1743,31 @@
     <string name="kotodama_tile_hit">doğru yerde</string>
     <string name="kotodama_tile_present">kelimede var, yanlış yerde</string>
     <string name="kotodama_tile_miss">kelimede yok</string>
+
+    <!-- 3-tier rating system (Quick Reaction / Standard / Detailed Review) -->
+    <string name="rating_reaction_disliked">Beğenmedim</string>
+    <string name="rating_reaction_neutral">Fena değildi</string>
+    <string name="rating_reaction_liked">Bayıldım</string>
+    <string name="rating_remove_title">Puanı Kaldır</string>
+    <string name="rating_remove_message">Puanını kaldırmak incelemeni de silecek. Devam etmek istiyor musun?</string>
+    <string name="rating_failed_title">Puanlama Başarısız</string>
+    <string name="rating_category_story">Hikâye</string>
+    <string name="rating_category_characters">Karakterler</string>
+    <string name="rating_category_world">Dünya</string>
+    <string name="rating_category_pacing">Tempo</string>
+    <string name="rating_category_direction">Yönetmenlik</string>
+    <string name="rating_category_emotional">Duygusal Etki</string>
+    <string name="rating_category_visuals">Görseller</string>
+    <string name="rating_category_sound">Ses</string>
+    <string name="rating_category_enjoyment">Keyif</string>
+    <string name="rating_category_gameplay">Oynanış</string>
+    <string name="rating_category_replayability">Tekrar Oynanabilirlik</string>
+    <string name="review_category_note_placeholder">%1$s hakkında not ekle (isteğe bağlı)</string>
+    <string name="review_category_add_note">+ Not ekle</string>
+    <string name="review_detailed_loading">Puan kategorileri yükleniyor…</string>
+    <string name="review_detailed_overall">5 üzerinden %1$s yıldız</string>
+    <string name="review_detailed_hint">Her yönü 0 ile 10 arasında puanla. Genel puanın bunların ağırlıklı ortalamasıdır.</string>
+    <string name="review_detailed_load_failed">Puan kategorileri yüklenemedi, bunun yerine yıldızla puanlayabilirsin.</string>
+    <string name="review_detailed_load_failed_reason">Puan kategorileri yüklenemedi (%1$s), bunun yerine yıldızla puanlayabilirsin.</string>
+    <string name="review_pick_reaction">Tepkin:</string>
 </resources>

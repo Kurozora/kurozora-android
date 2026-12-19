@@ -31,12 +31,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.core.util.formatNumber
+import app.kurozora.ui.components.RemoveRatingConfirmDialog
 import app.kurozora.ui.components.SectionHeaderRow
 import app.kurozora.ui.components.cards.RatingsAndReviewsCard
 import app.kurozora.ui.R
@@ -46,6 +48,7 @@ import app.kurozora.ui.components.cards.ReviewExpandMode
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
+import kurozorakit.data.enums.EmojiScore
 import kotlinx.coroutines.launch
 import kurozorakit.data.models.review.Review
 import kotlin.math.roundToInt
@@ -123,6 +126,52 @@ fun SecondaryDetailReviewsSection(
     val effectiveHasUserReview = !ownReview?.attributes?.description.isNullOrBlank() ||
         !fallbackReview.isNullOrBlank()
 
+    // 3-tier rating style: Detailed falls back to Standard here, since these kinds have no rating categories.
+    val ratingStyle = appState.ratingStyleFor(targetKind)
+    val ratingFailedTitle = stringResource(R.string.rating_failed_title)
+    var isQuickRating by remember(targetKind, targetId) { mutableStateOf(false) }
+    var isConfirmingRatingRemoval by remember(targetKind, targetId) { mutableStateOf(false) }
+
+    fun removeOwnRating() {
+        scope.launch {
+            isQuickRating = true
+            val err = appState.deleteOwnRatingAsync(targetKind, targetId)
+            isQuickRating = false
+            if (err != null) {
+                appState.presentAlert(ratingFailedTitle, err)
+            } else {
+                localClearedOwnRating = true
+                localSubmittedRating = null
+                localSubmittedReviewText = null
+                onRefreshReviews()
+            }
+        }
+    }
+
+    fun onQuickReaction(reaction: EmojiScore) {
+        if (!(appState.isAuthenticated || appState.isMockKitMode)) {
+            appState.presentAlert("Sign In Required", "Sign in with your Kurozora Account to rate.")
+            appState.navigate("/sign-in")
+            return
+        }
+        if (isQuickRating) return
+        if (EmojiScore.fromRating(effectiveUserRating) == reaction) {
+            if (effectiveHasUserReview) isConfirmingRatingRemoval = true else removeOwnRating()
+            return
+        }
+        scope.launch {
+            isQuickRating = true
+            val err = appState.quickRateAsync(targetKind, targetId, reaction)
+            isQuickRating = false
+            if (err != null) {
+                appState.presentAlert(ratingFailedTitle, err)
+            } else {
+                localClearedOwnRating = false
+                localSubmittedRating = reaction.score
+            }
+        }
+    }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -144,6 +193,9 @@ fun SecondaryDetailReviewsSection(
                 positivePercent = positivePercent,
                 userRating = effectiveUserRating,
                 hasUserReview = effectiveHasUserReview,
+                ratingStyle = ratingStyle,
+                onQuickReaction = ::onQuickReaction,
+                isQuickReactionEnabled = !isQuickRating,
                 onWriteReviewClick = {
                     if (appState.isAuthenticated || appState.isMockKitMode) {
                         editingReview = ownReview
@@ -342,36 +394,46 @@ fun SecondaryDetailReviewsSection(
         WriteReviewModal(
             targetTitle = targetTitle,
             initialScore = edit?.attributes?.score?.takeIf { it > 0.0 }
-                ?: effectiveUserRating
-                ?: 4.5,
+                ?: effectiveUserRating,
             initialReviewText = edit?.attributes?.description?.takeIf { it.isNotBlank() }
                 ?: fallbackReview.orEmpty(),
             initialRecommendation = edit?.attributes?.recommendation?.displayName ?: "Recommended",
             initialIsSpoiler = edit?.attributes?.isSpoiler ?: false,
             initialPrivateNotes = appState.getPrivateNoteFor(targetKind, targetId),
             isEditing = hasExisting,
+            ratingStyle = ratingStyle,
             onDismiss = {
                 isWriteReviewOpen = false
                 editingReview = null
             },
-            onSubmit = { submittedScore, reviewText, recommendation, isSpoiler, privateNotes ->
+            onSubmit = { submission ->
                 val err = appState.submitReviewAsync(
                     targetId = targetId,
                     targetKind = targetKind,
-                    score = submittedScore,
-                    reviewText = reviewText,
-                    recommendation = recommendation,
-                    hasSpoiler = isSpoiler,
-                    privateNotes = privateNotes,
+                    score = submission.score,
+                    reviewText = submission.reviewText,
+                    recommendation = submission.recommendation,
+                    hasSpoiler = submission.isSpoiler,
+                    privateNotes = submission.privateNotes,
                 )
                 if (err == null) {
                     localClearedOwnRating = false
-                    localSubmittedRating = submittedScore
-                    localSubmittedReviewText = reviewText.ifBlank { null }
+                    localSubmittedRating = submission.score
+                    localSubmittedReviewText = submission.reviewText.ifBlank { null }
                     onRefreshReviews()
                 }
                 err
             }
+        )
+    }
+
+    if (isConfirmingRatingRemoval) {
+        RemoveRatingConfirmDialog(
+            onConfirm = {
+                isConfirmingRatingRemoval = false
+                removeOwnRating()
+            },
+            onDismiss = { isConfirmingRatingRemoval = false },
         )
     }
 

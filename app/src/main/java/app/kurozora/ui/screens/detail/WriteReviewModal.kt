@@ -30,7 +30,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,41 +51,89 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.kurozora.core.util.currentAppLocale
 import app.kurozora.core.util.isolateLtr
+import app.kurozora.core.util.RatingStyleSupport
+import app.kurozora.ui.components.emojiScoreLabel
+import app.kurozora.ui.components.QuickReactionRow
+import app.kurozora.ui.components.RatingCategoryScoreRow
 import app.kurozora.ui.R
 import app.kurozora.ui.components.rememberKurozoraHaptics
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
+import kurozorakit.data.enums.EmojiScore
+import kurozorakit.data.enums.RatingStyle
+import kurozorakit.data.models.review.RatingCategory
+import kurozorakit.data.models.review.RatingCategoryScoreInput
 import kotlinx.coroutines.launch
 
+/** The values a [WriteReviewModal] submits. */
+data class ReviewSubmission(
+    /** The overall rating on the 0.5–5.0 scale (for a detailed review, the weighted category average). */
+    val score: Double,
+    val reviewText: String,
+    val recommendation: String,
+    val isSpoiler: Boolean,
+    val privateNotes: String,
+    /** The per-category scores of a detailed review, or `null` for a Quick Reaction or Standard review. */
+    val categoryScores: List<RatingCategoryScoreInput>? = null,
+)
+
 /**
- * `WriteReviewModal` (`show-review-box`) supporting creating and editing reviews with
- * half-star rating (`0.5`..`5.0`), review body, recommendation selector, spoiler toggle,
- * private notes, and real API error surfacing (never faking success on error).
+ * `WriteReviewModal` (`show-review-box`) supporting creating and editing reviews in the user's
+ * rating style: a Quick Reaction (🙁 😐 😄), a Standard half-star rating (`0.5`..`5.0`), or a Detailed
+ * Review scoring each rating category from 0 to 10. It also holds the review body, recommendation,
+ * spoiler toggle, private notes, and real API error surfacing (never faking success on error).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WriteReviewModal(
     targetTitle: String,
-    initialScore: Double = 4.5,
+    initialScore: Double? = null,
     initialReviewText: String = "",
     initialRecommendation: String = "Recommended",
     initialIsSpoiler: Boolean = false,
     initialPrivateNotes: String = "",
     isEditing: Boolean = false,
+    ratingStyle: RatingStyle = RatingStyle.standard,
+    loadRatingCategories: (suspend () -> Pair<List<RatingCategory>, String?>)? = null,
     onDismiss: () -> Unit,
-    onSubmit: suspend (score: Double, reviewText: String, recommendation: String, isSpoiler: Boolean, privateNotes: String) -> String?,
+    onSubmit: suspend (ReviewSubmission) -> String?,
 ) {
     val colors = LocalKurozoraColors.current
     val locale = currentAppLocale()
     val haptics = rememberKurozoraHaptics()
     val scope = rememberCoroutineScope()
-    var selectedScore by remember { mutableDoubleStateOf(initialScore.coerceIn(0.5, 5.0)) }
+    val existingScore = initialScore?.takeIf { it > 0.0 }
+    var selectedScore by remember { mutableDoubleStateOf((existingScore ?: DEFAULT_STANDARD_SCORE).coerceIn(0.5, 5.0)) }
+    var selectedReaction by remember { mutableStateOf(EmojiScore.fromRating(existingScore)) }
     var reviewText by remember { mutableStateOf(initialReviewText) }
     var recommendation by remember { mutableStateOf(initialRecommendation) }
     var isSpoiler by remember { mutableStateOf(initialIsSpoiler) }
     var privateNotes by remember { mutableStateOf(initialPrivateNotes) }
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    // Detailed Review: the rating categories with the user's saved scores, loaded from `GET /reviews/categories`.
+    val wantsDetailed = ratingStyle == RatingStyle.detailed && loadRatingCategories != null
+    var categories by remember { mutableStateOf<List<RatingCategory>>(emptyList()) }
+    var isLoadingCategories by remember { mutableStateOf(wantsDetailed) }
+    var categoriesError by remember { mutableStateOf<String?>(null) }
+    val categoryScores = remember { mutableStateMapOf<String, Double>() }
+    val categoryNotes = remember { mutableStateMapOf<String, String>() }
+    if (wantsDetailed) {
+        LaunchedEffect(Unit) {
+            val (loaded, error) = loadRatingCategories!!.invoke()
+            categories = loaded
+            categoryScores.putAll(RatingStyleSupport.seedCategoryScores(loaded, existingScore))
+            loaded.forEach { category -> categoryNotes[category.id] = category.attributes.review.orEmpty() }
+            categoriesError = error
+            isLoadingCategories = false
+        }
+    }
+    // Without categories (failed or empty load) the detailed style falls back to stars, like the web.
+    val isDetailed = wantsDetailed && categories.isNotEmpty()
+    val isQuickReaction = ratingStyle == RatingStyle.quickReaction
+    val detailedStarRating = if (isDetailed) RatingCategory.weightedStarRating(categories, categoryScores.toMap()) else 0.0
+    val canSubmit = !isSubmitting && !isLoadingCategories && (!isQuickReaction || selectedReaction != null)
 
     Dialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
@@ -137,46 +187,70 @@ fun WriteReviewModal(
                     }
                 }
 
-                // Click to Rate inline row (0.5..5.0)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(stringResource(R.string.review_click_to_rate), color = colors.textPrimary, fontSize = 14.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (star in 1..5) {
-                            val icon = when {
-                                selectedScore >= star -> Icons.Default.Star
-                                selectedScore >= star - 0.5 -> Icons.AutoMirrored.Filled.StarHalf
-                                else -> Icons.Default.StarBorder
-                            }
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = "$star / 5 — $targetTitle",
-                                tint = colors.tint,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clickable(enabled = !isSubmitting) {
-                                        haptics.tap()
-                                        selectedScore = if (selectedScore == star.toDouble()) {
-                                            (star - 0.5).coerceAtLeast(0.5)
-                                        } else {
-                                            star.toDouble()
-                                        }
-                                    }
+                when {
+                    isLoadingCategories -> Text(
+                        stringResource(R.string.review_detailed_loading),
+                        color = colors.textSecondary,
+                        fontSize = 13.sp,
+                    )
+                    isDetailed -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.settings_rating_detailed), color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = stringResource(R.string.review_detailed_overall, isolateLtr(String.format(locale, "%.1f", detailedStarRating))),
+                                color = colors.tint,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Text(stringResource(R.string.review_detailed_hint), color = colors.textSecondary, fontSize = 12.sp, lineHeight = 16.sp)
+                        categories.forEach { category ->
+                            RatingCategoryScoreRow(
+                                category = category,
+                                score = categoryScores[category.id] ?: (RatingCategory.MAX_SCORE / 2.0),
+                                note = categoryNotes[category.id].orEmpty(),
+                                onScoreChange = { categoryScores[category.id] = it },
+                                onNoteChange = { categoryNotes[category.id] = it },
+                                enabled = !isSubmitting,
                             )
                         }
                     }
+                    isQuickReaction -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(stringResource(R.string.review_pick_reaction), color = colors.textPrimary, fontSize = 14.sp)
+                        QuickReactionRow(
+                            selected = selectedReaction,
+                            onSelect = { selectedReaction = it },
+                            enabled = !isSubmitting,
+                        )
+                        selectedReaction?.let { reaction ->
+                            Text(emojiScoreLabel(reaction), color = colors.tint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    else -> StandardStarPicker(
+                        targetTitle = targetTitle,
+                        selectedScore = selectedScore,
+                        onScoreChange = { selectedScore = it },
+                        enabled = !isSubmitting,
+                    )
+                }
+                if (wantsDetailed && !isLoadingCategories && categories.isEmpty()) {
                     Text(
-                        text = isolateLtr(String.format(locale, "%.1f / 5.0", selectedScore)),
-                        color = colors.tint,
+                        text = categoriesError?.let { stringResource(R.string.review_detailed_load_failed_reason, it) }
+                            ?: stringResource(R.string.review_detailed_load_failed),
+                        color = colors.textSecondary,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
                     )
                 }
 
-                // Review Textarea
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Review Textarea (a detailed review's text is composed from its per-category notes)
+                if (!isDetailed) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.review_label), color = colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     Box(
                         modifier = Modifier
@@ -302,13 +376,30 @@ fun WriteReviewModal(
                 Box(
                     modifier = Modifier
                         .clip(KurozoraDimens.ShapeMd)
-                        .background(if (isSubmitting) colors.tint.copy(alpha = 0.55f) else colors.tint)
-                        .clickable(enabled = !isSubmitting) {
+                        .background(if (canSubmit) colors.tint else colors.tint.copy(alpha = 0.55f))
+                        .clickable(enabled = canSubmit) {
                             haptics.confirm()
                             isSubmitting = true
                             errorMessage = null
+                            val submission = when {
+                                isDetailed -> ReviewSubmission(
+                                    score = detailedStarRating,
+                                    reviewText = "",
+                                    recommendation = recommendation,
+                                    isSpoiler = isSpoiler,
+                                    privateNotes = privateNotes,
+                                    categoryScores = RatingStyleSupport.buildCategoryInputs(categories, categoryScores.toMap(), categoryNotes.toMap()),
+                                )
+                                else -> ReviewSubmission(
+                                    score = if (isQuickReaction) selectedReaction?.score ?: DEFAULT_STANDARD_SCORE else selectedScore,
+                                    reviewText = reviewText,
+                                    recommendation = recommendation,
+                                    isSpoiler = isSpoiler,
+                                    privateNotes = privateNotes,
+                                )
+                            }
                             scope.launch {
-                                val err = onSubmit(selectedScore, reviewText, recommendation, isSpoiler, privateNotes)
+                                val err = onSubmit(submission)
                                 isSubmitting = false
                                 if (err == null) {
                                     onDismiss()
@@ -329,5 +420,55 @@ fun WriteReviewModal(
                 }
             }
         }
+    }
+}
+
+/** The rating a Standard review opens with when the title is unrated. */
+private const val DEFAULT_STANDARD_SCORE = 4.5
+
+/** The Standard style's "Click to Rate" half-star picker (`0.5`..`5.0`). */
+@Composable
+private fun StandardStarPicker(
+    targetTitle: String,
+    selectedScore: Double,
+    onScoreChange: (Double) -> Unit,
+    enabled: Boolean,
+) {
+    val colors = LocalKurozoraColors.current
+    val locale = currentAppLocale()
+    val haptics = rememberKurozoraHaptics()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(stringResource(R.string.review_click_to_rate), color = colors.textPrimary, fontSize = 14.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (star in 1..5) {
+                val icon = when {
+                    selectedScore >= star -> Icons.Default.Star
+                    selectedScore >= star - 0.5 -> Icons.AutoMirrored.Filled.StarHalf
+                    else -> Icons.Default.StarBorder
+                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = "$star / 5 — $targetTitle",
+                    tint = colors.tint,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clickable(enabled = enabled) {
+                            haptics.tap()
+                            onScoreChange(
+                                if (selectedScore == star.toDouble()) (star - 0.5).coerceAtLeast(0.5) else star.toDouble()
+                            )
+                        }
+                )
+            }
+        }
+        Text(
+            text = isolateLtr(String.format(locale, "%.1f / 5.0", selectedScore)),
+            color = colors.tint,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }

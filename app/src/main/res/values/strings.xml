@@ -1744,4 +1744,31 @@
     <string name="kotodama_tile_hit">correct spot</string>
     <string name="kotodama_tile_present">in the word, wrong spot</string>
     <string name="kotodama_tile_miss">not in the word</string>
+
+    <!-- 3-tier rating system (Quick Reaction / Standard / Detailed Review) -->
+    <string name="rating_reaction_disliked">Disliked it</string>
+    <string name="rating_reaction_neutral">It was okay</string>
+    <string name="rating_reaction_liked">Loved it</string>
+    <string name="rating_remove_title">Remove Rating</string>
+    <string name="rating_remove_message">Removing your rating will also delete your review. Do you want to continue?</string>
+    <string name="rating_failed_title">Rating Failed</string>
+    <string name="rating_category_story">Story</string>
+    <string name="rating_category_characters">Characters</string>
+    <string name="rating_category_world">World</string>
+    <string name="rating_category_pacing">Pacing</string>
+    <string name="rating_category_direction">Direction</string>
+    <string name="rating_category_emotional">Emotional</string>
+    <string name="rating_category_visuals">Visuals</string>
+    <string name="rating_category_sound">Sound</string>
+    <string name="rating_category_enjoyment">Enjoyment</string>
+    <string name="rating_category_gameplay">Gameplay</string>
+    <string name="rating_category_replayability">Replayability</string>
+    <string name="review_category_note_placeholder">Add a note about %1$s (optional)</string>
+    <string name="review_category_add_note">+ Add a note</string>
+    <string name="review_detailed_loading">Loading rating categories…</string>
+    <string name="review_detailed_overall">%1$s out of 5 stars</string>
+    <string name="review_detailed_hint">Score every aspect from 0 to 10. Your overall rating is their weighted average.</string>
+    <string name="review_detailed_load_failed">Couldn\'t load the rating categories, so you can rate with stars instead.</string>
+    <string name="review_detailed_load_failed_reason">Couldn\'t load the rating categories (%1$s), so you can rate with stars instead.</string>
+    <string name="review_pick_reaction">Your reaction:</string>
 </resources>

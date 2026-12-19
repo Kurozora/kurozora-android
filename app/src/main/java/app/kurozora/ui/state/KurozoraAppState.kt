@@ -11,6 +11,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import app.kurozora.core.util.RatingStyleSupport
+import kurozorakit.data.enums.EmojiScore
+import kurozorakit.data.enums.RatingStyle
+import kurozorakit.data.enums.ReviewKind
+import kurozorakit.data.enums.ReviewRecommendation
+import kurozorakit.data.models.review.RatingCategory
+import kurozorakit.data.models.review.RatingCategoryScoreInput
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -421,6 +428,24 @@ class KurozoraAppState(
         settingsManager?.getPreferredTvRating() ?: SettingsManager.DEFAULT_TV_RATING
     )
 
+    /** The signed-in account's preferred rating style (Quick Reaction, Standard or Detailed Review). */
+    var ratingStyle by mutableStateOf(resolveRatingStyle())
+        private set
+
+    private fun resolveRatingStyle(): RatingStyle =
+        RatingStyleSupport.fromStorage(settingsManager?.getRatingStyle())
+            ?: currentUser?.attributes?.ratingStyle
+            ?: RatingStyle.standard
+
+    fun updateRatingStyle(style: RatingStyle) {
+        ratingStyle = style
+        settingsManager?.setRatingStyle(RatingStyleSupport.storageKey(style))
+    }
+
+    /** The rating style used for a target, falling back to Standard where detailed categories don't exist. */
+    fun ratingStyleFor(targetKind: String): RatingStyle =
+        RatingStyleSupport.effectiveStyle(ratingStyle, targetKind)
+
     fun updatePreferredTvRating(tvRating: String) {
         val clean = tvRating.trim().ifEmpty { SettingsManager.DEFAULT_TV_RATING }
         preferredTvRating = clean
@@ -618,6 +643,7 @@ class KurozoraAppState(
         defaultBrowseViewMode = sm?.getDefaultBrowseViewMode()
         defaultBrowseGridColumns = sm?.getDefaultBrowseGridColumns() ?: 0
         preferredTvRating = sm?.getPreferredTvRating() ?: SettingsManager.DEFAULT_TV_RATING
+        ratingStyle = resolveRatingStyle()
         showLyricsRomaji = sm?.isLyricsShowRomajiByDefault() ?: true
         lyricsTranslationLanguage = sm?.getLyricsDefaultTranslation().orEmpty()
         musicPlaybackMode = sm?.getMusicPlaybackMode() ?: MusicPlaybackMode.IN_APP_PREVIEW
@@ -1239,26 +1265,29 @@ class KurozoraAppState(
         recommendation: String,
         hasSpoiler: Boolean,
         privateNotes: String = "",
+        categoryScores: List<RatingCategoryScoreInput>? = null,
     ): String? {
         val recEnum = recommendation.toKitRecommendation()
         val desc = reviewText.trim().ifBlank { null }
         val key = reviewTargetKey(targetKind, targetId)
+        val detailedScores = categoryScores?.takeIf { it.isNotEmpty() && RatingStyleSupport.supportsDetailedReview(targetKind) }
 
         val kit = kurozoraKit
         if (kit != null) {
             if (!hasActiveSessionToken()) {
                 return "Please sign in to submit a review."
             }
-            val apiResult = when (targetKind.lowercase()) {
-                "manga", "literature", "literatures" -> kit.literature().rateLiterature(targetId, score, desc, recEnum, hasSpoiler)
-                "game", "games" -> kit.game().rateGame(targetId, score, desc, recEnum, hasSpoiler)
-                "episode" -> kit.episode().rateEpisode(targetId, score, desc, recEnum, hasSpoiler)
-                "song" -> kit.song().rateSong(targetId, score, desc, recEnum, hasSpoiler)
-                "character" -> kit.character().rateCharacter(targetId, score, desc, recEnum, hasSpoiler)
-                "person" -> kit.people().ratePerson(targetId, score, desc, recEnum, hasSpoiler)
-                "studio" -> kit.studio().rateStudio(targetId, score, desc, recEnum, hasSpoiler)
-                else -> kit.show().rateShow(targetId, score, desc, recEnum, hasSpoiler)
-            }
+            // A detailed review lets the API derive the overall rating from the weighted category scores.
+            val apiResult = rateTarget(
+                kit = kit,
+                targetKind = targetKind,
+                targetId = targetId,
+                rating = if (detailedScores != null) 0.0 else score,
+                review = desc,
+                recommendation = recEnum,
+                isSpoiler = hasSpoiler,
+                categoryScores = detailedScores,
+            )
             if (apiResult is Result.Error) {
                 return ErrorMessageProvider.getMessage(apiResult.error)
             }
@@ -1290,6 +1319,84 @@ class KurozoraAppState(
             }
         )
         submittedReviewsByTarget[key] = listOf(localReview) + existing.filterNot { it.id == localReviewId }
+        return null
+    }
+
+    private suspend fun rateTarget(
+        kit: KurozoraKit,
+        targetKind: String,
+        targetId: String,
+        rating: Double,
+        review: String? = null,
+        recommendation: ReviewRecommendation? = null,
+        isSpoiler: Boolean? = null,
+        categoryScores: List<RatingCategoryScoreInput>? = null,
+    ): Result<Unit> = when (RatingStyleSupport.reviewKindFor(targetKind)) {
+        ReviewKind.manga -> kit.literature().rateLiterature(targetId, rating, review, recommendation, isSpoiler, categoryScores)
+        ReviewKind.game -> kit.game().rateGame(targetId, rating, review, recommendation, isSpoiler, categoryScores)
+        ReviewKind.episode -> kit.episode().rateEpisode(targetId, rating, review, recommendation, isSpoiler)
+        ReviewKind.song -> kit.song().rateSong(targetId, rating, review, recommendation, isSpoiler)
+        ReviewKind.character -> kit.character().rateCharacter(targetId, rating, review, recommendation, isSpoiler)
+        ReviewKind.person -> kit.people().ratePerson(targetId, rating, review, recommendation, isSpoiler)
+        ReviewKind.studio -> kit.studio().rateStudio(targetId, rating, review, recommendation, isSpoiler)
+        else -> kit.show().rateShow(targetId, rating, review, recommendation, isSpoiler, categoryScores)
+    }
+
+    /**
+     * Loads the rating categories of a detailed review, including the user's saved per-category scores.
+     * Returns the categories, or an error message.
+     */
+    suspend fun loadRatingCategoriesAsync(targetKind: String, targetId: String): Pair<List<RatingCategory>, String?> {
+        val kind = RatingStyleSupport.reviewKindFor(targetKind) ?: return emptyList<RatingCategory>() to null
+        val kit = kurozoraKit ?: return emptyList<RatingCategory>() to null
+        return when (val res = kit.review().getRatingCategories(kind, targetId)) {
+            is Result.Success -> res.data.data.sortedBy { it.attributes.displayOrder } to null
+            is Result.Error -> emptyList<RatingCategory>() to ErrorMessageProvider.getMessage(res.error)
+        }
+    }
+
+    /**
+     * Saves a Quick Reaction: a score-only rating that keeps any written review (`QuickReactionRating::rate`).
+     * Returns an error message, or `null` on success.
+     */
+    suspend fun quickRateAsync(targetKind: String, targetId: String, reaction: EmojiScore): String? {
+        val score = reaction.score
+        val kit = kurozoraKit
+        if (kit != null) {
+            if (!hasActiveSessionToken()) return "Please sign in to rate."
+            val res = rateTarget(kit, targetKind, targetId, rating = score)
+            if (res is Result.Error) return ErrorMessageProvider.getMessage(res.error)
+        }
+        val key = reviewTargetKey(targetKind, targetId)
+        val existing = submittedReviewsByTarget[key].orEmpty()
+        existing.firstOrNull()?.let { own ->
+            val updated = own.copy(attributes = own.attributes.copy(score = score))
+            submittedReviewsByTarget[key] = listOf(updated) + existing.drop(1)
+        }
+        return null
+    }
+
+    /**
+     * Removes the user's rating of a target, which also deletes its review (`DELETE /{kind}/{id}/rate`).
+     * Returns an error message, or `null` on success.
+     */
+    suspend fun deleteOwnRatingAsync(targetKind: String, targetId: String): String? {
+        val kit = kurozoraKit
+        if (kit != null) {
+            if (!hasActiveSessionToken()) return "Please sign in to rate."
+            val res = when (RatingStyleSupport.reviewKindFor(targetKind)) {
+                ReviewKind.manga -> kit.literature().deleteLiteratureRating(targetId)
+                ReviewKind.game -> kit.game().deleteGameRating(targetId)
+                ReviewKind.episode -> kit.episode().deleteEpisodeRating(targetId)
+                ReviewKind.song -> kit.song().deleteSongRating(targetId)
+                ReviewKind.character -> kit.character().deleteCharacterRating(targetId)
+                ReviewKind.person -> kit.people().deletePersonRating(targetId)
+                ReviewKind.studio -> kit.studio().deleteStudioRating(targetId)
+                else -> kit.show().deleteShowRating(targetId)
+            }
+            if (res is Result.Error) return ErrorMessageProvider.getMessage(res.error)
+        }
+        submittedReviewsByTarget.remove(reviewTargetKey(targetKind, targetId))
         return null
     }
 

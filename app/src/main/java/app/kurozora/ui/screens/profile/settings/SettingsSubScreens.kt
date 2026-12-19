@@ -138,6 +138,7 @@ import app.kurozora.core.settings.SettingsManager
 import app.kurozora.core.translation.OnDeviceTranslationManager
 import app.kurozora.core.translation.languageNativeDisplayName
 import app.kurozora.core.util.ExternalLinkUtils
+import app.kurozora.core.util.RatingStyleSupport
 import app.kurozora.core.util.StorageStats
 import app.kurozora.core.util.buildDeviceDiagnosticsReport
 import app.kurozora.core.util.calculateCoilCacheSizeBytes
@@ -1300,6 +1301,12 @@ private fun LibrarySettingsSubScreen(
             MediaCardViewMode.List to listLabel,
         )
     }
+    // Keep the app-wide rating style in step with the saved/hydrated preference.
+    LaunchedEffect(state.selectedRatingStyle) {
+        RatingStyleSupport.fromStorage(state.selectedRatingStyle)?.let { style ->
+            if (appState.ratingStyle != style) appState.updateRatingStyle(style)
+        }
+    }
     val ratingStyleEntries = remember(quickLabel, standardLabel, detailedLabel) {
         linkedMapOf(
             "Quick Reaction" to quickLabel,
@@ -1381,7 +1388,10 @@ private fun LibrarySettingsSubScreen(
                     title = stringResource(R.string.settings_rating_style),
                     value = state.selectedRatingStyle,
                     entries = ratingStyleEntries,
-                    onValueChanged = { viewModel.saveRatingStyleViaKit(it) },
+                    onValueChanged = {
+                        viewModel.saveRatingStyleViaKit(it)
+                        RatingStyleSupport.fromStorage(it)?.let(appState::updateRatingStyle)
+                    },
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     key = SettingsPrefKeys.LIBRARY_HIDE_FILLERS,
