@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -157,6 +158,7 @@ fun kurozoraSymbolIcon(symbolId: String): ImageVector = when (symbolId) {
     "star", "star_fill", "star_rating" -> Icons.Default.Star
     "lock_fill" -> Icons.Default.Lock
     "recap" -> Icons.Default.AutoAwesome
+    "kotodama" -> Icons.Default.GridView
     "settings", "gear" -> Icons.Default.Settings
     "crown", "hammer", "rocket", "seal" -> Icons.Default.EmojiEvents
     else -> Icons.Default.Verified

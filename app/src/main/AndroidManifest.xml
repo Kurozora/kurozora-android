@@ -88,6 +88,7 @@
                 <data android:pathPrefix="/themes" />
                 <data android:pathPrefix="/recap" />
                 <data android:pathPrefix="/stickers" />
+                <data android:pathPrefix="/kotodama" />
             </intent-filter>
         </activity>
 

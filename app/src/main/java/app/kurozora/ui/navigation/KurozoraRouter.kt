@@ -50,6 +50,13 @@ import app.kurozora.ui.screens.detail.studio.StudioDetailScreen
 import app.kurozora.ui.screens.explore.ExploreScreen
 import app.kurozora.ui.screens.favorite.FavoriteScreen
 import app.kurozora.ui.screens.feed.FeedScreen
+import app.kurozora.ui.screens.kotodama.KotodamaArchiveScreen
+import app.kurozora.ui.screens.kotodama.KotodamaGameScreen
+import app.kurozora.ui.screens.kotodama.KotodamaHubScreen
+import app.kurozora.ui.screens.kotodama.KotodamaLeaderboardsScreen
+import app.kurozora.ui.screens.kotodama.KotodamaPuzzle
+import app.kurozora.ui.screens.kotodama.KotodamaStatsScreen
+import app.kurozora.ui.screens.kotodama.isValidKotodamaDate
 import app.kurozora.ui.screens.leaderboard.LeaderboardScreen
 import app.kurozora.ui.screens.library.LibraryScreen
 import app.kurozora.ui.screens.list.ItemListScreen
@@ -828,6 +835,24 @@ fun KurozoraRouter(
                 )
             }
             segments[0] == "leaderboard" || segments[0] == "leaderboards" -> LeaderboardScreen(appState = appState)
+
+            // 21b. Kotodama minigame (`/kotodama`, `/kotodama/{daily|unlimited|leaderboards|me/stats|archive[/date]|versus/seed}`)
+            segments[0] == "kotodama" -> {
+                val sub = segments.getOrNull(1)?.lowercase()
+                val arg = segments.getOrNull(2)
+                when {
+                    sub == "daily" -> KotodamaGameScreen(puzzle = KotodamaPuzzle.Daily, appState = appState)
+                    sub == "unlimited" -> KotodamaGameScreen(puzzle = KotodamaPuzzle.Unlimited, appState = appState)
+                    sub == "leaderboards" || sub == "leaderboard" -> KotodamaLeaderboardsScreen(appState = appState)
+                    sub == "stats" || (sub == "me" && arg?.lowercase() == "stats") -> KotodamaStatsScreen(appState = appState)
+                    sub == "archive" && isValidKotodamaDate(arg) ->
+                        KotodamaGameScreen(puzzle = KotodamaPuzzle.Archive(arg!!), appState = appState)
+                    sub == "archive" -> KotodamaArchiveScreen(appState = appState)
+                    sub == "versus" && !arg.isNullOrBlank() ->
+                        KotodamaGameScreen(puzzle = KotodamaPuzzle.Versus(arg), appState = appState)
+                    else -> KotodamaHubScreen(appState = appState)
+                }
+            }
             segments[0] == "settings" -> {
                 when {
                     segments.getOrNull(1) == "edit-profile" -> EditProfileScreen(appState = appState)

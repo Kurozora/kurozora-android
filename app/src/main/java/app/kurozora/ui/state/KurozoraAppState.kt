@@ -1484,7 +1484,7 @@ class KurozoraAppState(
         "/gamelist" -> {
             if (isAuthenticated && currentUserId.isNotBlank()) "/profile/$currentUserId/games" else "/gamelist"
         }
-        "/profile/edit", "/me/edit", "/settings/edit-profile", "/profile/settings/sessions", "/settings/sessions", "/profile/settings/blocked", "/settings/blocked", "/notifications", "/recap", "/explore/recap", "/sign-up/child" -> {
+        "/profile/edit", "/me/edit", "/settings/edit-profile", "/profile/settings/sessions", "/settings/sessions", "/profile/settings/blocked", "/settings/blocked", "/notifications", "/recap", "/explore/recap", "/sign-up/child", "/kotodama/daily", "/kotodama/archive", "/kotodama/me/stats", "/kotodama/stats" -> {
             if (isAuthenticated) {
                 normalized
             } else {

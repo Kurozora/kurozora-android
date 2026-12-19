@@ -129,6 +129,7 @@ object KurozoraDeepLinkParser {
         "/notifications",
         "/leaderboard",
         "/leaderboards",
+        "/kotodama",
         "/stickers",
         "/contributions",
         "/profile/contributions",
@@ -149,6 +150,7 @@ object KurozoraDeepLinkParser {
         "/explore/",
         "/charts/",
         "/leaderboards/",
+        "/kotodama/",
         "/stickers/",
     )
 

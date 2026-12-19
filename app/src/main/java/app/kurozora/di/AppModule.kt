@@ -78,6 +78,12 @@ import app.kurozora.ui.screens.detail.studio.StudioDetailViewModel
 import app.kurozora.ui.screens.explore.ExploreViewModel
 import app.kurozora.ui.screens.favorite.FavoriteViewModel
 import app.kurozora.ui.screens.feed.FeedViewModel
+import app.kurozora.ui.screens.kotodama.KotodamaArchiveViewModel
+import app.kurozora.ui.screens.kotodama.KotodamaGameViewModel
+import app.kurozora.ui.screens.kotodama.KotodamaGuestTokenStore
+import app.kurozora.ui.screens.kotodama.KotodamaHubViewModel
+import app.kurozora.ui.screens.kotodama.KotodamaLeaderboardsViewModel
+import app.kurozora.ui.screens.kotodama.KotodamaStatsViewModel
 import app.kurozora.ui.screens.leaderboard.LeaderboardViewModel
 import app.kurozora.ui.screens.library.LibraryViewModel
 import app.kurozora.ui.screens.list.ItemListViewModel
@@ -443,6 +449,14 @@ val appModule = module {
     viewModel { FamilySettingsViewModel(get(), get()) }
     viewModel { RecapItemViewModel(get(), get(), get()) }
     viewModel { LeaderboardViewModel(get(), get()) }
+
+    // Kotodama minigame
+    single { KotodamaGuestTokenStore(get()) }
+    viewModel { KotodamaHubViewModel(get()) }
+    viewModel { KotodamaGameViewModel(get(), get()) }
+    viewModel { KotodamaArchiveViewModel(get()) }
+    viewModel { KotodamaLeaderboardsViewModel(get()) }
+    viewModel { KotodamaStatsViewModel(get()) }
     viewModel { WelcomeViewModel(get()) }
 
     // User Contributions, Catalog Editor & Staff Tools

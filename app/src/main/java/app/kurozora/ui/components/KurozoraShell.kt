@@ -154,6 +154,7 @@ val PrimaryNavItems = listOf(
     NavMenuItem("Feed", "/feed", "feed", R.string.nav_feed),
     NavMenuItem("Schedule", "/schedule", "calendar", R.string.nav_schedule),
     NavMenuItem("Charts", "/charts", "chart_bar", R.string.nav_charts),
+    NavMenuItem("Kotodama", "/kotodama", "kotodama", R.string.nav_kotodama),
 )
 
 val CatalogNavItems = listOf(
@@ -3736,6 +3737,7 @@ internal fun isRouteActive(
     return when (navRoute) {
         "/" -> cleanCurrent == "/" || (cleanCurrent.startsWith("/explore") && cleanCurrent != "/explore/recap")
         "/recap" -> cleanCurrent == "/recap" || cleanCurrent == "/explore/recap"
+        "/kotodama" -> cleanCurrent == "/kotodama" || cleanCurrent.startsWith("/kotodama/")
         "/settings" -> cleanCurrent == "/settings" || cleanCurrent.startsWith("/settings/") ||
             cleanCurrent == "/profile/settings" || cleanCurrent.startsWith("/profile/settings/")
         "/leaderboard" -> cleanCurrent == "/leaderboard" || cleanCurrent.startsWith("/leaderboard/") ||
