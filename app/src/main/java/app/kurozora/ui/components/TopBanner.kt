@@ -264,7 +264,7 @@ class TopBannerState(
         )
     }
 
-    fun showSuccess(message: String, duration: Duration? = null) {
+    fun showSuccess(message: String, duration: Duration? = 3.seconds) {
         val item = AppStatusBarItem(message = message, kind = AppStatusBarKind.SUCCESS)
         if (duration != null) {
             showTemporary(item, duration)
@@ -277,30 +277,38 @@ class TopBannerState(
         message: String,
         actionLabel: String? = null,
         onAction: (() -> Unit)? = null,
+        duration: Duration? = 4.seconds,
     ) {
-        show(
-            AppStatusBarItem(
-                message = message,
-                kind = AppStatusBarKind.ERROR,
-                actionLabel = actionLabel,
-                onAction = onAction,
-            )
+        val item = AppStatusBarItem(
+            message = message,
+            kind = AppStatusBarKind.ERROR,
+            actionLabel = actionLabel,
+            onAction = onAction,
         )
+        if (duration != null) {
+            showTemporary(item, duration)
+        } else {
+            show(item)
+        }
     }
 
     fun showInfo(
         message: String,
         actionLabel: String? = null,
         onAction: (() -> Unit)? = null,
+        duration: Duration? = 3.seconds,
     ) {
-        show(
-            AppStatusBarItem(
-                message = message,
-                kind = AppStatusBarKind.INFO,
-                actionLabel = actionLabel,
-                onAction = onAction,
-            )
+        val item = AppStatusBarItem(
+            message = message,
+            kind = AppStatusBarKind.INFO,
+            actionLabel = actionLabel,
+            onAction = onAction,
         )
+        if (duration != null) {
+            showTemporary(item, duration)
+        } else {
+            show(item)
+        }
     }
 
     fun showTemporary(item: AppStatusBarItem, duration: Duration = 3.seconds) {
@@ -310,8 +318,10 @@ class TopBannerState(
         _message.value = normalized.toBannerMessage()
         temporaryJob = effectiveScope.launch {
             delay(duration)
-            _activeItem.value = null
-            _message.value = null
+            if (_activeItem.value === normalized) {
+                _activeItem.value = null
+                _message.value = null
+            }
         }
     }
 
@@ -410,9 +420,14 @@ fun AppStatusBar(
         modifier = modifier,
     ) {
         displayedItem?.let { item ->
-            val rowClickable = item.onClick?.let { onClick ->
-                Modifier.clickable(role = Role.Button) { onClick() }
-            } ?: Modifier
+            val canTapToDismiss = item.onClick == null &&
+                item.onAction == null &&
+                item.kind in setOf(AppStatusBarKind.ERROR, AppStatusBarKind.SUCCESS, AppStatusBarKind.INFO)
+            val rowClickable = when {
+                item.onClick != null -> Modifier.clickable(role = Role.Button) { item.onClick.invoke() }
+                canTapToDismiss -> Modifier.clickable(role = Role.Button) { state.dismiss() }
+                else -> Modifier
+            }
 
             Column(
                 modifier = Modifier
@@ -467,7 +482,7 @@ fun AppStatusBar(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )

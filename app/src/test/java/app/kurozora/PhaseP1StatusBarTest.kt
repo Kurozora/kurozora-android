@@ -125,6 +125,43 @@ class PhaseP1StatusBarTest {
     }
 
     @Test
+    fun topBannerState_showErrorSuccessInfo_autoDismissByDefaultAndRespectNullDuration() = runTest {
+        val state = TopBannerState(scope = this)
+
+        // Error auto-dismisses after default 4s
+        state.showError("Something went wrong")
+        assertEquals(AppStatusBarKind.ERROR, state.activeItem.value?.kind)
+        advanceTimeBy(3_500L)
+        runCurrent()
+        assertNotNull("Error banner must stay visible before 4s elapses", state.activeItem.value)
+        advanceTimeBy(600L)
+        runCurrent()
+        assertNull("Error banner must auto-dismiss after default 4s", state.activeItem.value)
+
+        // Success auto-dismisses after default 3s
+        state.showSuccess("Saved")
+        assertEquals(AppStatusBarKind.SUCCESS, state.activeItem.value?.kind)
+        advanceTimeBy(3_100L)
+        runCurrent()
+        assertNull("Success banner must auto-dismiss after default 3s", state.activeItem.value)
+
+        // Info auto-dismisses after default 3s
+        state.showInfo("Notice")
+        assertEquals(AppStatusBarKind.INFO, state.activeItem.value?.kind)
+        advanceTimeBy(3_100L)
+        runCurrent()
+        assertNull("Info banner must auto-dismiss after default 3s", state.activeItem.value)
+
+        // Explicit duration = null stays persistent
+        state.showError("Persistent error", duration = null)
+        advanceTimeBy(10_000L)
+        runCurrent()
+        assertNotNull("Explicit duration=null error banner must remain visible", state.activeItem.value)
+        state.dismiss()
+        assertNull(state.activeItem.value)
+    }
+
+    @Test
     fun resolveStatusBarColors_mapsEveryKindAndFallsBackToThemePrimaryWhenDismissed() {
         val darkTheme = KurozoraThemes.KurozoraDefault
         val lightTheme = KurozoraThemes.DayLight
