@@ -1,5 +1,7 @@
 package app.kurozora.di
 
+import app.kurozora.core.i18n.AndroidAppStrings
+import app.kurozora.core.i18n.AppStrings
 import android.content.Context
 import app.kurozora.AndroidPlatform
 import app.kurozora.core.actions.UserActionHandler
@@ -233,6 +235,7 @@ val appModule = module {
     }
     single<Platform> { AndroidPlatform() }
     single<PasskeyCredentialClient> { AndroidPasskeyCredentialClient() }
+    single<AppStrings> { AndroidAppStrings(androidContext()) }
     single { AppLockManager(get()) }
 
     single {
@@ -355,7 +358,7 @@ val appModule = module {
     viewModel { PersonDetailViewModel(get(), get()) }
     viewModel { StudioDetailViewModel(get(), get()) }
 
-    viewModel { AuthViewModel(get(), get(), get()) }
+    viewModel { AuthViewModel(get(), get(), get(), strings = get()) }
     viewModel {
         ProfileViewModel(
             kurozoraKit = get(),
@@ -427,15 +430,16 @@ val appModule = module {
             libraryOutbox = get(),
             librarySyncEngine = get(),
             libraryRealtimeBridge = get(),
+            strings = get(),
         )
     }
-    viewModel { ActiveSessionsViewModel(get(), get()) }
+    viewModel { ActiveSessionsViewModel(get(), get(), strings = get()) }
     viewModel { BlockedAccountsViewModel(get(), get()) }
     viewModel { PersonalInformationViewModel(get(), get(), get()) }
     viewModel { EmailVerificationViewModel(get(), get()) }
     viewModel { ChangePasswordViewModel(get(), get()) }
-    viewModel { TwoFactorSettingsViewModel(get(), get()) }
-    viewModel { PasskeysSettingsViewModel(get(), get(), get()) }
+    viewModel { TwoFactorSettingsViewModel(get(), get(), strings = get()) }
+    viewModel { PasskeysSettingsViewModel(get(), get(), get(), strings = get()) }
     viewModel { FamilySettingsViewModel(get(), get()) }
     viewModel { RecapItemViewModel(get(), get(), get()) }
     viewModel { LeaderboardViewModel(get(), get()) }

@@ -48,7 +48,7 @@ enum class SettingsCategory(
     LIBRARY(
         slug = "library",
         title = "Library",
-        subtitle = "Default view, grid columns, rating style, import",
+        subtitle = "Import, delete, default view, grid columns, rating style",
         icon = Icons.Outlined.CollectionsBookmark,
         titleRes = R.string.settings_cat_library,
         subtitleRes = R.string.settings_cat_library_sub,
@@ -167,7 +167,6 @@ object SettingsPrefKeys {
     const val ACCOUNT_CHILD = "account_child"
     const val ACCOUNT_FAMILY_WEB = "account_family_web"
     const val ACCOUNT_SIGN_OUT = "account_sign_out"
-    const val ACCOUNT_DELETE_LIBRARY = "account_delete_library"
     const val ACCOUNT_DELETE_ACCOUNT = "account_delete_account"
 
     // 2. Appearance
@@ -188,6 +187,7 @@ object SettingsPrefKeys {
     const val LIBRARY_RATING_STYLE = "library_rating_style"
     const val LIBRARY_HIDE_FILLERS = "library_hide_fillers"
     const val LIBRARY_IMPORT_XML = "library_import_xml"
+    const val LIBRARY_DELETE_LIBRARY = "library_delete_library"
     const val LIBRARY_EXPORT_REMINDERS_ICS = "library_export_reminders_ics"
 
     // 4. Browse & Content

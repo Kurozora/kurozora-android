@@ -73,12 +73,13 @@ import app.kurozora.ui.components.PaginationFooter
 import app.kurozora.ui.components.ShimmerCard
 import app.kurozora.ui.screens.contribution.components.ContributionEmptyCard
 import app.kurozora.ui.screens.contribution.components.ContributionTopBar
-import app.kurozora.ui.screens.contribution.components.IdentityConfirmationDialog
+import app.kurozora.ui.screens.contribution.components.StaffIdentityConfirmationDialog
 import app.kurozora.ui.screens.contribution.components.ReasonPromptDialog
 import app.kurozora.ui.screens.contribution.components.formatContributionEpoch
 import app.kurozora.ui.screens.contribution.editor.CatalogEditorSearchPickerDialog
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.LocalKurozoraColors
+import kurozorakit.api.IdentityCredential
 import kurozorakit.data.enums.ContributionEntryKind
 import kurozorakit.data.enums.ContributionKind
 import kurozorakit.data.enums.ContributionStatus
@@ -229,8 +230,9 @@ fun EntryLocksScreen(
             fields = state.lockableFields,
             isSubmitting = state.isSubmitting,
             identityError = state.identityError,
-            onSubmit = { fieldKey, importers, contributors, reason, password ->
-                viewModel.lockField(fieldKey, importers, contributors, reason, password) {
+            passkeyIsEnabled = appState.currentUser?.attributes?.passkeyIsEnabled == true,
+            onSubmit = { fieldKey, importers, contributors, reason, identity ->
+                viewModel.lockField(fieldKey, importers, contributors, reason, identity) {
                     showNewLockDialog = false
                 }
             },
@@ -247,7 +249,8 @@ private fun NewLockDialog(
     fields: List<LockableField>,
     isSubmitting: Boolean,
     identityError: String?,
-    onSubmit: (fieldKey: String?, importers: Boolean, contributors: Boolean, reason: String, password: String?) -> Unit,
+    passkeyIsEnabled: Boolean,
+    onSubmit: (fieldKey: String?, importers: Boolean, contributors: Boolean, reason: String, identity: IdentityCredential?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = LocalKurozoraColors.current
@@ -256,21 +259,23 @@ private fun NewLockDialog(
     var blocksImporters by remember { mutableStateOf(true) }
     var blocksContributors by remember { mutableStateOf(false) }
     var reason by remember { mutableStateOf("") }
-    var askWholeTitlePassword by remember { mutableStateOf(false) }
+    var askWholeTitleIdentity by remember { mutableStateOf(false) }
 
     val canSubmit = selected != null && (blocksImporters || blocksContributors) && reason.isNotBlank() && !isSubmitting
 
-    if (askWholeTitlePassword) {
-        IdentityConfirmationDialog(
+    if (askWholeTitleIdentity) {
+        StaffIdentityConfirmationDialog(
             title = stringResource(R.string.contrib_lock_whole_confirm_title),
-            message = stringResource(R.string.contrib_lock_whole_confirm_message),
+            passwordMessage = stringResource(R.string.contrib_lock_whole_confirm_message),
+            passkeyMessage = stringResource(R.string.contrib_lock_whole_confirm_passkey_message),
             confirmLabel = stringResource(R.string.contrib_locks_add),
+            passkeyIsEnabled = passkeyIsEnabled,
             isDestructive = true,
             isSubmitting = isSubmitting,
             errorMessage = identityError,
-            onDismiss = { askWholeTitlePassword = false },
-            onConfirmPassword = { pw ->
-                onSubmit(null, blocksImporters, blocksContributors, reason, pw)
+            onDismiss = { askWholeTitleIdentity = false },
+            onConfirmed = { identity ->
+                onSubmit(null, blocksImporters, blocksContributors, reason, identity)
             },
         )
         return
@@ -323,7 +328,7 @@ private fun NewLockDialog(
             Button(
                 onClick = {
                     if (selected?.key == null) {
-                        askWholeTitlePassword = true
+                        askWholeTitleIdentity = true
                     } else {
                         onSubmit(selected?.key, blocksImporters, blocksContributors, reason, null)
                     }
@@ -845,7 +850,7 @@ fun EntryRemovalScreen(
     val resources = LocalResources.current
     val state by viewModel.state.collectAsState()
     var showSearchPicker by remember { mutableStateOf(false) }
-    var showConfirmPassword by remember { mutableStateOf(false) }
+    var showConfirmIdentity by remember { mutableStateOf(false) }
     var approvingPending by remember { mutableStateOf(false) }
 
     LaunchedEffect(kind, entryId, routeSessionId) { viewModel.load(kind, entryId) }
@@ -901,7 +906,7 @@ fun EntryRemovalScreen(
                         Button(
                             onClick = {
                                 approvingPending = true
-                                showConfirmPassword = true
+                                showConfirmIdentity = true
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444), contentColor = Color.White),
                             modifier = Modifier.weight(1f),
@@ -989,7 +994,7 @@ fun EntryRemovalScreen(
                 Button(
                     onClick = {
                         approvingPending = false
-                        showConfirmPassword = true
+                        showConfirmIdentity = true
                     },
                     enabled = canSubmit,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444), contentColor = Color.White),
@@ -1015,21 +1020,23 @@ fun EntryRemovalScreen(
         )
     }
 
-    if (showConfirmPassword) {
-        IdentityConfirmationDialog(
+    if (showConfirmIdentity) {
+        StaffIdentityConfirmationDialog(
             title = title,
-            message = stringResource(R.string.contrib_identity_confirm_removal),
+            passwordMessage = stringResource(R.string.contrib_identity_confirm_removal),
+            passkeyMessage = stringResource(R.string.contrib_identity_confirm_removal_passkey),
             confirmLabel = title,
+            passkeyIsEnabled = appState.currentUser?.attributes?.passkeyIsEnabled == true,
             isDestructive = true,
             isSubmitting = state.isSubmitting,
             errorMessage = state.identityError,
             onDismiss = {
                 viewModel.clearIdentityError()
-                showConfirmPassword = false
+                showConfirmIdentity = false
             },
-            onConfirmPassword = { pw ->
-                if (approvingPending) viewModel.approvePendingWithPassword(pw)
-                else viewModel.submitWithPassword(pw)
+            onConfirmed = { identity ->
+                if (approvingPending) viewModel.approvePending(identity)
+                else viewModel.submit(identity)
             },
         )
     }
@@ -1204,10 +1211,12 @@ fun DeletedEntriesScreen(
     if (restorePair != null) {
         val (target, note) = restorePair
         val isMerge = target.attributes.kind == ContributionKind.MERGE
-        IdentityConfirmationDialog(
+        StaffIdentityConfirmationDialog(
             title = stringResource(if (isMerge) R.string.contrib_action_undo_merge else R.string.contrib_action_restore),
-            message = stringResource(R.string.contrib_identity_confirm_restore),
+            passwordMessage = stringResource(R.string.contrib_identity_confirm_restore),
+            passkeyMessage = stringResource(R.string.contrib_identity_confirm_restore_passkey),
             confirmLabel = stringResource(if (isMerge) R.string.contrib_action_undo_merge else R.string.contrib_action_restore),
+            passkeyIsEnabled = appState.currentUser?.attributes?.passkeyIsEnabled == true,
             isDestructive = false,
             isSubmitting = target.id in state.busyIds,
             errorMessage = state.identityError,
@@ -1215,18 +1224,20 @@ fun DeletedEntriesScreen(
                 viewModel.clearIdentityError()
                 pendingRestoreAuthPair = null
             },
-            onConfirmPassword = { pw ->
-                viewModel.restoreOrUndo(target, note, pw) { pendingRestoreAuthPair = null }
+            onConfirmed = { identity ->
+                viewModel.restoreOrUndo(target, note, identity) { pendingRestoreAuthPair = null }
             },
         )
     }
 
     val approveTarget = pendingApproveAuthFor
     if (approveTarget != null) {
-        IdentityConfirmationDialog(
+        StaffIdentityConfirmationDialog(
             title = stringResource(R.string.contrib_merge_now),
-            message = stringResource(R.string.contrib_identity_confirm_removal),
+            passwordMessage = stringResource(R.string.contrib_identity_confirm_removal),
+            passkeyMessage = stringResource(R.string.contrib_identity_confirm_removal_passkey),
             confirmLabel = stringResource(R.string.contrib_merge_now),
+            passkeyIsEnabled = appState.currentUser?.attributes?.passkeyIsEnabled == true,
             isDestructive = true,
             isSubmitting = approveTarget.id in state.busyIds,
             errorMessage = state.identityError,
@@ -1234,8 +1245,8 @@ fun DeletedEntriesScreen(
                 viewModel.clearIdentityError()
                 pendingApproveAuthFor = null
             },
-            onConfirmPassword = { pw ->
-                viewModel.approvePending(approveTarget, pw) { pendingApproveAuthFor = null }
+            onConfirmed = { identity ->
+                viewModel.approvePending(approveTarget, identity) { pendingApproveAuthFor = null }
             },
         )
     }

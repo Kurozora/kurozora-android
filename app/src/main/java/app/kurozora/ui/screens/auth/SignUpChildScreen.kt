@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +66,7 @@ fun SignUpChildScreen(
         return
     }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val colors = LocalKurozoraColors.current
 
     Column(
@@ -129,8 +131,8 @@ fun SignUpChildScreen(
                         .clickable {
                             if (!ExternalLinkUtils.openExternalUrl(context, "https://kurozora.app/sign-up/child")) {
                                 appState.presentAlert(
-                                    title = "Continue on Web",
-                                    message = "Create and manage child accounts at https://kurozora.app/sign-up/child."
+                                    title = resources.getString(R.string.child_continue_web_title),
+                                    message = resources.getString(R.string.child_continue_web_message, "https://kurozora.app/sign-up/child"),
                                 )
                             }
                         }
@@ -200,7 +202,10 @@ fun SignUpChildScreen(
             onNavigate = { appState.navigate(it) },
             onExternalLink = { title, url ->
                 if (!ExternalLinkUtils.openExternalUrl(context, url)) {
-                    appState.presentAlert("Unable to Open $title", "No app was found to open:\n$url")
+                    appState.presentAlert(
+                        resources.getString(R.string.external_link_open_failed_title, title),
+                        resources.getString(R.string.external_link_open_failed_message, url),
+                    )
                 }
             }
         )

@@ -20,10 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -55,14 +52,19 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.settings.AndroidAppIconManager
+import app.kurozora.core.auth.AndroidPasskeyCredentialClient
+import app.kurozora.core.auth.PasskeyCredentialClient
+import app.kurozora.core.settings.SettingsManager
+import app.kurozora.ui.components.security.IdentityConfirmationDialog
+import kurozorakit.api.IdentityCredential
+import kurozorakit.core.KurozoraKit
+import org.koin.core.context.GlobalContext
 import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.core.util.isolateLtr
 import app.kurozora.ui.R
@@ -535,97 +537,44 @@ fun ReasonPromptDialog(
     )
 }
 
+/**
+ * Identity confirmation for staff catalog tools (locks, merges, restores). Offers the account's
+ * passkey when it has one and falls back to the password, like the account settings, so staff who
+ * joined with a passkey and have no password can still use these tools.
+ */
 @Composable
-fun IdentityConfirmationDialog(
+fun StaffIdentityConfirmationDialog(
     title: String,
-    message: String,
+    passwordMessage: String,
+    passkeyMessage: String,
     confirmLabel: String,
+    passkeyIsEnabled: Boolean,
     isDestructive: Boolean = true,
     isSubmitting: Boolean = false,
     errorMessage: String? = null,
     onDismiss: () -> Unit,
-    onConfirmPassword: (String) -> Unit,
+    onConfirmed: (IdentityCredential) -> Unit,
 ) {
-    val colors = LocalKurozoraColors.current
-    var password by remember { mutableStateOf("") }
-    var visible by remember { mutableStateOf(false) }
+    val kurozoraKit = remember { GlobalContext.get().get<KurozoraKit>() }
+    val passkeyClient = remember {
+        GlobalContext.getOrNull()?.get<PasskeyCredentialClient>() ?: AndroidPasskeyCredentialClient()
+    }
+    val settingsManager = remember { GlobalContext.getOrNull()?.get<SettingsManager>() }
 
-    AlertDialog(
-        onDismissRequest = { if (!isSubmitting) onDismiss() },
-        containerColor = colors.bgSecondary,
-        titleContentColor = colors.textPrimary,
-        textContentColor = colors.textSecondary,
-        icon = {
-            Icon(
-                imageVector = Icons.Default.Lock,
-                contentDescription = null,
-                tint = if (isDestructive) Color(0xFFEF4444) else colors.tint,
-            )
-        },
-        title = {
-            Text(text = title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(text = message, fontSize = 13.sp, color = colors.textSecondary)
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.contrib_confirm_password_label)) },
-                    singleLine = true,
-                    enabled = !isSubmitting,
-                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { visible = !visible }) {
-                            Icon(
-                                imageVector = if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = null,
-                                tint = colors.textSecondary,
-                            )
-                        }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = colors.tint,
-                        unfocusedBorderColor = colors.borderPrimary,
-                        focusedTextColor = colors.textPrimary,
-                        unfocusedTextColor = colors.textPrimary,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (!errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = errorMessage,
-                        color = Color(0xFFEF4444),
-                        fontSize = 12.sp,
-                    )
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text(stringResource(R.string.action_cancel), color = colors.textSecondary)
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirmPassword(password) },
-                enabled = !isSubmitting && password.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDestructive) Color(0xFFEF4444) else colors.tint,
-                    contentColor = Color.White,
-                ),
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(
-                        color = Color.White,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(16.dp),
-                    )
-                } else {
-                    Text(confirmLabel, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        },
+    IdentityConfirmationDialog(
+        title = title,
+        passwordMessage = passwordMessage,
+        passkeyMessage = passkeyMessage,
+        confirmButtonLabel = confirmLabel,
+        passkeyIsEnabled = passkeyIsEnabled,
+        kurozoraKit = kurozoraKit,
+        passkeyClient = passkeyClient,
+        settingsManager = settingsManager,
+        isDestructive = isDestructive,
+        isSubmitting = isSubmitting,
+        externalError = errorMessage,
+        onDismiss = onDismiss,
+        onConfirmed = onConfirmed,
     )
 }
 

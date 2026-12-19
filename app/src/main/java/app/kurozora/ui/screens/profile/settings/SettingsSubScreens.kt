@@ -399,32 +399,35 @@ private fun AccountSettingsSubScreen(
     }
 
     val usernameLabel = state.usernameInput.ifBlank { appState.currentUserHandle.ifBlank { "—" } }
-    val emailLabel = state.emailInput.ifBlank { appState.currentUserEmail.ifBlank { "Manage email on web" } }
+    val emailLabel = state.emailInput.ifBlank { appState.currentUserEmail.ifBlank { stringResource(R.string.settings_account_email_on_web) } }
     val sessionsSubtitle = when {
-        state.isLoadingSessions && state.totalActiveSessionsCount == 0 -> "Loading active sessions…"
+        state.isLoadingSessions && state.totalActiveSessionsCount == 0 -> stringResource(R.string.settings_account_sessions_loading)
         state.totalActiveSessionsCount > 0 -> {
             val topDevice = state.activeSessionsPreview.firstOrNull()
                 ?.relationships?.platform?.data?.firstOrNull()?.attributes
                 ?.let { p -> listOfNotNull(p.deviceVendor, p.deviceModel).joinToString(" ").ifBlank { p.description } }
                 ?.takeIf { it.isNotBlank() }
             if (topDevice != null) {
-                "${state.totalActiveSessionsCount} active · $topDevice"
+                stringResource(
+                    R.string.settings_account_sessions_with_device,
+                    pluralStringResource(R.plurals.plural_active_sessions, state.totalActiveSessionsCount, state.totalActiveSessionsCount),
+                    topDevice,
+                )
             } else {
-                "${state.totalActiveSessionsCount} active session(s)"
+                pluralStringResource(R.plurals.plural_active_sessions, state.totalActiveSessionsCount, state.totalActiveSessionsCount)
             }
         }
-        else -> "Manage signed-in devices & access tokens"
+        else -> stringResource(R.string.settings_account_sessions_sub)
     }
     val blockedSubtitle = when {
-        state.isLoadingBlocked && state.blockedUsers.isEmpty() -> "Loading blocked accounts…"
-        state.blockedUsers.isEmpty() -> "No blocked accounts"
-        state.blockedUsers.size == 1 -> "1 blocked user · Tap to manage"
-        else -> "${state.blockedUsers.size} blocked users · Tap to manage"
+        state.isLoadingBlocked && state.blockedUsers.isEmpty() -> stringResource(R.string.settings_account_blocked_loading)
+        state.blockedUsers.isEmpty() -> stringResource(R.string.settings_account_blocked_none)
+        else -> pluralStringResource(R.plurals.plural_blocked_users_manage, state.blockedUsers.size, state.blockedUsers.size)
     }
     val switcherSubtitle = when {
-        state.savedAccounts.size > 1 -> "${state.savedAccounts.size} accounts saved on this device"
-        state.savedAccounts.size == 1 -> "Signed in as ${state.savedAccounts.first().username} · Add another account"
-        else -> "Switch between saved accounts or add another"
+        state.savedAccounts.size > 1 -> pluralStringResource(R.plurals.plural_saved_accounts, state.savedAccounts.size, state.savedAccounts.size)
+        state.savedAccounts.size == 1 -> stringResource(R.string.settings_account_switcher_single, state.savedAccounts.first().username)
+        else -> stringResource(R.string.settings_account_switcher_sub)
     }
 
     val preferences = listOf<Preference>(
@@ -739,24 +742,14 @@ private fun AccountSettingsSubScreen(
                 Preference.PreferenceItem.TextPreference(
                     key = SettingsPrefKeys.ACCOUNT_SIGN_OUT,
                     title = stringResource(R.string.nav_sign_out),
-                    subtitle = "Revoke this device token and switch to guest mode",
+                    subtitle = stringResource(R.string.settings_account_sign_out_sub),
                     icon = Icons.AutoMirrored.Outlined.Logout,
                     onClick = { appState.requestSignOut() },
                 ),
                 Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_DELETE_LIBRARY,
-                    title = stringResource(R.string.settings_delete_library),
-                    subtitle = "Permanently erase your Anime, Manga, or Games library",
-                    icon = Icons.Outlined.DeleteSweep,
-                    onClick = {
-                        viewModel.clearDangerActionError()
-                        callbacks.onOpenDangerAction("library")
-                    },
-                ),
-                Preference.PreferenceItem.TextPreference(
                     key = SettingsPrefKeys.ACCOUNT_DELETE_ACCOUNT,
                     title = stringResource(R.string.settings_delete_account),
-                    subtitle = "Permanently delete your Kurozora account and all data",
+                    subtitle = stringResource(R.string.settings_account_delete_account_sub),
                     icon = Icons.Outlined.DeleteForever,
                     onClick = {
                         viewModel.clearDangerActionError()
@@ -839,7 +832,7 @@ private fun AccountMultiCardCarousel(
                             if (!bannerUrl.isNullOrBlank()) {
                                 AsyncImage(
                                     model = bannerUrl,
-                                    contentDescription = "Profile Banner",
+                                    contentDescription = stringResource(R.string.settings_account_profile_banner),
                                     alignment = focalPointAlignment(userAttributes?.banner),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
@@ -871,7 +864,7 @@ private fun AccountMultiCardCarousel(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "Change Banner",
+                                    contentDescription = stringResource(R.string.edit_profile_change_banner),
                                     tint = Color.White,
                                     modifier = Modifier.size(16.dp),
                                 )
@@ -884,7 +877,7 @@ private fun AccountMultiCardCarousel(
                                 .size(64.dp),
                         ) {
                             KurozoraCircularPortrait(
-                                name = displayName.ifBlank { "Kurozora User" },
+                                name = displayName.ifBlank { stringResource(R.string.settings_account_default_name) },
                                 imageUrl = avatarUrl,
                                 primaryColor = colors.tint,
                                 size = 64.dp,
@@ -907,7 +900,7 @@ private fun AccountMultiCardCarousel(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Edit,
-                                    contentDescription = "Change Avatar",
+                                    contentDescription = stringResource(R.string.edit_profile_change_avatar),
                                     tint = Color.White,
                                     modifier = Modifier.size(12.dp),
                                 )
@@ -926,7 +919,7 @@ private fun AccountMultiCardCarousel(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = displayName.ifBlank { "Kurozora User" },
+                                text = displayName.ifBlank { stringResource(R.string.settings_account_default_name) },
                                 color = colors.textPrimary,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
@@ -965,7 +958,7 @@ private fun AccountMultiCardCarousel(
                 val savedBannerUrl = decodedUser?.attributes?.banner?.url
                 val savedAvatarUrl = decodedUser?.attributes?.profile?.url ?: savedAccount.profileUrl
                 val savedDisplayName = decodedUser?.attributes?.username?.takeIf { it.isNotBlank() }
-                    ?: savedAccount.username.ifBlank { "Kurozora User" }
+                    ?: savedAccount.username.ifBlank { stringResource(R.string.settings_account_default_name) }
                 val savedHandle = decodedUser?.attributes?.slug?.takeIf { it.isNotBlank() }
                     ?: savedAccount.username.ifBlank { savedAccount.id }
                 val savedAttributes = decodedUser?.attributes
@@ -988,7 +981,7 @@ private fun AccountMultiCardCarousel(
                             if (!savedBannerUrl.isNullOrBlank()) {
                                 AsyncImage(
                                     model = savedBannerUrl,
-                                    contentDescription = "Saved Account Banner",
+                                    contentDescription = stringResource(R.string.settings_account_saved_banner),
                                     alignment = focalPointAlignment(savedAttributes?.banner),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
@@ -1317,6 +1310,31 @@ private fun LibrarySettingsSubScreen(
 
     val preferences = listOf<Preference>(
         Preference.PreferenceGroup(
+            title = stringResource(R.string.settings_group_manage_library),
+            preferenceItems = listOf(
+                Preference.PreferenceItem.TextPreference(
+                    key = SettingsPrefKeys.LIBRARY_IMPORT_XML,
+                    title = stringResource(R.string.settings_import_library_xml),
+                    subtitle = state.selectedImportFile?.let { file ->
+                        stringResource(R.string.settings_import_selected_file, file.fileName, formatByteSize(file.sizeBytes))
+                    } ?: stringResource(R.string.settings_import_library_sub),
+                    icon = Icons.Outlined.UploadFile,
+                    onClick = callbacks.onOpenImportDialog,
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    key = SettingsPrefKeys.LIBRARY_DELETE_LIBRARY,
+                    title = stringResource(R.string.settings_delete_library),
+                    subtitle = stringResource(R.string.settings_delete_library_sub),
+                    icon = Icons.Outlined.DeleteSweep,
+                    enabled = appState.isAuthenticated,
+                    onClick = {
+                        viewModel.clearDangerActionError()
+                        callbacks.onOpenDangerAction("library")
+                    },
+                ),
+            ),
+        ),
+        Preference.PreferenceGroup(
             title = stringResource(R.string.settings_group_display_defaults),
             preferenceItems = listOf(
                 Preference.PreferenceItem.ListPreference(
@@ -1375,24 +1393,15 @@ private fun LibrarySettingsSubScreen(
             ),
         ),
         Preference.PreferenceGroup(
-            title = stringResource(R.string.settings_group_import_reminders),
+            title = stringResource(R.string.settings_group_reminders),
             preferenceItems = listOf(
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.LIBRARY_IMPORT_XML,
-                    title = stringResource(R.string.settings_import_library_xml),
-                    subtitle = state.selectedImportFile?.let { file ->
-                        "Selected: ${file.fileName} (${formatByteSize(file.sizeBytes)})"
-                    } ?: "Import an .xml export file from MyAnimeList or Kitsu",
-                    icon = Icons.Outlined.UploadFile,
-                    onClick = callbacks.onOpenImportDialog,
-                ),
                 Preference.PreferenceItem.TextPreference(
                     key = SettingsPrefKeys.LIBRARY_EXPORT_REMINDERS_ICS,
                     title = stringResource(R.string.settings_export_reminders_ics),
                     subtitle = if (state.isExportingReminders) {
-                        "Downloading reminders calendar…"
+                        stringResource(R.string.settings_export_reminders_downloading)
                     } else {
-                        "Save your Kurozora episode reminders as an iCalendar file"
+                        stringResource(R.string.settings_export_reminders_sub)
                     },
                     icon = Icons.Outlined.CalendarMonth,
                     enabled = !state.isExportingReminders,
@@ -2663,7 +2672,7 @@ internal fun AccountSwitcherDialog(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 KurozoraCircularPortrait(
-                                    name = account.username.ifBlank { "Account #${account.id}" },
+                                    name = account.username.ifBlank { stringResource(R.string.settings_account_numbered, account.id) },
                                     imageUrl = account.profileUrl,
                                     primaryColor = colors.tint,
                                     size = 34.dp,
@@ -2671,7 +2680,7 @@ internal fun AccountSwitcherDialog(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = account.username.ifBlank { "Account #${account.id}" },
+                                        text = account.username.ifBlank { stringResource(R.string.settings_account_numbered, account.id) },
                                         color = colors.textPrimary,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -2903,7 +2912,10 @@ private fun DialogDropdownField(
 
 private fun openExternalOrAlert(context: Context, appState: KurozoraAppState, title: String, url: String) {
     if (!ExternalLinkUtils.openExternalUrl(context, url)) {
-        appState.presentAlert("Unable to Open $title", "No browser or app was found to open:\n$url")
+        appState.presentAlert(
+            context.getString(R.string.external_link_open_failed_title, title),
+            context.getString(R.string.external_link_open_failed_message, url),
+        )
     }
 }
 

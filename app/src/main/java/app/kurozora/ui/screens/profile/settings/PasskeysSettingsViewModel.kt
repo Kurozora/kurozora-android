@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.profile.settings
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import android.content.Context
 import android.os.Build
 import androidx.lifecycle.ViewModel
@@ -38,6 +40,7 @@ class PasskeysSettingsViewModel(
     private val kurozoraKit: KurozoraKit,
     private val accountManager: AccountManager? = null,
     private val passkeyClient: PasskeyCredentialClient = AndroidPasskeyCredentialClient(),
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
 
     val kit: KurozoraKit
@@ -135,7 +138,7 @@ class PasskeysSettingsViewModel(
                 _state.update {
                     it.copy(
                         isMutating = false,
-                        identityErrorMessage = "Passkey registration options were unavailable.",
+                        identityErrorMessage = strings.get(R.string.passkeys_error_registration_options),
                     )
                 }
                 return@launch
@@ -183,7 +186,7 @@ class PasskeysSettingsViewModel(
                     _state.update {
                         it.copy(
                             isMutating = false,
-                            errorMessage = "Passkeys aren’t supported on this device.",
+                            errorMessage = strings.get(R.string.passkey_unsupported_error),
                         )
                     }
                 }
@@ -191,7 +194,7 @@ class PasskeysSettingsViewModel(
                     _state.update {
                         it.copy(
                             isMutating = false,
-                            errorMessage = "No passkey provider available on this device.",
+                            errorMessage = strings.get(R.string.passkey_no_provider_error),
                         )
                     }
                 }
@@ -199,7 +202,7 @@ class PasskeysSettingsViewModel(
                     _state.update {
                         it.copy(
                             isMutating = false,
-                            errorMessage = clientResult.message.ifBlank { "Could not create passkey." },
+                            errorMessage = clientResult.message.ifBlank { strings.get(R.string.passkey_create_failed_error) },
                         )
                     }
                 }

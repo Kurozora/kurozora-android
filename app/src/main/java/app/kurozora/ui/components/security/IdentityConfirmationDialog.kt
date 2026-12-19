@@ -26,6 +26,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +39,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
@@ -84,6 +87,7 @@ fun IdentityConfirmationDialog(
 ) {
     val colors = LocalKurozoraColors.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     val availableMethods = remember(passkeyIsEnabled, passkeyClient.isSupported) {
@@ -104,6 +108,18 @@ fun IdentityConfirmationDialog(
     var passwordVisible by remember { mutableStateOf(false) }
     var isFetchingPasskey by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
+
+    // The method is remembered as "last used" only once the server accepts it: the caller closes
+    // the dialog on success, while a rejected confirmation comes back as [externalError].
+    var submittedMethod by remember { mutableStateOf<IdentityConfirmationMethod?>(null) }
+    LaunchedEffect(externalError) {
+        if (externalError != null) submittedMethod = null
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            submittedMethod?.let { settingsManager?.setIdentityConfirmationMethod(it.wireValue) }
+        }
+    }
 
     val busy = isSubmitting || isFetchingPasskey
     val displayedError = localError ?: externalError
@@ -268,7 +284,7 @@ fun IdentityConfirmationDialog(
                             localError = null
                             when (activeMethod) {
                                 IdentityConfirmationMethod.PASSWORD -> {
-                                    settingsManager?.setIdentityConfirmationMethod(IdentityConfirmationMethod.PASSWORD.wireValue)
+                                    submittedMethod = IdentityConfirmationMethod.PASSWORD
                                     onConfirmed(IdentityCredential.Password(password))
                                 }
                                 IdentityConfirmationMethod.PASSKEY -> {
@@ -283,7 +299,7 @@ fun IdentityConfirmationDialog(
                                                 val optionsJson = optsRes.data.data.firstOrNull()?.rawRequestJson
                                                 if (optionsJson.isNullOrBlank()) {
                                                     isFetchingPasskey = false
-                                                    localError = context.getString(R.string.passkey_unavailable_error)
+                                                    localError = resources.getString(R.string.passkey_unavailable_error)
                                                 } else {
                                                     val clientRes = passkeyClient.getPasskey(
                                                         activityContext = context,
@@ -292,19 +308,17 @@ fun IdentityConfirmationDialog(
                                                     isFetchingPasskey = false
                                                     when (clientRes) {
                                                         is PasskeyClientResult.Success -> {
-                                                            settingsManager?.setIdentityConfirmationMethod(
-                                                                IdentityConfirmationMethod.PASSKEY.wireValue
-                                                            )
+                                                            submittedMethod = IdentityConfirmationMethod.PASSKEY
                                                             onConfirmed(IdentityCredential.Passkey(clientRes.responseJson))
                                                         }
                                                         PasskeyClientResult.Cancelled -> {
                                                             // Stay on dialog cleanly so user can retry or switch method.
                                                         }
                                                         PasskeyClientResult.NoCredentialsAvailable -> {
-                                                            localError = context.getString(R.string.passkey_none_found_error)
+                                                            localError = resources.getString(R.string.passkey_none_found_error)
                                                         }
                                                         PasskeyClientResult.Unsupported -> {
-                                                            localError = context.getString(R.string.passkey_unsupported_error)
+                                                            localError = resources.getString(R.string.passkey_unsupported_error)
                                                         }
                                                         is PasskeyClientResult.Error -> {
                                                             localError = clientRes.message

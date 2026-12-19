@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.profile.settings
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import android.app.Application
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
@@ -86,6 +88,7 @@ class SettingsViewModel(
     private val libraryOutbox: LibraryOutbox? = null,
     private val librarySyncEngine: LibrarySyncEngine? = null,
     private val libraryRealtimeBridge: LibraryRealtimeBridge? = null,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
 
     val kit: KurozoraKit
@@ -507,7 +510,7 @@ class SettingsViewModel(
         onSynced: (displayName: String, bio: String) -> Unit = { _, _ -> },
     ) {
         if (!hasSession()) {
-            setStatusBanner("Sign in to update your profile.", isError = true)
+            setStatusBanner(strings.get(R.string.settings_msg_sign_in_profile), isError = true)
             return
         }
         val current = _state.value
@@ -551,7 +554,7 @@ class SettingsViewModel(
                             activeAccountId = accountManager?.activeAccount?.value?.id ?: it.activeAccountId,
                             displayNameInput = updatedName,
                             bioInput = updatedBio,
-                            statusBannerMessage = result.data.message.ifBlank { "Profile information saved." },
+                            statusBannerMessage = result.data.message.ifBlank { strings.get(R.string.settings_msg_profile_saved) },
                             statusBannerIsError = false,
                         )
                     }
@@ -581,11 +584,11 @@ class SettingsViewModel(
         onSyncedUser: ((User) -> Unit)? = null,
     ) {
         if (!hasSession()) {
-            setStatusBanner("Sign in to upload profile images.", isError = true)
+            setStatusBanner(strings.get(R.string.settings_msg_sign_in_upload_images), isError = true)
             return
         }
         if (imageBytes.isEmpty()) {
-            setStatusBanner("Selected image file is empty.", isError = true)
+            setStatusBanner(strings.get(R.string.settings_msg_image_empty), isError = true)
             return
         }
         if (_state.value.isSavingMedia) return
@@ -643,7 +646,7 @@ class SettingsViewModel(
                             profileImageUrl = newProfileUrl ?: it.profileImageUrl,
                             bannerImageUrl = newBannerUrl ?: it.bannerImageUrl,
                             statusBannerMessage = res.data.message.ifBlank {
-                                if (isBanner) "Banner image updated." else "Avatar image updated."
+                                if (isBanner) strings.get(R.string.settings_msg_banner_updated) else strings.get(R.string.settings_msg_avatar_updated)
                             },
                             statusBannerIsError = false,
                         )
@@ -672,7 +675,7 @@ class SettingsViewModel(
         onSyncedUser: ((User) -> Unit)? = null,
     ) {
         if (!hasSession()) {
-            setStatusBanner("Sign in to update profile images.", isError = true)
+            setStatusBanner(strings.get(R.string.settings_msg_sign_in_update_images), isError = true)
             return
         }
         if (_state.value.isSavingMedia) return
@@ -710,7 +713,7 @@ class SettingsViewModel(
                             profileImageUrl = if (!isBanner) null else it.profileImageUrl,
                             bannerImageUrl = if (isBanner) null else it.bannerImageUrl,
                             statusBannerMessage = res.data.message.ifBlank {
-                                if (isBanner) "Banner image removed." else "Avatar image removed."
+                                if (isBanner) strings.get(R.string.settings_msg_banner_removed) else strings.get(R.string.settings_msg_avatar_removed)
                             },
                             statusBannerIsError = false,
                             errorMessage = null,
@@ -748,7 +751,7 @@ class SettingsViewModel(
         settingsManager?.setAppLanguageCode(normalizedCode)
         val profileCode = AppLocaleManager.toLegacyProfileLanguageCode(normalizedCode)
         if (!hasSession() || profileCode == null) {
-            setStatusBanner("Language preference saved locally ($displayLabel).", isError = false)
+            setStatusBanner(strings.get(R.string.settings_msg_language_saved_locally, displayLabel), isError = false)
             return
         }
         viewModelScope.launch {
@@ -757,7 +760,7 @@ class SettingsViewModel(
                 is Result.Success -> _state.update {
                     it.copy(
                         isSavingPreferences = false,
-                        statusBannerMessage = res.data.message.ifBlank { "Language updated to $displayLabel." },
+                        statusBannerMessage = res.data.message.ifBlank { strings.get(R.string.settings_msg_language_updated, displayLabel) },
                         statusBannerIsError = false,
                     )
                 }
@@ -776,7 +779,7 @@ class SettingsViewModel(
         selectTimezone(timezone)
         settingsManager?.setPreferredTimezone(timezone)
         if (!hasSession()) {
-            setStatusBanner("Timezone preference saved locally ($timezone).", isError = false)
+            setStatusBanner(strings.get(R.string.settings_msg_timezone_saved_locally, timezone), isError = false)
             return
         }
         val iana = TimezoneOptions.firstOrNull { it.first == timezone }?.second ?: "UTC"
@@ -786,7 +789,7 @@ class SettingsViewModel(
                 is Result.Success -> _state.update {
                     it.copy(
                         isSavingPreferences = false,
-                        statusBannerMessage = res.data.message.ifBlank { "Timezone updated to $timezone." },
+                        statusBannerMessage = res.data.message.ifBlank { strings.get(R.string.settings_msg_timezone_updated, timezone) },
                         statusBannerIsError = false,
                     )
                 }
@@ -805,7 +808,7 @@ class SettingsViewModel(
         selectTvRating(tvRating)
         settingsManager?.setPreferredTvRating(tvRating)
         if (!hasSession()) {
-            setStatusBanner("TV rating preference saved locally ($tvRating).", isError = false)
+            setStatusBanner(strings.get(R.string.settings_msg_tv_rating_saved_locally, tvRating), isError = false)
             return
         }
         val rawValue = TvRatingOptions.firstOrNull { it.first == tvRating }?.second ?: TVRating.PG_12.rawValue
@@ -815,7 +818,7 @@ class SettingsViewModel(
                 is Result.Success -> _state.update {
                     it.copy(
                         isSavingPreferences = false,
-                        statusBannerMessage = res.data.message.ifBlank { "TV rating updated to $tvRating." },
+                        statusBannerMessage = res.data.message.ifBlank { strings.get(R.string.settings_msg_tv_rating_updated, tvRating) },
                         statusBannerIsError = false,
                     )
                 }
@@ -830,11 +833,20 @@ class SettingsViewModel(
         }
     }
 
+    /** Localized label for a stored rating style key ("Quick Reaction", "Standard", "Detailed Review"). */
+    private fun ratingStyleLabel(style: String): String = strings.get(
+        when {
+            style.contains("Quick", ignoreCase = true) -> R.string.settings_rating_quick
+            style.contains("Detail", ignoreCase = true) -> R.string.settings_rating_detailed
+            else -> R.string.settings_rating_standard
+        }
+    )
+
     fun saveRatingStyleViaKit(style: String = _state.value.selectedRatingStyle) {
         selectRatingStyle(style)
         settingsManager?.setRatingStyle(style)
         if (!hasSession()) {
-            setStatusBanner("Rating style saved locally ($style).", isError = false)
+            setStatusBanner(strings.get(R.string.settings_msg_rating_style_saved_locally, ratingStyleLabel(style)), isError = false)
             return
         }
         val ratingEnum = when {
@@ -848,7 +860,7 @@ class SettingsViewModel(
                 is Result.Success -> _state.update {
                     it.copy(
                         isSavingPreferences = false,
-                        statusBannerMessage = "Rating style updated to $style.",
+                        statusBannerMessage = strings.get(R.string.settings_msg_rating_style_updated, ratingStyleLabel(style)),
                         statusBannerIsError = false,
                     )
                 }
@@ -884,7 +896,7 @@ class SettingsViewModel(
     fun requestPasswordResetEmail() {
         val email = _state.value.emailInput.trim()
         if (email.isBlank()) {
-            setStatusBanner("No account email is available for password reset.", isError = true)
+            setStatusBanner(strings.get(R.string.settings_msg_no_email_for_reset), isError = true)
             return
         }
         viewModelScope.launch {
@@ -893,7 +905,7 @@ class SettingsViewModel(
                 is Result.Success -> _state.update {
                     it.copy(
                         isSendingPasswordReset = false,
-                        statusBannerMessage = "Password reset link sent to $email.",
+                        statusBannerMessage = strings.get(R.string.change_password_reset_sent, email),
                         statusBannerIsError = false,
                     )
                 }
@@ -912,7 +924,7 @@ class SettingsViewModel(
 
     fun onImportFileSelected(fileName: String, xmlBytes: ByteArray) {
         if (xmlBytes.isEmpty()) {
-            setStatusBanner("The selected XML file is empty.", isError = true)
+            setStatusBanner(strings.get(R.string.settings_msg_import_file_empty), isError = true)
             return
         }
         _state.update {
@@ -932,13 +944,13 @@ class SettingsViewModel(
 
     fun runLibraryImportViaKit() {
         if (!hasSession()) {
-            setStatusBanner("Sign in to import a library.", isError = true)
+            setStatusBanner(strings.get(R.string.settings_msg_sign_in_import), isError = true)
             return
         }
         val current = _state.value
         val selectedFile = current.selectedImportFile
         if (selectedFile == null || selectedFile.bytes.isEmpty()) {
-            setStatusBanner("Choose a valid .xml export file before importing.", isError = true)
+            setStatusBanner(strings.get(R.string.settings_msg_import_choose_file), isError = true)
             return
         }
         val libraryKind = when (current.importLibraryKind.lowercase()) {
@@ -969,7 +981,7 @@ class SettingsViewModel(
                         isImportingLibrary = false,
                         selectedImportFile = null,
                         statusBannerMessage = res.data.message?.takeIf { m -> m.isNotBlank() }
-                            ?: "Library import queued successfully.",
+                            ?: strings.get(R.string.settings_msg_import_queued),
                         statusBannerIsError = false,
                     )
                 }
@@ -1004,7 +1016,7 @@ class SettingsViewModel(
                 is Result.Success -> _state.update {
                     it.copy(
                         unblockingUserIds = it.unblockingUserIds - userId,
-                        statusBannerMessage = "Unblocked ${target.attributes.username.ifBlank { "user" }}.",
+                        statusBannerMessage = strings.get(R.string.settings_msg_unblocked, target.attributes.username.ifBlank { "@$userId" }),
                         statusBannerIsError = false,
                     )
                 }
@@ -1032,7 +1044,7 @@ class SettingsViewModel(
     ) {
         val cleanPassword = password.trim()
         if (cleanPassword.isEmpty()) {
-            _state.update { it.copy(dangerActionError = "Please enter your password to confirm.") }
+            _state.update { it.copy(dangerActionError = strings.get(R.string.settings_msg_enter_password_confirm)) }
             return
         }
         clearLibraryViaKit(IdentityCredential.Password(cleanPassword), onSuccess)
@@ -1043,7 +1055,7 @@ class SettingsViewModel(
         onSuccess: (KKLibrary.Kind) -> Unit = {},
     ) {
         if (!hasSession()) {
-            _state.update { it.copy(dangerActionError = "You must be signed in to delete a library.") }
+            _state.update { it.copy(dangerActionError = strings.get(R.string.settings_msg_sign_in_delete_library)) }
             return
         }
         val kindLabel = _state.value.deleteLibraryKind
@@ -1067,7 +1079,7 @@ class SettingsViewModel(
                             isDangerActionLoading = false,
                             dangerActionError = null,
                             pendingOfflineActionsCount = legacyPendingCount + localOutboxPendingCount,
-                            statusBannerMessage = "$kindLabel library permanently cleared.",
+                            statusBannerMessage = strings.get(R.string.settings_msg_library_cleared, kindLabel),
                             statusBannerIsError = false,
                         )
                     }
@@ -1091,7 +1103,7 @@ class SettingsViewModel(
     ) {
         val cleanPassword = password.trim()
         if (cleanPassword.isEmpty()) {
-            _state.update { it.copy(dangerActionError = "Please enter your password to confirm.") }
+            _state.update { it.copy(dangerActionError = strings.get(R.string.settings_msg_enter_password_confirm)) }
             return
         }
         deleteAccountViaKit(IdentityCredential.Password(cleanPassword), onDeleted)
@@ -1102,7 +1114,7 @@ class SettingsViewModel(
         onDeleted: () -> Unit = {},
     ) {
         if (!hasSession()) {
-            _state.update { it.copy(dangerActionError = "You must be signed in to delete your account.") }
+            _state.update { it.copy(dangerActionError = strings.get(R.string.settings_msg_sign_in_delete_account)) }
             return
         }
         viewModelScope.launch {
@@ -1530,7 +1542,7 @@ class SettingsViewModel(
                 bioInput = currentUser?.attributes?.biography.orEmpty(),
                 profileImageUrl = currentUser?.attributes?.profile?.url ?: active?.profileUrl,
                 bannerImageUrl = currentUser?.attributes?.banner?.url,
-                statusBannerMessage = active?.username?.let { name -> "Switched active account to $name." },
+                statusBannerMessage = active?.username?.let { name -> strings.get(R.string.settings_msg_switched_account, name) },
                 statusBannerIsError = false,
             )
         }
@@ -1573,7 +1585,7 @@ class SettingsViewModel(
                         bioInput = restoredUser?.attributes?.biography.orEmpty(),
                         profileImageUrl = restoredUser?.attributes?.profile?.url ?: switched.profileUrl,
                         bannerImageUrl = restoredUser?.attributes?.banner?.url,
-                        statusBannerMessage = "Removed account and switched to ${switched.username}.",
+                        statusBannerMessage = strings.get(R.string.settings_msg_removed_and_switched, switched.username),
                         statusBannerIsError = false,
                     )
                 }
@@ -1583,7 +1595,7 @@ class SettingsViewModel(
                     it.copy(
                         savedAccounts = manager.getAllAccounts(),
                         activeAccountId = manager.activeAccount.value?.id,
-                        statusBannerMessage = "Saved account removed from this device.",
+                        statusBannerMessage = strings.get(R.string.settings_msg_account_removed),
                         statusBannerIsError = false,
                     )
                 }

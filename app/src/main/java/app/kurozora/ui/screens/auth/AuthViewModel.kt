@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.auth
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import android.content.Context
 import android.os.Build
 import androidx.lifecycle.ViewModel
@@ -32,6 +34,7 @@ class AuthViewModel(
     private val kurozoraKit: KurozoraKit,
     private val accountManager: AccountManager? = null,
     private val passkeyClient: PasskeyCredentialClient = AndroidPasskeyCredentialClient(),
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     val isPasskeySupported: Boolean
         get() = passkeyClient.isSupported
@@ -128,7 +131,7 @@ class AuthViewModel(
         if (email.isBlank() || password.isBlank()) {
             _state.update {
                 it.copy(
-                    errorMessage = "Please enter both your email address and password.",
+                    errorMessage = strings.get(R.string.auth_error_email_password_required),
                     errorType = null,
                 )
             }
@@ -281,7 +284,7 @@ class AuthViewModel(
                             it.copy(
                                 isLoading = false,
                                 twoFactorChallenge = null,
-                                errorMessage = "Unexpected authentication response. Please sign in again.",
+                                errorMessage = strings.get(R.string.auth_error_unexpected_response),
                                 errorType = TwoFactorErrorType.UNEXPECTED_RESPONSE,
                                 statusMessage = null,
                             )
@@ -337,7 +340,7 @@ class AuthViewModel(
         if (username.isBlank() || email.isBlank() || password.isBlank()) {
             _state.update {
                 it.copy(
-                    errorMessage = "Please complete username, email, and password.",
+                    errorMessage = strings.get(R.string.auth_error_signup_fields_required),
                     errorType = null,
                 )
             }
@@ -347,14 +350,14 @@ class AuthViewModel(
         if (!policy.isValid) {
             _state.update {
                 it.copy(
-                    errorMessage = "Password must be 5–255 characters and include an uppercase letter, a number, and a special character.",
+                    errorMessage = strings.get(R.string.auth_error_password_policy),
                     errorType = null,
                 )
             }
             return
         }
         if (confirmPassword.isBlank() || password != confirmPassword) {
-            _state.update { it.copy(errorMessage = "Passwords do not match.", errorType = null) }
+            _state.update { it.copy(errorMessage = strings.get(R.string.change_password_mismatch), errorType = null) }
             return
         }
 
@@ -399,7 +402,7 @@ class AuthViewModel(
                             _state.update {
                                 it.copy(
                                     isLoading = false,
-                                    statusMessage = "Account created! Please sign in with your new credentials.",
+                                    statusMessage = strings.get(R.string.auth_status_account_created),
                                     errorMessage = null,
                                 )
                             }
@@ -424,7 +427,7 @@ class AuthViewModel(
         onAuthenticated: (User, String) -> Unit,
     ) {
         if (!passkeyClient.isSupported) {
-            _state.update { it.copy(errorMessage = "Passkeys aren’t supported on this device.", errorType = null) }
+            _state.update { it.copy(errorMessage = strings.get(R.string.passkey_unsupported_error), errorType = null) }
             return
         }
         if (_state.value.isLoading) return
@@ -443,7 +446,7 @@ class AuthViewModel(
             val requestJson = (optionsRes as Result.Success).data.data.firstOrNull()?.rawRequestJson
             if (requestJson.isNullOrBlank()) {
                 _state.update {
-                    it.copy(isLoading = false, errorMessage = "Passkey sign-in options were unavailable.")
+                    it.copy(isLoading = false, errorMessage = strings.get(R.string.auth_error_passkey_signin_options))
                 }
                 return@launch
             }
@@ -493,19 +496,19 @@ class AuthViewModel(
                 }
                 PasskeyClientResult.NoCredentialsAvailable -> {
                     _state.update {
-                        it.copy(isLoading = false, errorMessage = "No passkeys found on this device.")
+                        it.copy(isLoading = false, errorMessage = strings.get(R.string.passkey_none_found_error))
                     }
                 }
                 PasskeyClientResult.Unsupported -> {
                     _state.update {
-                        it.copy(isLoading = false, errorMessage = "Passkeys aren’t supported on this device.")
+                        it.copy(isLoading = false, errorMessage = strings.get(R.string.passkey_unsupported_error))
                     }
                 }
                 is PasskeyClientResult.Error -> {
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = clientResult.message.ifBlank { "Passkey sign-in failed." },
+                            errorMessage = clientResult.message.ifBlank { strings.get(R.string.auth_error_passkey_signin_failed) },
                         )
                     }
                 }
@@ -519,7 +522,7 @@ class AuthViewModel(
         onAuthenticated: (User, String) -> Unit,
     ) {
         if (!passkeyClient.isSupported) {
-            _state.update { it.copy(errorMessage = "Passkeys aren’t supported on this device.", errorType = null) }
+            _state.update { it.copy(errorMessage = strings.get(R.string.passkey_unsupported_error), errorType = null) }
             return
         }
         val current = _state.value
@@ -528,12 +531,12 @@ class AuthViewModel(
         val email = current.email.trim()
         if (!EditProfileValidator.isValidUsername(username)) {
             _state.update {
-                it.copy(errorMessage = "Username must be 3–30 characters using only letters, numbers, hyphens, or underscores.")
+                it.copy(errorMessage = strings.get(R.string.auth_error_username_invalid))
             }
             return
         }
         if (email.isBlank() || !email.contains("@")) {
-            _state.update { it.copy(errorMessage = "Please enter a valid email address.") }
+            _state.update { it.copy(errorMessage = strings.get(R.string.personal_info_email_invalid)) }
             return
         }
 
@@ -560,7 +563,7 @@ class AuthViewModel(
             val requestJson = (optionsRes as Result.Success).data.data.firstOrNull()?.rawRequestJson
             if (requestJson.isNullOrBlank()) {
                 _state.update {
-                    it.copy(isLoading = false, errorMessage = "Passkey sign-up options were unavailable.")
+                    it.copy(isLoading = false, errorMessage = strings.get(R.string.auth_error_passkey_signup_options))
                 }
                 return@launch
             }
@@ -605,19 +608,19 @@ class AuthViewModel(
                 }
                 PasskeyClientResult.Unsupported -> {
                     _state.update {
-                        it.copy(isLoading = false, errorMessage = "Passkeys aren’t supported on this device.")
+                        it.copy(isLoading = false, errorMessage = strings.get(R.string.passkey_unsupported_error))
                     }
                 }
                 PasskeyClientResult.NoCredentialsAvailable -> {
                     _state.update {
-                        it.copy(isLoading = false, errorMessage = "No passkey provider available on this device.")
+                        it.copy(isLoading = false, errorMessage = strings.get(R.string.passkey_no_provider_error))
                     }
                 }
                 is PasskeyClientResult.Error -> {
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = clientResult.message.ifBlank { "Could not create passkey." },
+                            errorMessage = clientResult.message.ifBlank { strings.get(R.string.passkey_create_failed_error) },
                         )
                     }
                 }
@@ -628,7 +631,7 @@ class AuthViewModel(
     fun resetPassword() {
         val email = _state.value.email.trim()
         if (email.isBlank()) {
-            _state.update { it.copy(errorMessage = "Please enter your email address.", errorType = null) }
+            _state.update { it.copy(errorMessage = strings.get(R.string.auth_error_email_required), errorType = null) }
             return
         }
         viewModelScope.launch {
@@ -638,7 +641,7 @@ class AuthViewModel(
                     _state.update {
                         it.copy(
                             isLoading = false,
-                            statusMessage = "Password reset link sent to $email.",
+                            statusMessage = strings.get(R.string.change_password_reset_sent, email),
                         )
                     }
                 }

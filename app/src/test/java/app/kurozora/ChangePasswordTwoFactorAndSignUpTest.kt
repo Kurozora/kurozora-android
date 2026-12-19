@@ -1,5 +1,7 @@
 package app.kurozora
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
@@ -129,7 +131,7 @@ class ChangePasswordTwoFactorAndSignUpTest {
         vm.updatePassword("Valid1!")
         vm.updateConfirmPassword("")
         vm.signUp { _, _ -> }
-        assertEquals("Passwords do not match.", vm.state.value.errorMessage)
+        assertEquals(AppStrings.ResourceIds.get(R.string.change_password_mismatch), vm.state.value.errorMessage)
 
         // Valid signup -> POST /users -> auto POST /users/signin -> authenticated!
         vm.updateConfirmPassword("Valid1!")

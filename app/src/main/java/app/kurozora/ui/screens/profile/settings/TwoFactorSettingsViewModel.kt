@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.profile.settings
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.settings.AccountManager
@@ -45,6 +47,7 @@ data class TwoFactorSettingsState(
 class TwoFactorSettingsViewModel(
     private val kurozoraKit: KurozoraKit,
     private val accountManager: AccountManager? = null,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
 
     val kit: KurozoraKit
@@ -132,7 +135,7 @@ class TwoFactorSettingsViewModel(
                         _state.update {
                             it.copy(
                                 isMutating = false,
-                                identityErrorMessage = "Unexpected two-factor setup response.",
+                                identityErrorMessage = strings.get(R.string.two_factor_error_unexpected_setup),
                             )
                         }
                     }

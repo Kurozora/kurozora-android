@@ -160,7 +160,7 @@ fun SettingsScreen(
                     )
                 }
                 UriPayloadReadResult.Error -> {
-                    viewModel.setStatusBanner("Could not read the selected file.", isError = true)
+                    viewModel.setStatusBanner(resources.getString(R.string.settings_msg_file_read_failed), isError = true)
                 }
             }
         }

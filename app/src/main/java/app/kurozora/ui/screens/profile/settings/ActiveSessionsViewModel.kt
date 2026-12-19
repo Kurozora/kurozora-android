@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.profile.settings
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.settings.AccountManager
@@ -31,6 +33,7 @@ import kurozorakit.shared.Result
 class ActiveSessionsViewModel(
     private val kurozoraKit: KurozoraKit,
     private val accountManager: AccountManager? = null,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ActiveSessionsState())
     val state: StateFlow<ActiveSessionsState> = _state.asStateFlow()
@@ -287,7 +290,7 @@ class ActiveSessionsViewModel(
             _state.update {
                 it.copy(
                     confirmDeleteSession = null,
-                    actionError = "Use Sign Out from the menu to end your current device session."
+                    actionError = strings.get(R.string.sessions_error_current_device)
                 )
             }
             return
@@ -312,7 +315,7 @@ class ActiveSessionsViewModel(
                     _state.update {
                         it.copy(
                             isMutating = false,
-                            statusMessage = "Session signed out.",
+                            statusMessage = strings.get(R.string.sessions_status_signed_out),
                             actionError = null,
                         )
                     }
@@ -363,7 +366,7 @@ class ActiveSessionsViewModel(
                 _state.update {
                     it.copy(
                         isMutating = false,
-                        statusMessage = "Selected sessions signed out.",
+                        statusMessage = strings.get(R.string.sessions_status_selected_signed_out),
                         actionError = null,
                     )
                 }
@@ -431,7 +434,7 @@ class ActiveSessionsViewModel(
                 _state.update {
                     it.copy(
                         isMutating = false,
-                        statusMessage = "All other sessions have been signed out.",
+                        statusMessage = strings.get(R.string.sessions_status_all_others_signed_out),
                         actionError = null,
                     )
                 }
@@ -488,7 +491,7 @@ class ActiveSessionsViewModel(
                 _state.update {
                     it.copy(
                         isMutating = false,
-                        statusMessage = "All other sessions have been signed out.",
+                        statusMessage = strings.get(R.string.sessions_status_all_others_signed_out),
                         actionError = null,
                     )
                 }

@@ -29,6 +29,7 @@ import app.kurozora.ui.state.KurozoraAppState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kurozorakit.api.IdentityCredential
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.ContributionEntryKind
 import kurozorakit.data.enums.EditableFieldKind
@@ -309,7 +310,7 @@ class UserContributionSystemTest {
         lockVm.load(ContributionEntryKind.SHOW, "1")
         awaitUntil { lockVm.state.value.lockableFields.isNotEmpty() }
         var lockedOk = false
-        lockVm.lockField(null, blocksImporters = true, blocksContributors = true, reason = "Freeze", password = "pw") {
+        lockVm.lockField(null, blocksImporters = true, blocksContributors = true, reason = "Freeze", identity = IdentityCredential.Passkey("{}")) {
             lockedOk = true
         }
         awaitUntil { lockedOk && !lockVm.state.value.isLoading }
@@ -355,7 +356,7 @@ class UserContributionSystemTest {
         awaitUntil { mergeVm.state.value.mergePlan != null && mergeVm.state.value.mergePlan!!.blockers.isEmpty() }
         assertTrue(mergeVm.state.value.mergePlan!!.blockers.isEmpty())
         mergeVm.updateNote("Duplicate entry")
-        mergeVm.submitWithPassword("pw")
+        mergeVm.submit(IdentityCredential.Password("pw"))
         awaitUntil { mergeVm.state.value.completed }
         assertTrue(mergeVm.state.value.completed)
 

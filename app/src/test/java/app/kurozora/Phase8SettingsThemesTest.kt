@@ -1,12 +1,14 @@
 package app.kurozora
 
 import androidx.compose.ui.graphics.Color
+import app.kurozora.core.i18n.AppStrings
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.ui.R
 import app.kurozora.ui.model.UiCatalogData
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
 import app.kurozora.ui.screens.welcome.LegalTextBlock
@@ -150,7 +152,7 @@ class Phase8SettingsThemesTest {
         vm.runLibraryImportViaKit()
         assertEquals(0, importCalls.get())
         assertTrue(vm.state.value.statusBannerIsError)
-        assertTrue(vm.state.value.statusBannerMessage.orEmpty().contains("xml", ignoreCase = true))
+        assertEquals(AppStrings.ResourceIds.get(R.string.settings_msg_import_choose_file), vm.state.value.statusBannerMessage)
 
         // Provide real user-picked XML bytes -> must forward real content
         val customXml = "<myanimelist><anime><series_title>Fullmetal Alchemist: Brotherhood</series_title></anime></myanimelist>"

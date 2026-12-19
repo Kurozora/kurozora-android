@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -88,6 +89,7 @@ fun AuthScreen(
     }
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val colors = LocalKurozoraColors.current
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
@@ -574,7 +576,10 @@ fun AuthScreen(
             onNavigate = { appState.navigate(it) },
             onExternalLink = { title, url ->
                 if (!ExternalLinkUtils.openExternalUrl(context, url)) {
-                    appState.presentAlert("Unable to Open $title", "No app was found to open:\n$url")
+                    appState.presentAlert(
+                        resources.getString(R.string.external_link_open_failed_title, title),
+                        resources.getString(R.string.external_link_open_failed_message, url),
+                    )
                 }
             },
         )

@@ -106,12 +106,12 @@ class PhaseN4MihonSettingsTest {
         assertEquals(SettingsCategory.ABOUT, privacyMatch!!.category)
         assertEquals("About > Legal", privacyMatch.breadcrumb)
 
-        // "xml" -> Library > Import & Reminders
+        // "xml" -> Library > Manage Library
         val xmlHits = filterSettingsSearch(authIndex, "xml")
         val xmlMatch = xmlHits.firstOrNull { it.key == SettingsPrefKeys.LIBRARY_IMPORT_XML }
         assertNotNull("Expected XML library import match", xmlMatch)
         assertEquals(SettingsCategory.LIBRARY, xmlMatch!!.category)
-        assertEquals("Library > Import & Reminders", xmlMatch.breadcrumb)
+        assertEquals("Library > Manage Library", xmlMatch.breadcrumb)
 
         // Guest index still covers all 10 categories cleanly with Guest Sign In under Account
         val guestIndex = buildSettingsSearchIndex(isAuthenticated = false)

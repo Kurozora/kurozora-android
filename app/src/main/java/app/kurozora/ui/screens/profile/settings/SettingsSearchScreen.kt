@@ -272,16 +272,6 @@ fun buildSettingsSearchIndex(
         )
         add(
             SettingsSearchResult(
-                key = SettingsPrefKeys.ACCOUNT_DELETE_LIBRARY,
-                title = "Delete Library",
-                subtitle = "Permanently clear tracked Anime, Manga, or Games library",
-                category = SettingsCategory.ACCOUNT,
-                groupTitle = "Session & Danger Zone",
-                keywords = listOf("clear library", "delete library", "erase", "danger"),
-            )
-        )
-        add(
-            SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_DELETE_ACCOUNT,
                 title = "Delete Account",
                 subtitle = "Permanently delete your Kurozora account and all data",
@@ -431,8 +421,18 @@ fun buildSettingsSearchIndex(
             title = "Import Library (MAL / Kitsu XML)",
             subtitle = "Import an XML export file from MyAnimeList or Kitsu",
             category = SettingsCategory.LIBRARY,
-            groupTitle = "Import & Reminders",
+            groupTitle = "Manage Library",
             keywords = listOf("xml", "import", "mal", "myanimelist", "kitsu", "migrate"),
+        )
+    )
+    add(
+        SettingsSearchResult(
+            key = SettingsPrefKeys.LIBRARY_DELETE_LIBRARY,
+            title = "Delete Library",
+            subtitle = "Permanently clear tracked Anime, Manga, or Games library",
+            category = SettingsCategory.LIBRARY,
+            groupTitle = "Manage Library",
+            keywords = listOf("clear library", "delete library", "erase", "danger"),
         )
     )
     add(
@@ -441,7 +441,7 @@ fun buildSettingsSearchIndex(
             title = "Export Reminders Calendar (.ics)",
             subtitle = "Download your episode reminders as an iCalendar .ics file",
             category = SettingsCategory.LIBRARY,
-            groupTitle = "Import & Reminders",
+            groupTitle = "Reminders",
             keywords = listOf("ics", "ical", "calendar", "export", "reminders"),
         )
     )

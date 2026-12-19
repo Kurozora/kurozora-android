@@ -253,7 +253,7 @@ class PhaseV3NavLibrarySearchLogoutTest {
         val settingsSubText = File(javaRoot(), "app/kurozora/ui/screens/profile/settings/SettingsSubScreens.kt").readText()
         val accountSignOutSection = settingsSubText
             .substringAfter("key = SettingsPrefKeys.ACCOUNT_SIGN_OUT,")
-            .substringBefore("key = SettingsPrefKeys.ACCOUNT_DELETE_LIBRARY,")
+            .substringBefore("key = SettingsPrefKeys.ACCOUNT_DELETE_ACCOUNT,")
         assertTrue(
             "Settings ACCOUNT_SIGN_OUT must call requestSignOut()",
             accountSignOutSection.contains("appState.requestSignOut()")
