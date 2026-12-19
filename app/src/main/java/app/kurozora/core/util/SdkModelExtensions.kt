@@ -46,9 +46,16 @@ import kurozorakit.data.models.video.Video
 import java.text.NumberFormat
 import java.time.Instant as JavaInstant
 import java.time.LocalDate as JavaLocalDate
+import java.time.Month
+import java.time.MonthDay
+import java.time.Year
+import java.time.YearMonth
+import java.time.chrono.IsoChronology
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
 import java.time.format.FormatStyle
+import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.datetime.Instant as KxInstant
 import kotlinx.datetime.LocalDate as KxLocalDate
@@ -135,6 +142,93 @@ fun formatDisplayDate(instant: KxInstant?, locale: Locale = Locale.getDefault())
             .toLocalDate()
             .format(displayDateFormatter(locale))
     }.getOrNull()
+}
+
+private fun partialPersonDateFormatter(locale: Locale, omittedField: Char): DateTimeFormatter? {
+    val localizedPattern = runCatching {
+        DateTimeFormatterBuilder.getLocalizedDateTimePattern(
+            FormatStyle.MEDIUM,
+            null,
+            IsoChronology.INSTANCE,
+            locale,
+        )
+    }.getOrNull() ?: return null
+    val tokens = Regex("'(?:''|[^'])*'|[A-Za-z]+|[^A-Za-z]+")
+        .findAll(localizedPattern)
+        .map { it.value }
+        .toMutableList()
+    val targetIndex = tokens.indexOfFirst { token ->
+        token.isNotEmpty() && token.all { symbol ->
+            when (omittedField) {
+                'y' -> symbol in "yYuUr"
+                'd' -> symbol in "dDFg"
+                else -> false
+            }
+        }
+    }
+    if (targetIndex < 0) return null
+
+    fun isDateField(token: String): Boolean =
+        token.isNotEmpty() && token.all { it in "GyYuUrQqMLlwWdDFgEec" }
+
+    val nextFieldIndex = (targetIndex + 1 until tokens.size).firstOrNull { isDateField(tokens[it]) }
+    if (nextFieldIndex != null) {
+        tokens.subList(targetIndex, nextFieldIndex).clear()
+    } else {
+        val previousFieldIndex = (targetIndex - 1 downTo 0).firstOrNull { isDateField(tokens[it]) }
+        if (previousFieldIndex == null) return null
+        val trailingLiteralHasLetters = tokens
+            .subList(targetIndex + 1, tokens.size)
+            .any { token -> token.any(Char::isLetter) }
+        if (trailingLiteralHasLetters) {
+            tokens.subList(targetIndex, tokens.size).clear()
+        } else {
+            tokens.subList(previousFieldIndex + 1, tokens.size).clear()
+        }
+    }
+
+    return runCatching { DateTimeFormatter.ofPattern(tokens.joinToString(""), locale) }.getOrNull()
+}
+
+/** Formats the available birth/deceased date components without inventing missing calendar values. */
+fun formatPersonDateParts(
+    year: Int?,
+    month: Int?,
+    day: Int?,
+    legacyDate: KxInstant? = null,
+    locale: Locale = Locale.getDefault(),
+): String? {
+    if (year == null && month == null && day == null) return formatDisplayDate(legacyDate, locale)
+    if (day != null && month == null) return null
+    if (year != null && month == null) {
+        if (day != null) return null
+        return runCatching {
+            Year.of(year).format(DateTimeFormatter.ofPattern("u", locale))
+        }.getOrNull()
+    }
+
+    val monthValue = month ?: return null
+    val monthOfYear = runCatching { Month.of(monthValue) }.getOrNull() ?: return null
+    if (day != null) {
+        val maxDay = monthOfYear.length(year?.let { Year.isLeap(it.toLong()) } ?: true)
+        if (day !in 1..maxDay) return null
+        if (year != null) {
+            return runCatching {
+                JavaLocalDate.of(year, monthValue, day).format(displayDateFormatter(locale))
+            }.getOrNull()
+        }
+        val formatter = partialPersonDateFormatter(locale, omittedField = 'y')
+            ?: DateTimeFormatter.ofPattern("MMM d", locale)
+        return runCatching { MonthDay.of(monthValue, day).format(formatter) }.getOrNull()
+    }
+
+    if (year != null) {
+        val formatter = partialPersonDateFormatter(locale, omittedField = 'd')
+            ?: DateTimeFormatter.ofPattern("MMM u", locale)
+        return runCatching { YearMonth.of(year, monthValue).format(formatter) }.getOrNull()
+    }
+
+    return monthOfYear.getDisplayName(TextStyle.FULL_STANDALONE, locale).takeIf { it.isNotBlank() }
 }
 
 fun formatDisplayDate(date: KxLocalDate?, locale: Locale = Locale.getDefault()): String? {

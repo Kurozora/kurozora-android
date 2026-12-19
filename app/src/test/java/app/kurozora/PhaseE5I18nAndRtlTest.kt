@@ -6,17 +6,20 @@ import app.kurozora.core.settings.SettingsManager
 import app.kurozora.core.util.formatByteSize
 import app.kurozora.core.util.formatDisplayDate
 import app.kurozora.core.util.formatNumber
+import app.kurozora.core.util.formatPersonDateParts
 import app.kurozora.core.util.isolateLtr
 import app.kurozora.ui.components.UserBadgeType
 import app.kurozora.ui.components.resolveUserBadges
 import app.kurozora.ui.screens.schedule.ScheduleViewModel
 import app.kurozora.ui.state.KurozoraAppState
+import kotlinx.datetime.Instant as KxInstant
 import kotlinx.datetime.LocalDate as KxLocalDate
 import kurozorakit.data.models.user.User
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
@@ -267,6 +270,47 @@ class PhaseE5I18nAndRtlTest {
     // -------------------------------------------------------------------------
     // 3. Dynamic Locale-Aware Formatters & LTR Isolation Helper
     // -------------------------------------------------------------------------
+
+    @Test
+    fun personDateParts_formatPartialDatesAndFallbackAcrossSupportedLocales() {
+        val legacyDate = KxInstant.parse("2025-06-05T00:00:00Z")
+        assertEquals("Jun 5, 2025", formatPersonDateParts(2025, 6, 5, locale = Locale.US))
+        assertEquals("Jun 2025", formatPersonDateParts(2025, 6, null, locale = Locale.US))
+        assertEquals("2025", formatPersonDateParts(2025, null, null, locale = Locale.US))
+        assertEquals("Jun 5", formatPersonDateParts(null, 6, 5, locale = Locale.US))
+        assertEquals("June", formatPersonDateParts(null, 6, null, locale = Locale.US))
+
+        val locales = listOf(
+            Locale.US,
+            Locale.forLanguageTag("tr"),
+            Locale.JAPAN,
+            Locale.forLanguageTag("es"),
+            Locale.GERMANY,
+            Locale.FRANCE,
+            Locale.forLanguageTag("ar"),
+        )
+        locales.forEach { locale ->
+            assertNotNull(formatPersonDateParts(2025, 6, 5, locale = locale))
+            assertNotNull(formatPersonDateParts(2025, 6, null, locale = locale))
+            assertNotNull(formatPersonDateParts(2025, null, null, locale = locale))
+            assertNotNull(formatPersonDateParts(null, 6, 5, locale = locale))
+            assertNotNull(formatPersonDateParts(null, 6, null, locale = locale))
+        }
+
+        assertEquals(formatDisplayDate(legacyDate, Locale.US), formatPersonDateParts(null, null, null, legacyDate, Locale.US))
+        assertEquals("2025", formatPersonDateParts(2025, null, null, legacyDate, Locale.US))
+    }
+
+    @Test
+    fun personDateParts_rejectInvalidOrDayOnlyInputsWithoutInventingDates() {
+        assertNull(formatPersonDateParts(null, null, 5, locale = Locale.US))
+        assertNull(formatPersonDateParts(2025, null, 5, locale = Locale.US))
+        assertNull(formatPersonDateParts(2025, 13, null, locale = Locale.US))
+        assertNull(formatPersonDateParts(null, 0, 5, locale = Locale.US))
+        assertNull(formatPersonDateParts(null, 4, 31, locale = Locale.US))
+        assertNull(formatPersonDateParts(2025, 2, 29, locale = Locale.US))
+        assertNotNull(formatPersonDateParts(null, 2, 29, locale = Locale.US))
+    }
 
     @Test
     fun dynamicFormatters_adaptToActiveLocaleWithoutMutatingDefaultLocale() {

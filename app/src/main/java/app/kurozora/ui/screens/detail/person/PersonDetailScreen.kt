@@ -35,7 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.util.currentAppLocale
-import app.kurozora.core.util.formatDisplayDate
+import app.kurozora.core.util.formatPersonDateParts
 import app.kurozora.core.util.formatNumber
 import app.kurozora.core.util.isolateLtr
 import app.kurozora.core.util.parseHexColor
@@ -97,8 +97,20 @@ fun PersonDetailScreen(
     val attrs = person.attributes
     val avatarColor = parseHexColor(attrs.profile?.backgroundColor, Color(0xFF7C3AED))
     val imageUrl = attrs.profile.usableImageUrl()
-    val birthDate = formatDisplayDate(attrs.birthdate, locale)
-    val deceasedDate = formatDisplayDate(attrs.deceasedDate, locale)
+    val birthDate = formatPersonDateParts(
+        year = attrs.birthYear,
+        month = attrs.birthMonth,
+        day = attrs.birthDay,
+        legacyDate = attrs.birthdate,
+        locale = locale,
+    )
+    val deceasedDate = formatPersonDateParts(
+        year = attrs.deceasedYear,
+        month = attrs.deceasedMonth,
+        day = attrs.deceasedDay,
+        legacyDate = attrs.deceasedDate,
+        locale = locale,
+    )
     val score = attrs.stats?.ratingAverage ?: 0.0
     val ratingCount = attrs.stats?.ratingCount?.toInt() ?: 0
     val reviewsCount = state.reviews.size + appState.getSubmittedReviewsFor("person", person.id).size
