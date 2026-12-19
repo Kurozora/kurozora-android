@@ -132,32 +132,72 @@ fun buildSettingsSearchIndex(
         )
         add(
             SettingsSearchResult(
-                key = SettingsPrefKeys.ACCOUNT_USERNAME_EMAIL,
-                title = "Username & Email",
-                subtitle = "View account identity or manage email on Kurozora Web",
+                key = SettingsPrefKeys.ACCOUNT_EMAIL_VERIFICATION,
+                title = "Confirm Your Email Address",
+                subtitle = "Verify your email address or resend the verification link",
                 category = SettingsCategory.ACCOUNT,
                 groupTitle = "Account & Security",
-                keywords = listOf("email", "username", "handle", "web"),
+                keywords = listOf("verify", "email", "confirm", "resend", "verification"),
+            )
+        )
+        add(
+            SettingsSearchResult(
+                key = SettingsPrefKeys.ACCOUNT_USERNAME_EMAIL,
+                title = "Personal Information",
+                subtitle = "Update your @username, email address, and verification status",
+                category = SettingsCategory.ACCOUNT,
+                groupTitle = "Account & Security",
+                keywords = listOf("email", "username", "handle", "personal info", "pending email"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_PASSWORD_RESET,
-                title = "Send Password Reset Email",
-                subtitle = "Send a secure password reset link to your registered email",
+                title = "Change Password",
+                subtitle = "Update your password or send a password reset link",
                 category = SettingsCategory.ACCOUNT,
                 groupTitle = "Account & Security",
-                keywords = listOf("password", "reset", "security", "forgot"),
+                keywords = listOf("password", "change password", "reset", "security", "forgot"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_2FA,
                 title = "Two-Factor Authentication",
-                subtitle = "Configure 2FA security on Kurozora Web",
+                subtitle = "Set up an authenticator app and manage recovery codes",
                 category = SettingsCategory.ACCOUNT,
                 groupTitle = "Account & Security",
-                keywords = listOf("2fa", "mfa", "totp", "security", "two factor"),
+                keywords = listOf("2fa", "mfa", "totp", "security", "two factor", "recovery codes", "authenticator"),
+            )
+        )
+        add(
+            SettingsSearchResult(
+                key = SettingsPrefKeys.ACCOUNT_PASSKEYS,
+                title = "Passkeys",
+                subtitle = "Manage passwordless passkeys for sign-in and identity confirmation",
+                category = SettingsCategory.ACCOUNT,
+                groupTitle = "Account & Security",
+                keywords = listOf("passkey", "passkeys", "webauthn", "fido", "biometric", "passwordless"),
+            )
+        )
+        add(
+            SettingsSearchResult(
+                key = SettingsPrefKeys.ACCOUNT_APP_LOCK,
+                title = "App Lock",
+                subtitle = "Require fingerprint, face unlock, or screen lock to open Kurozora",
+                category = SettingsCategory.ACCOUNT,
+                groupTitle = "Account & Security",
+                keywords = listOf("app lock", "biometric", "fingerprint", "face", "pin", "privacy", "security"),
+            )
+        )
+        add(
+            SettingsSearchResult(
+                key = SettingsPrefKeys.ACCOUNT_APP_LOCK_TIMEOUT,
+                title = "Auto-Lock Timer",
+                subtitle = "Choose how soon App Lock engages after leaving the app",
+                category = SettingsCategory.ACCOUNT,
+                groupTitle = "Account & Security",
+                keywords = listOf("app lock", "timeout", "timer", "auto lock", "immediately"),
             )
         )
         add(

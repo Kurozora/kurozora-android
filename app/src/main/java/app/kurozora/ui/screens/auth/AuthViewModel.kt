@@ -1,9 +1,16 @@
 package app.kurozora.ui.screens.auth
 
+import android.content.Context
+import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.kurozora.core.auth.AndroidPasskeyCredentialClient
+import app.kurozora.core.auth.PasskeyClientResult
+import app.kurozora.core.auth.PasskeyCredentialClient
 import app.kurozora.core.settings.AccountManager
+import app.kurozora.core.util.PasswordPolicyValidator
 import app.kurozora.ui.components.ErrorMessageProvider
+import app.kurozora.ui.screens.profile.edit.EditProfileValidator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +31,11 @@ import kurozorakit.shared.Result
 class AuthViewModel(
     private val kurozoraKit: KurozoraKit,
     private val accountManager: AccountManager? = null,
+    private val passkeyClient: PasskeyCredentialClient = AndroidPasskeyCredentialClient(),
 ) : ViewModel() {
+    val isPasskeySupported: Boolean
+        get() = passkeyClient.isSupported
+
     private val _state = MutableStateFlow(AuthState())
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
@@ -52,6 +63,8 @@ class AuthViewModel(
     fun updateEmail(value: String) = _state.update { it.copy(email = value, errorMessage = null, errorType = null) }
     fun updatePassword(value: String) = _state.update { it.copy(password = value, errorMessage = null, errorType = null) }
     fun updateConfirmPassword(value: String) = _state.update { it.copy(confirmPassword = value, errorMessage = null, errorType = null) }
+    fun updateProfileImage(bytes: ByteArray?, fileName: String?) =
+        _state.update { it.copy(profileImageBytes = bytes, profileImageFileName = fileName, errorMessage = null) }
 
     fun updateTwoFactorInput(value: String) {
         _state.update { current ->
@@ -311,9 +324,15 @@ class AuthViewModel(
 
     fun signUp(onAuthenticated: (User, String) -> Unit) {
         val current = _state.value
-        val username = current.username.trim().ifBlank { if (isMockMode) "kurozora_fan" else "" }
-        val email = current.email.trim().ifBlank { if (isMockMode) "newuser@kurozora.app" else "" }
-        val password = current.password.ifBlank { if (isMockMode) "password123" else "" }
+        val useMockDefaults = isMockMode &&
+            current.username.isBlank() &&
+            current.email.isBlank() &&
+            current.password.isBlank() &&
+            current.confirmPassword.isBlank()
+        val username = if (useMockDefaults) "kurozora_fan" else current.username.trim()
+        val email = if (useMockDefaults) "newuser@kurozora.app" else current.email.trim()
+        val password = if (useMockDefaults) "KuroPass1!" else current.password
+        val confirmPassword = if (useMockDefaults) "KuroPass1!" else current.confirmPassword
 
         if (username.isBlank() || email.isBlank() || password.isBlank()) {
             _state.update {
@@ -324,21 +343,67 @@ class AuthViewModel(
             }
             return
         }
-        if (current.confirmPassword.isNotBlank() && current.password != current.confirmPassword) {
+        val policy = PasswordPolicyValidator.evaluate(password)
+        if (!policy.isValid) {
+            _state.update {
+                it.copy(
+                    errorMessage = "Password must be 5–255 characters and include an uppercase letter, a number, and a special character.",
+                    errorType = null,
+                )
+            }
+            return
+        }
+        if (confirmPassword.isBlank() || password != confirmPassword) {
             _state.update { it.copy(errorMessage = "Passwords do not match.", errorType = null) }
             return
         }
 
+        val avatarBytes = current.profileImageBytes
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, errorMessage = null, errorType = null) }
-            when (val result = kurozoraKit.auth().signUp(username, email, password)) {
+            _state.update { it.copy(isLoading = true, errorMessage = null, errorType = null, statusMessage = null) }
+            when (val result = kurozoraKit.auth().registerAccount(username, email, password, avatarBytes)) {
                 is Result.Success -> {
-                    val user = result.data.data.firstOrNull()
-                    val token = result.data.authenticationToken
-                    _state.update { it.copy(isLoading = false) }
-                    if (user != null) {
-                        accountManager?.updateCurrentUser(user, token)
-                        onAuthenticated(user, token)
+                    // `POST /v1/users` creates the account without returning a token — immediately follow with `signIn(email, password)`.
+                    when (val signInRes = kurozoraKit.auth().signIn(email, password)) {
+                        is Result.Success -> {
+                            when (val signInResult = signInRes.data) {
+                                is SignInResult.SignedIn -> {
+                                    val user = signInResult.response.data.firstOrNull()
+                                    val token = signInResult.response.authenticationToken
+                                    _state.update {
+                                        it.copy(
+                                            isLoading = false,
+                                            profileImageBytes = null,
+                                            profileImageFileName = null,
+                                        )
+                                    }
+                                    if (user != null) {
+                                        accountManager?.updateCurrentUser(user, token)
+                                        onAuthenticated(user, token)
+                                    }
+                                }
+                                is SignInResult.RequiresTwoFactor -> {
+                                    _state.update {
+                                        it.copy(
+                                            isLoading = false,
+                                            twoFactorChallenge = TwoFactorChallengeState(
+                                                challengeToken = signInResult.challengeToken,
+                                                inputMode = TwoFactorInputMode.TOTP,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        is Result.Error -> {
+                            _state.update {
+                                it.copy(
+                                    isLoading = false,
+                                    statusMessage = "Account created! Please sign in with your new credentials.",
+                                    errorMessage = null,
+                                )
+                            }
+                        }
                     }
                 }
                 is Result.Error -> {
@@ -347,6 +412,212 @@ class AuthViewModel(
                             isLoading = false,
                             errorMessage = ErrorMessageProvider.getMessage(result.error),
                             errorType = null,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun signInWithPasskey(
+        context: Context,
+        onAuthenticated: (User, String) -> Unit,
+    ) {
+        if (!passkeyClient.isSupported) {
+            _state.update { it.copy(errorMessage = "Passkeys aren’t supported on this device.", errorType = null) }
+            return
+        }
+        if (_state.value.isLoading) return
+        twoFactorJob?.cancel()
+        twoFactorJob = null
+
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, errorMessage = null, errorType = null, statusMessage = null) }
+            val optionsRes = kurozoraKit.auth().getPasskeySignInOptions()
+            if (optionsRes is Result.Error) {
+                _state.update {
+                    it.copy(isLoading = false, errorMessage = ErrorMessageProvider.getMessage(optionsRes.error))
+                }
+                return@launch
+            }
+            val requestJson = (optionsRes as Result.Success).data.data.firstOrNull()?.rawRequestJson
+            if (requestJson.isNullOrBlank()) {
+                _state.update {
+                    it.copy(isLoading = false, errorMessage = "Passkey sign-in options were unavailable.")
+                }
+                return@launch
+            }
+
+            when (val clientResult = passkeyClient.getPasskey(context, requestJson)) {
+                is PasskeyClientResult.Success -> {
+                    when (val result = kurozoraKit.auth().signInWithPasskey(clientResult.responseJson)) {
+                        is Result.Success -> {
+                            when (val signInResult = result.data) {
+                                is SignInResult.SignedIn -> {
+                                    val user = signInResult.response.data.firstOrNull()
+                                    val token = signInResult.response.authenticationToken
+                                    _state.update {
+                                        it.copy(isLoading = false, twoFactorChallenge = null, errorMessage = null)
+                                    }
+                                    if (user != null) {
+                                        accountManager?.updateCurrentUser(user, token)
+                                        onAuthenticated(user, token)
+                                    }
+                                }
+                                is SignInResult.RequiresTwoFactor -> {
+                                    _state.update {
+                                        it.copy(
+                                            isLoading = false,
+                                            twoFactorChallenge = TwoFactorChallengeState(
+                                                challengeToken = signInResult.challengeToken,
+                                                inputMode = TwoFactorInputMode.TOTP,
+                                            ),
+                                            errorMessage = null,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        is Result.Error -> {
+                            _state.update {
+                                it.copy(
+                                    isLoading = false,
+                                    errorMessage = ErrorMessageProvider.getMessage(result.error),
+                                )
+                            }
+                        }
+                    }
+                }
+                PasskeyClientResult.Cancelled -> {
+                    _state.update { it.copy(isLoading = false) }
+                }
+                PasskeyClientResult.NoCredentialsAvailable -> {
+                    _state.update {
+                        it.copy(isLoading = false, errorMessage = "No passkeys found on this device.")
+                    }
+                }
+                PasskeyClientResult.Unsupported -> {
+                    _state.update {
+                        it.copy(isLoading = false, errorMessage = "Passkeys aren’t supported on this device.")
+                    }
+                }
+                is PasskeyClientResult.Error -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = clientResult.message.ifBlank { "Passkey sign-in failed." },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun signUpWithPasskey(
+        context: Context,
+        passkeyName: String? = null,
+        onAuthenticated: (User, String) -> Unit,
+    ) {
+        if (!passkeyClient.isSupported) {
+            _state.update { it.copy(errorMessage = "Passkeys aren’t supported on this device.", errorType = null) }
+            return
+        }
+        val current = _state.value
+        if (current.isLoading) return
+        val username = current.username.removePrefix("@").trim()
+        val email = current.email.trim()
+        if (!EditProfileValidator.isValidUsername(username)) {
+            _state.update {
+                it.copy(errorMessage = "Username must be 3–30 characters using only letters, numbers, hyphens, or underscores.")
+            }
+            return
+        }
+        if (email.isBlank() || !email.contains("@")) {
+            _state.update { it.copy(errorMessage = "Please enter a valid email address.") }
+            return
+        }
+
+        val resolvedName = passkeyName?.trim()?.takeIf { it.isNotBlank() } ?: run {
+            val m = runCatching { Build.MANUFACTURER }.getOrNull().orEmpty().trim()
+            val d = runCatching { Build.MODEL }.getOrNull().orEmpty().trim()
+            when {
+                d.isBlank() -> "Android Device"
+                m.isBlank() || d.startsWith(m, ignoreCase = true) -> d
+                else -> "$m $d"
+            }.replaceFirstChar { it.uppercase() }.take(60)
+        }
+        val avatarBytes = current.profileImageBytes
+
+        viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, errorMessage = null, errorType = null, statusMessage = null) }
+            val optionsRes = kurozoraKit.auth().getPasskeySignUpOptions(username, email)
+            if (optionsRes is Result.Error) {
+                _state.update {
+                    it.copy(isLoading = false, errorMessage = ErrorMessageProvider.getMessage(optionsRes.error))
+                }
+                return@launch
+            }
+            val requestJson = (optionsRes as Result.Success).data.data.firstOrNull()?.rawRequestJson
+            if (requestJson.isNullOrBlank()) {
+                _state.update {
+                    it.copy(isLoading = false, errorMessage = "Passkey sign-up options were unavailable.")
+                }
+                return@launch
+            }
+
+            when (val clientResult = passkeyClient.createPasskey(context, requestJson)) {
+                is PasskeyClientResult.Success -> {
+                    when (
+                        val result = kurozoraKit.auth().signUpWithPasskey(
+                            credentialJson = clientResult.responseJson,
+                            name = resolvedName,
+                            profileImage = avatarBytes,
+                        )
+                    ) {
+                        is Result.Success -> {
+                            val user = result.data.data.firstOrNull()
+                            val token = result.data.authenticationToken
+                            _state.update {
+                                it.copy(
+                                    isLoading = false,
+                                    profileImageBytes = null,
+                                    profileImageFileName = null,
+                                    errorMessage = null,
+                                )
+                            }
+                            if (user != null) {
+                                accountManager?.updateCurrentUser(user, token)
+                                onAuthenticated(user, token)
+                            }
+                        }
+                        is Result.Error -> {
+                            _state.update {
+                                it.copy(
+                                    isLoading = false,
+                                    errorMessage = ErrorMessageProvider.getMessage(result.error),
+                                )
+                            }
+                        }
+                    }
+                }
+                PasskeyClientResult.Cancelled -> {
+                    _state.update { it.copy(isLoading = false) }
+                }
+                PasskeyClientResult.Unsupported -> {
+                    _state.update {
+                        it.copy(isLoading = false, errorMessage = "Passkeys aren’t supported on this device.")
+                    }
+                }
+                PasskeyClientResult.NoCredentialsAvailable -> {
+                    _state.update {
+                        it.copy(isLoading = false, errorMessage = "No passkey provider available on this device.")
+                    }
+                }
+                is PasskeyClientResult.Error -> {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = clientResult.message.ifBlank { "Could not create passkey." },
                         )
                     }
                 }

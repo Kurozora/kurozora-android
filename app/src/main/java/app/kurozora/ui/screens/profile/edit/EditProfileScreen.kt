@@ -688,6 +688,35 @@ fun EditProfileScreen(
                         }
                     }
 
+                    // 4. Personal Information shortcut (Email & Verification)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(KurozoraDimens.ShapeLg)
+                            .background(colors.bgSecondary)
+                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeLg)
+                            .clickable(enabled = !state.isSaving) {
+                                appState.navigate("/settings/account/personal-info")
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(R.string.personal_info_title),
+                                color = colors.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = stringResource(R.string.edit_profile_personal_info_link),
+                                color = colors.textSecondary,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(24.dp))
                 }
             }

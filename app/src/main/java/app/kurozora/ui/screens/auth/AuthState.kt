@@ -89,6 +89,8 @@ data class AuthState(
     val email: String = "",
     val password: String = "",
     val confirmPassword: String = "",
+    val profileImageBytes: ByteArray? = null,
+    val profileImageFileName: String? = null,
     val twoFactorChallenge: TwoFactorChallengeState? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,

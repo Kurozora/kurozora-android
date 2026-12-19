@@ -162,6 +162,28 @@ class KurozoraAppState(
     val hasPremiumEntitlement: Boolean
         get() = isCurrentUserSubscribed || isCurrentUserPro
 
+    // --- Account Security, Email Verification & Family State ---
+    val needsEmailVerification: Boolean
+        get() = isAuthenticated && (currentUser?.attributes?.emailIsVerified == false)
+
+    val pendingEmail: String?
+        get() = currentUser?.attributes?.pendingEmail?.takeIf { it.isNotBlank() }
+
+    val isTwoFactorEnabled: Boolean
+        get() = currentUser?.attributes?.twoFactorIsEnabled == true
+
+    val isPasskeyEnabled: Boolean
+        get() = currentUser?.attributes?.passkeyIsEnabled == true
+
+    val familyParent: User?
+        get() = currentUser?.relationships?.parent?.data?.firstOrNull()
+
+    val isChildAccount: Boolean
+        get() = isAuthenticated && familyParent != null
+
+    val isStaffAccount: Boolean
+        get() = isAuthenticated && currentUser?.attributes?.role != null
+
     // --- User Contribution & Catalog Editing Permissions ---
     val canContribute: Boolean
         get() = isAuthenticated && (currentUser?.attributes?.canContribute == true)
@@ -1041,6 +1063,28 @@ class KurozoraAppState(
         }
     }
 
+    /**
+     * Fetches a fresh `GET /v1/me` payload and syncs reactive user state + [AccountManager].
+     * Used after security/profile mutations and `ON_RESUME` after web email/family confirmations.
+     */
+    suspend fun refreshCurrentUserProfile(): User? {
+        val kit = kurozoraKit ?: return null
+        if (!isAuthenticated || !hasActiveSessionToken()) return null
+        val expectedAccountId = accountManager?.activeAccount?.value?.id ?: currentUserId
+        return when (val res = kit.user().getMyProfile()) {
+            is Result.Success -> {
+                val stillActiveId = accountManager?.activeAccount?.value?.id ?: currentUserId
+                if (!isAuthenticated || (expectedAccountId.isNotBlank() && stillActiveId != expectedAccountId)) {
+                    return null
+                }
+                res.data.data.firstOrNull()?.also { user ->
+                    syncUpdatedUserProfile(user)
+                }
+            }
+            is Result.Error -> null
+        }
+    }
+
     fun updateProfileInfo(displayName: String, bio: String) {
         syncLocalProfileInfo(displayName, bio)
         val cleanName = displayName.trim()
@@ -1448,7 +1492,7 @@ class KurozoraAppState(
                 "/sign-in"
             }
         }
-        else -> if (isAuthProtectedContributionRoute(normalized)) {
+        else -> if (isAuthProtectedContributionRoute(normalized) || isAuthProtectedAccountSettingsRoute(normalized)) {
             if (isAuthenticated) {
                 normalized
             } else {
@@ -1458,6 +1502,11 @@ class KurozoraAppState(
         } else {
             normalized
         }
+    }
+
+    private fun isAuthProtectedAccountSettingsRoute(normalizedPath: String): Boolean {
+        val clean = normalizedPath.substringBefore("?").trimEnd('/')
+        return clean.startsWith("/settings/account/") || clean.startsWith("/profile/settings/account/")
     }
 
     private fun isAuthProtectedContributionRoute(normalizedPath: String): Boolean {

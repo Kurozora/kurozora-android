@@ -61,10 +61,18 @@ import app.kurozora.ui.screens.profile.edit.EditProfileScreen
 import app.kurozora.ui.screens.profile.settings.ActiveSessionsScreen
 import app.kurozora.ui.screens.profile.settings.AppIconsScreen
 import app.kurozora.ui.screens.profile.settings.BlockedAccountsScreen
+import app.kurozora.ui.screens.profile.settings.ChangePasswordScreen
+import app.kurozora.ui.screens.profile.settings.EmailVerificationScreen
+import app.kurozora.ui.screens.profile.settings.PasskeysSettingsScreen
+import app.kurozora.ui.screens.profile.settings.PersonalInformationScreen
 import app.kurozora.ui.screens.profile.settings.SettingsCategory
 import app.kurozora.ui.screens.profile.settings.SettingsScreen
 import app.kurozora.ui.screens.profile.settings.StickersScreen
 import app.kurozora.ui.screens.profile.settings.ThemeStoreScreen
+import app.kurozora.ui.screens.profile.settings.TwoFactorSettingsScreen
+import app.kurozora.ui.screens.profile.settings.family.ChildAccountSettingsScreen
+import app.kurozora.ui.screens.profile.settings.family.CreateChildAccountScreen
+import app.kurozora.ui.screens.profile.settings.family.FamilySettingsScreen
 import app.kurozora.ui.screens.profile.subscreens.ProfileAchievementsScreen
 import app.kurozora.ui.screens.profile.subscreens.ProfileFollowersScreen
 import app.kurozora.ui.screens.profile.subscreens.ProfileFollowingScreen
@@ -705,6 +713,28 @@ fun KurozoraRouter(
                     second == "settings" && segments.getOrNull(2) == "blocked" -> {
                         BlockedAccountsScreen(appState = appState)
                     }
+                    second == "settings" && segments.getOrNull(2) == "account" && segments.getOrNull(3) == "personal-info" -> {
+                        PersonalInformationScreen(appState = appState)
+                    }
+                    second == "settings" && segments.getOrNull(2) == "account" && segments.getOrNull(3) == "email-verification" -> {
+                        EmailVerificationScreen(appState = appState)
+                    }
+                    second == "settings" && segments.getOrNull(2) == "account" && segments.getOrNull(3) == "password" -> {
+                        ChangePasswordScreen(appState = appState)
+                    }
+                    second == "settings" && segments.getOrNull(2) == "account" && segments.getOrNull(3) == "two-factor" -> {
+                        TwoFactorSettingsScreen(appState = appState)
+                    }
+                    second == "settings" && segments.getOrNull(2) == "account" && segments.getOrNull(3) == "passkeys" -> {
+                        PasskeysSettingsScreen(appState = appState)
+                    }
+                    second == "settings" && segments.getOrNull(2) == "account" && segments.getOrNull(3) == "family" -> {
+                        when (val sub = segments.getOrNull(4)) {
+                            null -> FamilySettingsScreen(appState = appState)
+                            "create" -> CreateChildAccountScreen(appState = appState)
+                            else -> ChildAccountSettingsScreen(childId = sub, appState = appState)
+                        }
+                    }
                     second == "settings" -> {
                         SettingsScreen(
                             appState = appState,
@@ -801,10 +831,27 @@ fun KurozoraRouter(
             }
             segments[0] == "leaderboard" || segments[0] == "leaderboards" -> LeaderboardScreen(appState = appState)
             segments[0] == "settings" -> {
-                when (segments.getOrNull(1)) {
-                    "edit-profile" -> EditProfileScreen(appState = appState)
-                    "sessions" -> ActiveSessionsScreen(appState = appState)
-                    "blocked" -> BlockedAccountsScreen(appState = appState)
+                when {
+                    segments.getOrNull(1) == "edit-profile" -> EditProfileScreen(appState = appState)
+                    segments.getOrNull(1) == "sessions" -> ActiveSessionsScreen(appState = appState)
+                    segments.getOrNull(1) == "blocked" -> BlockedAccountsScreen(appState = appState)
+                    segments.getOrNull(1) == "account" && segments.getOrNull(2) == "personal-info" ->
+                        PersonalInformationScreen(appState = appState)
+                    segments.getOrNull(1) == "account" && segments.getOrNull(2) == "email-verification" ->
+                        EmailVerificationScreen(appState = appState)
+                    segments.getOrNull(1) == "account" && segments.getOrNull(2) == "password" ->
+                        ChangePasswordScreen(appState = appState)
+                    segments.getOrNull(1) == "account" && segments.getOrNull(2) == "two-factor" ->
+                        TwoFactorSettingsScreen(appState = appState)
+                    segments.getOrNull(1) == "account" && segments.getOrNull(2) == "passkeys" ->
+                        PasskeysSettingsScreen(appState = appState)
+                    segments.getOrNull(1) == "account" && segments.getOrNull(2) == "family" -> {
+                        when (val sub = segments.getOrNull(3)) {
+                            null -> FamilySettingsScreen(appState = appState)
+                            "create" -> CreateChildAccountScreen(appState = appState)
+                            else -> ChildAccountSettingsScreen(childId = sub, appState = appState)
+                        }
+                    }
                     else -> SettingsScreen(
                         appState = appState,
                         initialCategory = SettingsCategory.fromSlug(segments.getOrNull(1)),

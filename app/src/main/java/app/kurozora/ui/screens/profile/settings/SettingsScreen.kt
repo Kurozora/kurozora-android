@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -323,6 +325,24 @@ fun SettingsScreen(
                                         title = category.localizedTitle(),
                                         subtitle = category.localizedSubtitle(),
                                         icon = category.icon,
+                                        widget = if (category == SettingsCategory.ACCOUNT && appState.needsEmailVerification) {
+                                            {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(20.dp)
+                                                        .clip(CircleShape)
+                                                        .background(colors.dangerRed),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Text(
+                                                        text = "1",
+                                                        color = Color.White,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                    )
+                                                }
+                                            }
+                                        } else null,
                                         onClick = {
                                             selectedCategorySlug = category.slug
                                             pendingHighlightKey = null
@@ -372,6 +392,7 @@ fun SettingsScreen(
                         selectedCategorySlug = category.slug
                         pendingHighlightKey = null
                     },
+                    showAccountBadge = appState.needsEmailVerification,
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -582,6 +603,7 @@ fun SettingsMainScreen(
     onBack: () -> Unit,
     onOpenSearch: () -> Unit,
     onSelectCategory: (SettingsCategory) -> Unit,
+    showAccountBadge: Boolean = false,
 ) {
     val colors = LocalKurozoraColors.current
     Column(
@@ -611,6 +633,24 @@ fun SettingsMainScreen(
                     title = category.localizedTitle(),
                     subtitle = category.localizedSubtitle(),
                     icon = category.icon,
+                    widget = if (category == SettingsCategory.ACCOUNT && showAccountBadge) {
+                        {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.dangerRed),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "1",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    } else null,
                     onClick = { onSelectCategory(category) },
                 )
             }

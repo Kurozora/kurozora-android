@@ -111,11 +111,11 @@ class SanitizingMemoryBufferSink(
             RegexOption.IGNORE_CASE,
         )
         private val QUOTED_SECRET_FIELD_PATTERN = Regex(
-            """(["']?(?:password|passwd|pwd|otp|otp[_-]?code|two[_-]?factor[_-]?secret|recovery[_-]?codes?|challenge[_-]?token|access[_-]?token|refresh[_-]?token|api[_-]?key|token|secret)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*')""",
+            """(["']?(?:new[_-]?password(?:[_-]?confirmation)?|password|passwd|pwd|otp|otp[_-]?code|two[_-]?factor[_-]?secret|setup[_-]?key|setup[_-]?url|recovery[_-]?codes?|challenge[_-]?token|access[_-]?token|refresh[_-]?token|siwa[_-]?token|passkey|credential|attestation[_-]?object|authenticator[_-]?data|client[_-]?data[_-]?json|signature|api[_-]?key|token|secret)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*')""",
             RegexOption.IGNORE_CASE,
         )
         private val UNQUOTED_SECRET_PARAM_PATTERN = Regex(
-            """(\b(?:password|passwd|pwd|otp|otp[_-]?code|two[_-]?factor[_-]?secret|recovery[_-]?codes?|challenge[_-]?token|access[_-]?token|refresh[_-]?token|api[_-]?key|token|secret)\s*[:=]\s*)([^\s&;,}"'\[\r\n]+)""",
+            """(\b(?:new[_-]?password(?:[_-]?confirmation)?|password|passwd|pwd|otp|otp[_-]?code|two[_-]?factor[_-]?secret|setup[_-]?key|setup[_-]?url|recovery[_-]?codes?|challenge[_-]?token|access[_-]?token|refresh[_-]?token|siwa[_-]?token|passkey|credential|attestation[_-]?object|authenticator[_-]?data|client[_-]?data[_-]?json|signature|api[_-]?key|token|secret)\s*[:=]\s*)([^\s&;,}"'\[\r\n]+)""",
             RegexOption.IGNORE_CASE,
         )
         private val EMAIL_FIELD_PATTERN = Regex(

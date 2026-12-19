@@ -60,8 +60,13 @@ import app.kurozora.core.util.localizedDeviceSummaryText
 import app.kurozora.core.util.localizedLocationSummaryText
 import app.kurozora.core.util.localizedPlatformName
 import app.kurozora.core.util.platformName
+import app.kurozora.core.auth.AndroidPasskeyCredentialClient
+import app.kurozora.core.auth.PasskeyCredentialClient
+import app.kurozora.core.settings.SettingsManager
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
+import app.kurozora.ui.components.security.IdentityConfirmationDialog
+import org.koin.core.context.GlobalContext
 import app.kurozora.ui.components.ErrorState
 import app.kurozora.ui.components.InfiniteListScrollHandler
 import app.kurozora.ui.components.KurozoraGlobalFooter
@@ -419,73 +424,30 @@ fun ActiveSessionsScreen(
         }
     }
 
-    // Sign Out All Other Sessions Dialog
+    // Sign Out All Other Sessions Dialog (Passkey or Password confirmed)
     if (state.isSignOutAllConfirmOpen) {
-        var password by remember { mutableStateOf("") }
-        var passwordVisible by remember { mutableStateOf(false) }
-
-        Dialog(onDismissRequest = { viewModel.dismissSignOutAllOthers() }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(KurozoraDimens.ShapeXl)
-                    .background(colors.bgPrimary)
-                    .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(stringResource(R.string.sessions_sign_out_all_title), color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    text = stringResource(R.string.sessions_sign_out_all_msg, otherSessions.size),
-                    color = colors.textSecondary,
-                    fontSize = 13.sp
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text(stringResource(R.string.sessions_password_optional), fontSize = 12.sp) },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(
-                                imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (passwordVisible) stringResource(R.string.cd_hide_password) else stringResource(R.string.cd_show_password),
-                                tint = colors.textSecondary,
-                            )
-                        }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = colors.tint,
-                        unfocusedBorderColor = colors.borderPrimary,
-                        focusedTextColor = colors.textPrimary,
-                        unfocusedTextColor = colors.textPrimary,
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Box(
-                        modifier = Modifier
-                            .clip(KurozoraDimens.ShapeMd)
-                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
-                            .clickable { viewModel.dismissSignOutAllOthers() }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Text(stringResource(R.string.action_cancel).uppercase(), color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(KurozoraDimens.ShapeMd)
-                            .background(colors.dangerRed)
-                            .clickable { viewModel.signOutAllOthers(password.trim().ifBlank { null }) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Text(stringResource(R.string.sessions_sign_out_all_btn), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+        val passkeyClient = remember {
+            GlobalContext.getOrNull()?.get<PasskeyCredentialClient>() ?: AndroidPasskeyCredentialClient()
         }
+        val settingsManager = remember {
+            GlobalContext.getOrNull()?.get<SettingsManager>()
+        }
+        IdentityConfirmationDialog(
+            title = stringResource(R.string.sessions_sign_out_all_title),
+            passwordMessage = stringResource(R.string.sessions_sign_out_all_msg, otherSessions.size),
+            passkeyMessage = stringResource(R.string.sessions_sign_out_all_passkey_msg, otherSessions.size),
+            confirmButtonLabel = stringResource(R.string.sessions_sign_out_all_btn),
+            passkeyIsEnabled = appState.currentUser?.attributes?.passkeyIsEnabled == true,
+            kurozoraKit = viewModel.kit,
+            passkeyClient = passkeyClient,
+            settingsManager = settingsManager,
+            isDestructive = true,
+            isSubmitting = state.isMutating,
+            onDismiss = { viewModel.dismissSignOutAllOthers() },
+            onConfirmed = { credential ->
+                viewModel.signOutAllOthers(credential)
+            },
+        )
     }
 }
 

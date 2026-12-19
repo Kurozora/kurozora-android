@@ -64,10 +64,13 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.FamilyRestroom
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.LockReset
+import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsNone
@@ -124,6 +127,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import app.kurozora.core.auth.AndroidPasskeyCredentialClient
+import app.kurozora.core.auth.AppLockManager
+import app.kurozora.core.auth.BiometricPromptHelper
+import app.kurozora.core.auth.PasskeyCredentialClient
 import app.kurozora.core.i18n.AppLocaleManager
 import app.kurozora.core.notifications.EpisodeNotificationChannel
 import app.kurozora.core.notifications.EpisodeReminderScheduler
@@ -147,6 +154,7 @@ import app.kurozora.ui.components.KurozoraCircularPortrait
 import app.kurozora.ui.components.UserBadgeShelf
 import app.kurozora.ui.components.focalPointAlignment
 import app.kurozora.ui.components.cards.MediaCardViewMode
+import app.kurozora.ui.components.security.IdentityConfirmationDialog
 import app.kurozora.ui.screens.settings.components.AppThemeCarouselPreferenceWidget
 import app.kurozora.ui.screens.settings.components.Preference
 import app.kurozora.ui.screens.settings.components.PreferenceScreenContent
@@ -506,50 +514,162 @@ private fun AccountSettingsSubScreen(
         Preference.PreferenceGroup(
             title = stringResource(R.string.settings_group_account_security),
             preferenceItems = buildList {
+                if (appState.needsEmailVerification) {
+                    add(
+                        Preference.PreferenceItem.TextPreference(
+                            key = SettingsPrefKeys.ACCOUNT_EMAIL_VERIFICATION,
+                            title = stringResource(R.string.settings_confirm_email_title),
+                            subtitle = stringResource(R.string.settings_confirm_email_sub),
+                            icon = Icons.Outlined.MarkEmailUnread,
+                            widget = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.dangerRed),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "1",
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            },
+                            onClick = { appState.navigate("/settings/account/email-verification") },
+                        )
+                    )
+                }
+                val pendingEmail = appState.pendingEmail
+                val personalInfoSubtitle = when {
+                    !pendingEmail.isNullOrBlank() -> stringResource(
+                        R.string.settings_personal_info_pending_sub,
+                        isolateLtr(pendingEmail),
+                    )
+                    emailLabel.isNotBlank() -> isolateLtr(emailLabel)
+                    else -> stringResource(R.string.settings_personal_info_sub)
+                }
                 add(
                     Preference.PreferenceItem.TextPreference(
                         key = SettingsPrefKeys.ACCOUNT_USERNAME_EMAIL,
-                        title = isolateLtr("@$usernameLabel"),
-                        subtitle = stringResource(R.string.settings_manage_email_web, emailLabel),
+                        title = stringResource(R.string.personal_info_title),
+                        subtitle = "${isolateLtr("@$usernameLabel")} · $personalInfoSubtitle",
                         icon = Icons.Outlined.AccountCircle,
-                        widget = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                                contentDescription = "Manage Email on Web",
-                                tint = colors.textSecondary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        onClick = {
-                            openExternalOrAlert(context, appState, "Account Settings", "https://kurozora.app/profile/settings")
-                        },
+                        onClick = { appState.navigate("/settings/account/personal-info") },
                     )
                 )
                 add(
                     Preference.PreferenceItem.TextPreference(
                         key = SettingsPrefKeys.ACCOUNT_PASSWORD_RESET,
-                        title = stringResource(R.string.settings_password_reset),
-                        subtitle = if (state.isSendingPasswordReset) {
-                            "Sending password reset link…"
-                        } else {
-                            "Send a secure reset link to $emailLabel"
-                        },
+                        title = stringResource(R.string.change_password_title),
+                        subtitle = stringResource(R.string.change_password_row_sub),
                         icon = Icons.Outlined.LockReset,
-                        enabled = !state.isSendingPasswordReset,
-                        onClick = { viewModel.requestPasswordResetEmail() },
+                        onClick = { appState.navigate("/settings/account/password") },
                     )
                 )
+                val twoFactorSub = when {
+                    appState.isTwoFactorEnabled -> stringResource(R.string.settings_two_factor_on_sub)
+                    appState.isStaffAccount && !appState.isPasskeyEnabled -> stringResource(R.string.settings_two_factor_staff_sub)
+                    else -> stringResource(R.string.settings_two_factor_off_sub)
+                }
                 add(
                     Preference.PreferenceItem.TextPreference(
                         key = SettingsPrefKeys.ACCOUNT_2FA,
                         title = stringResource(R.string.settings_two_factor),
-                        subtitle = stringResource(R.string.settings_two_factor_subtitle),
+                        subtitle = twoFactorSub,
                         icon = Icons.Outlined.Security,
-                        onClick = {
-                            openExternalOrAlert(context, appState, "Two-Factor Authentication", "https://kurozora.app/profile/settings")
+                        widget = {
+                            val badgeColor = if (appState.isTwoFactorEnabled) colors.successGreen else colors.textSecondary
+                            Text(
+                                text = stringResource(
+                                    if (appState.isTwoFactorEnabled) R.string.status_on else R.string.status_off
+                                ),
+                                color = badgeColor,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
                         },
+                        onClick = { appState.navigate("/settings/account/two-factor") },
                     )
                 )
+                add(
+                    Preference.PreferenceItem.TextPreference(
+                        key = SettingsPrefKeys.ACCOUNT_PASSKEYS,
+                        title = stringResource(R.string.passkeys_title),
+                        subtitle = stringResource(
+                            if (appState.isPasskeyEnabled) R.string.settings_passkeys_on_sub
+                            else R.string.settings_passkeys_off_sub
+                        ),
+                        icon = Icons.Outlined.Key,
+                        widget = {
+                            val badgeColor = if (appState.isPasskeyEnabled) colors.successGreen else colors.textSecondary
+                            Text(
+                                text = stringResource(
+                                    if (appState.isPasskeyEnabled) R.string.status_on else R.string.status_off
+                                ),
+                                color = badgeColor,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        },
+                        onClick = { appState.navigate("/settings/account/passkeys") },
+                    )
+                )
+                val appLockManager = remember { GlobalContext.getOrNull()?.getOrNull<AppLockManager>() }
+                if (appLockManager != null) {
+                    val appLockEnabled by appLockManager.isEnabled.collectAsState()
+                    val appLockTimeoutSeconds by appLockManager.timeoutSeconds.collectAsState()
+                    val canUseBiometrics = remember(context) { BiometricPromptHelper.canAuthenticate(context) }
+                    val enablePromptTitle = stringResource(R.string.app_lock_prompt_title)
+                    val enablePromptSub = stringResource(
+                        if (appLockEnabled) R.string.app_lock_disable_prompt_sub
+                        else R.string.app_lock_enable_prompt_sub
+                    )
+                    add(
+                        Preference.PreferenceItem.SwitchPreference(
+                            key = SettingsPrefKeys.ACCOUNT_APP_LOCK,
+                            title = stringResource(R.string.settings_app_lock_title),
+                            subtitle = stringResource(
+                                if (canUseBiometrics) R.string.settings_app_lock_sub
+                                else R.string.settings_app_lock_unavailable_sub
+                            ),
+                            icon = Icons.Outlined.Fingerprint,
+                            checked = appLockEnabled,
+                            enabled = canUseBiometrics || appLockEnabled,
+                            onCheckedChanged = { desired ->
+                                BiometricPromptHelper.authenticate(
+                                    context = context,
+                                    title = enablePromptTitle,
+                                    subtitle = enablePromptSub,
+                                    onSuccess = { appLockManager.setAppLockEnabled(desired) },
+                                    onError = { err -> viewModel.setStatusBanner(err, isError = true) },
+                                )
+                            },
+                        )
+                    )
+                    if (appLockEnabled) {
+                        val timeoutEntries = mapOf(
+                            0 to stringResource(R.string.app_lock_timeout_immediately),
+                            30 to stringResource(R.string.app_lock_timeout_30s),
+                            60 to stringResource(R.string.app_lock_timeout_1m),
+                            120 to stringResource(R.string.app_lock_timeout_2m),
+                            180 to stringResource(R.string.app_lock_timeout_3m),
+                            240 to stringResource(R.string.app_lock_timeout_4m),
+                            300 to stringResource(R.string.app_lock_timeout_5m),
+                        )
+                        add(
+                            Preference.PreferenceItem.ListPreference(
+                                key = SettingsPrefKeys.ACCOUNT_APP_LOCK_TIMEOUT,
+                                title = stringResource(R.string.settings_app_lock_timeout_title),
+                                value = appLockTimeoutSeconds,
+                                entries = timeoutEntries,
+                                icon = Icons.Outlined.Schedule,
+                                onValueChanged = { seconds -> appLockManager.setTimeoutSeconds(seconds) },
+                            )
+                        )
+                    }
+                }
                 add(
                     Preference.PreferenceItem.TextPreference(
                         key = SettingsPrefKeys.ACCOUNT_SWITCHER,
@@ -591,26 +711,26 @@ private fun AccountSettingsSubScreen(
                         onClick = callbacks.onOpenBlockedModal,
                     )
                 )
-                add(
-                    Preference.PreferenceItem.TextPreference(
-                        key = SettingsPrefKeys.ACCOUNT_CHILD,
-                        title = stringResource(R.string.settings_create_child_account),
-                        subtitle = "Set up a managed account for kids 12 and younger",
-                        icon = Icons.Outlined.ChildCare,
-                        onClick = { appState.navigate("/sign-up/child") },
+                if (!appState.isChildAccount) {
+                    add(
+                        Preference.PreferenceItem.TextPreference(
+                            key = SettingsPrefKeys.ACCOUNT_CHILD,
+                            title = stringResource(R.string.settings_create_child_account),
+                            subtitle = stringResource(R.string.family_create_child_row_sub),
+                            icon = Icons.Outlined.ChildCare,
+                            onClick = { appState.navigate("/settings/account/family/create") },
+                        )
                     )
-                )
-                add(
-                    Preference.PreferenceItem.TextPreference(
-                        key = SettingsPrefKeys.ACCOUNT_FAMILY_WEB,
-                        title = stringResource(R.string.settings_manage_family),
-                        subtitle = "Invite or manage Kurozora family group members",
-                        icon = Icons.Outlined.FamilyRestroom,
-                        onClick = {
-                            openExternalOrAlert(context, appState, "Family Settings", "https://kurozora.app/profile/settings")
-                        },
+                    add(
+                        Preference.PreferenceItem.TextPreference(
+                            key = SettingsPrefKeys.ACCOUNT_FAMILY_WEB,
+                            title = stringResource(R.string.settings_manage_family),
+                            subtitle = stringResource(R.string.family_manage_row_sub),
+                            icon = Icons.Outlined.FamilyRestroom,
+                            onClick = { appState.navigate("/settings/account/family") },
+                        )
                     )
-                )
+                }
             },
         ),
         Preference.PreferenceGroup(
@@ -1381,16 +1501,29 @@ private fun BrowseSettingsSubScreen(
         Preference.PreferenceGroup(
             title = stringResource(R.string.settings_cat_browse),
             preferenceItems = listOf(
-                Preference.PreferenceItem.ListPreference(
-                    key = SettingsPrefKeys.BROWSE_TV_RATING,
-                    title = stringResource(R.string.settings_tv_rating),
-                    value = state.selectedTvRating,
-                    entries = tvRatingEntries,
-                    onValueChanged = {
-                        viewModel.saveTvRatingViaKit(it)
-                        appState.updatePreferredTvRating(it)
-                    },
-                ),
+                if (appState.isChildAccount) {
+                    val parentLabel = appState.familyParent?.attributes?.let { attrs ->
+                        attrs.username.ifBlank { "@${attrs.slug}" }
+                    } ?: stringResource(R.string.family_parent_fallback)
+                    Preference.PreferenceItem.TextPreference(
+                        key = SettingsPrefKeys.BROWSE_TV_RATING,
+                        title = stringResource(R.string.settings_tv_rating),
+                        subtitle = stringResource(R.string.family_child_tv_rating_locked, parentLabel),
+                        enabled = false,
+                        onClick = {},
+                    )
+                } else {
+                    Preference.PreferenceItem.ListPreference(
+                        key = SettingsPrefKeys.BROWSE_TV_RATING,
+                        title = stringResource(R.string.settings_tv_rating),
+                        value = state.selectedTvRating,
+                        entries = tvRatingEntries,
+                        onValueChanged = {
+                            viewModel.saveTvRatingViaKit(it)
+                            appState.updatePreferredTvRating(it)
+                        },
+                    )
+                },
                 Preference.PreferenceItem.ListPreference(
                     key = SettingsPrefKeys.BROWSE_SEARCH_SCOPE,
                     title = stringResource(R.string.settings_default_search_scope),
@@ -2597,47 +2730,45 @@ internal fun DangerZoneConfirmDialog(
     appState: KurozoraAppState,
     onDismiss: () -> Unit,
 ) {
-    val colors = LocalKurozoraColors.current
     val context = LocalContext.current
-    var confirmPassword by remember(action) { mutableStateOf("") }
-    var passwordVisible by remember(action) { mutableStateOf(false) }
+    val passkeyClient = remember {
+        GlobalContext.getOrNull()?.get<PasskeyCredentialClient>() ?: AndroidPasskeyCredentialClient()
+    }
+    val settingsManager = remember {
+        GlobalContext.getOrNull()?.get<SettingsManager>()
+    }
 
-    Dialog(onDismissRequest = {
-        if (!state.isDangerActionLoading) {
-            viewModel.clearDangerActionError()
-            onDismiss()
-        }
-    }) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(KurozoraDimens.ShapeXl)
-                .background(colors.bgPrimary)
-                .border(1.dp, colors.dangerRed.copy(alpha = 0.6f), KurozoraDimens.ShapeXl)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = if (action == "library") {
-                    stringResource(R.string.settings_danger_delete_library_title, state.deleteLibraryKind)
-                } else {
-                    stringResource(R.string.settings_danger_delete_account_title)
-                },
-                color = colors.dangerRed,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = if (action == "library") {
-                    stringResource(R.string.settings_danger_delete_library_desc, state.deleteLibraryKind)
-                } else {
-                    stringResource(R.string.settings_danger_delete_account_desc)
-                },
-                color = colors.textSecondary,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-            )
-            if (action == "library") {
+    val isLibrary = action == "library"
+    val title = if (isLibrary) {
+        stringResource(R.string.settings_danger_delete_library_title, state.deleteLibraryKind)
+    } else {
+        stringResource(R.string.settings_danger_delete_account_title)
+    }
+    val passwordMessage = if (isLibrary) {
+        stringResource(R.string.settings_danger_delete_library_desc, state.deleteLibraryKind)
+    } else {
+        stringResource(R.string.settings_danger_delete_account_desc)
+    }
+    val passkeyMessage = if (isLibrary) {
+        stringResource(R.string.settings_danger_delete_library_passkey_desc, state.deleteLibraryKind)
+    } else {
+        stringResource(R.string.settings_danger_delete_account_passkey_desc)
+    }
+
+    IdentityConfirmationDialog(
+        title = title,
+        passwordMessage = passwordMessage,
+        passkeyMessage = passkeyMessage,
+        confirmButtonLabel = stringResource(R.string.action_confirm).uppercase(),
+        passkeyIsEnabled = appState.currentUser?.attributes?.passkeyIsEnabled == true,
+        kurozoraKit = viewModel.kit,
+        passkeyClient = passkeyClient,
+        settingsManager = settingsManager,
+        isDestructive = true,
+        isSubmitting = state.isDangerActionLoading,
+        externalError = state.dangerActionError,
+        extraHeaderContent = if (isLibrary) {
+            {
                 DialogDropdownField(
                     label = stringResource(R.string.settings_danger_library_cat),
                     options = listOf("Anime", "Manga", "Games"),
@@ -2645,112 +2776,34 @@ internal fun DangerZoneConfirmDialog(
                     onSelect = { viewModel.selectDeleteLibraryKind(it) },
                 )
             }
-
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(stringResource(R.string.settings_danger_password_label), color = colors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp)
-                        .clip(KurozoraDimens.ShapeMd)
-                        .background(colors.bgSecondary)
-                        .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (confirmPassword.isEmpty()) {
-                            Text(stringResource(R.string.settings_danger_password_placeholder), color = colors.textSecondary, fontSize = 13.sp)
-                        }
-                        BasicTextField(
-                            value = confirmPassword,
-                            onValueChange = { if (!state.isDangerActionLoading) confirmPassword = it },
-                            enabled = !state.isDangerActionLoading,
-                            singleLine = true,
-                            textStyle = TextStyle(color = colors.textPrimary, fontSize = 13.sp),
-                            cursorBrush = SolidColor(colors.tint),
-                            visualTransformation = if (passwordVisible) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+        } else {
+            null
+        },
+        onDismiss = {
+            if (!state.isDangerActionLoading) {
+                viewModel.clearDangerActionError()
+                onDismiss()
+            }
+        },
+        onConfirmed = { credential ->
+            if (isLibrary) {
+                viewModel.clearLibraryViaKit(credential) { kind ->
+                    val prefix = "${kind.value}:"
+                    appState.localLibrary.keys.filter { it.startsWith(prefix) }.forEach {
+                        appState.localLibrary.remove(it)
                     }
-                    Icon(
-                        imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = if (passwordVisible) stringResource(R.string.cd_hide_password) else stringResource(R.string.cd_show_password),
-                        tint = colors.textSecondary,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clickable { passwordVisible = !passwordVisible },
-                    )
+                    onDismiss()
+                }
+            } else {
+                val deletedAccountId = appState.currentUserId.takeIf { it.isNotBlank() }
+                    ?: state.activeAccountId
+                viewModel.deleteAccountViaKit(credential) {
+                    onDismiss()
+                    appState.completeAccountDeletion(deletedAccountId, context)
                 }
             }
-
-            state.dangerActionError?.let { err ->
-                Text(
-                    text = err,
-                    color = colors.dangerRed,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(KurozoraDimens.ShapeMd)
-                        .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
-                        .clickable(enabled = !state.isDangerActionLoading) {
-                            viewModel.clearDangerActionError()
-                            onDismiss()
-                        }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Text(stringResource(R.string.action_cancel).uppercase(), color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(KurozoraDimens.ShapeMd)
-                        .background(if (state.isDangerActionLoading) colors.dangerRed.copy(alpha = 0.6f) else colors.dangerRed)
-                        .clickable(enabled = !state.isDangerActionLoading) {
-                            if (action == "library") {
-                                viewModel.clearLibraryViaKit(confirmPassword) { kind ->
-                                    val prefix = "${kind.value}:"
-                                    appState.localLibrary.keys.filter { it.startsWith(prefix) }.forEach {
-                                        appState.localLibrary.remove(it)
-                                    }
-                                    onDismiss()
-                                }
-                            } else {
-                                val deletedAccountId = appState.currentUserId.takeIf { it.isNotBlank() }
-                                    ?: state.activeAccountId
-                                viewModel.deleteAccountViaKit(confirmPassword) {
-                                    onDismiss()
-                                    appState.completeAccountDeletion(deletedAccountId, context)
-                                }
-                            }
-                        }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = if (state.isDangerActionLoading) stringResource(R.string.settings_danger_deleting) else stringResource(R.string.action_confirm).uppercase(),
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
-    }
+        },
+    )
 }
 
 @Composable

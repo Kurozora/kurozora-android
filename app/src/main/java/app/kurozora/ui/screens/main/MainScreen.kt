@@ -49,6 +49,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.actions.UserActionHandler
+import app.kurozora.core.auth.AppLockManager
 import app.kurozora.core.config.AppConfig
 import app.kurozora.core.i18n.AppLocaleManager
 import app.kurozora.core.i18n.LocalizedActivityContextWrapper
@@ -83,6 +84,8 @@ import app.kurozora.ui.components.LocalTranslationTargetLanguage
 import app.kurozora.ui.components.LocalTranslationWifiOnly
 import app.kurozora.ui.components.TopBannerState
 import app.kurozora.ui.components.resolveStatusBarColors
+import app.kurozora.ui.components.security.AppLockOverlay
+import org.koin.core.context.GlobalContext
 import app.kurozora.ui.model.UiCatalogData
 import app.kurozora.ui.navigation.AppNavHost
 import app.kurozora.ui.state.KurozoraAppState
@@ -165,8 +168,27 @@ class MainViewModel(
         observeLocalLibraryOverlays()
         observeLocalWatchedEpisodes()
         observeAccountChanges()
+        observeSessionExpiry()
         observeConnectivity()
         observeAudioPlayback()
+    }
+
+    private fun observeSessionExpiry() {
+        viewModelScope.launch {
+            accountManager.sessionExpiredEvents.collect {
+                if (appState.isAuthenticated) {
+                    appState.clearLocalSessionState()
+                    settingsManager?.setActiveScope(SettingsManager.GUEST_SCOPE)
+                    appState.reloadPreferencesFromSettings()
+                    appState.resetNavigationForSessionChange()
+                    appState.presentAlert(
+                        title = "Session Expired",
+                        message = "Your session has expired. Please sign in again.",
+                    )
+                    appState.navigate("/sign-in")
+                }
+            }
+        }
     }
 
     private fun resolveActiveAccountId(): String? =
@@ -629,6 +651,23 @@ fun MainScreen(
         }
     }
 
+    val appLockManager = remember {
+        GlobalContext.getOrNull()?.getOrNull<AppLockManager>()
+    }
+    val isAppLocked by (appLockManager?.isLocked ?: remember { MutableStateFlow(false) }).collectAsState()
+    val appLockLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(appLockLifecycleOwner, appLockManager) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> appLockManager?.onAppBackgrounded()
+                Lifecycle.Event.ON_START -> appLockManager?.onAppForegrounded()
+                else -> Unit
+            }
+        }
+        appLockLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { appLockLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     CompositionLocalProvider(
         LocalConfiguration provides localizedConfig,
         LocalResources provides localizedResources,
@@ -656,47 +695,59 @@ fun MainScreen(
                 navigationBarColor = colors.bgPrimary,
             )
 
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(colors.bgPrimary)
             ) {
-                // 1. Synced Android System Status Bar Scrim (seamlessly matches AppStatusBar or bgPrimary)
-                Box(
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(animatedStatusBarColor)
-                        .windowInsetsTopHeight(WindowInsets.statusBars)
-                )
-
-                // 2. Smoothly Expanding/Collapsing Push-Down AppStatusBar
-                AppStatusBar(state = viewModel.topBannerState)
-
-                // 3. Main App Content (slides smoothly down/up with zero overlap)
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
-                        .consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+                        .fillMaxSize()
+                        .background(colors.bgPrimary)
                 ) {
-                    if (!seenOnboarding) {
-                        app.kurozora.ui.screens.welcome.WelcomeScreen(
-                            pageSlug = "welcome",
-                            appState = appState
-                        )
-                    } else {
-                        AppNavHost(appState = appState)
+                    // 1. Synced Android System Status Bar Scrim (seamlessly matches AppStatusBar or bgPrimary)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(animatedStatusBarColor)
+                            .windowInsetsTopHeight(WindowInsets.statusBars)
+                    )
+
+                    // 2. Smoothly Expanding/Collapsing Push-Down AppStatusBar
+                    AppStatusBar(state = viewModel.topBannerState)
+
+                    // 3. Main App Content (slides smoothly down/up with zero overlap)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                            .consumeWindowInsets(WindowInsets.navigationBars.union(WindowInsets.ime))
+                    ) {
+                        if (!seenOnboarding) {
+                            app.kurozora.ui.screens.welcome.WelcomeScreen(
+                                pageSlug = "welcome",
+                                appState = appState
+                            )
+                        } else {
+                            AppNavHost(appState = appState)
+                        }
                     }
+
+                    // 4. Bottom System Navigation Bar / IME Scrim (edge-to-edge safe with keyboard resize)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(colors.bgPrimary)
+                            .windowInsetsBottomHeight(WindowInsets.navigationBars.union(WindowInsets.ime))
+                    )
                 }
 
-                // 4. Bottom System Navigation Bar / IME Scrim (edge-to-edge safe with keyboard resize)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colors.bgPrimary)
-                        .windowInsetsBottomHeight(WindowInsets.navigationBars.union(WindowInsets.ime))
-                )
+                if (isAppLocked) {
+                    AppLockOverlay(
+                        onUnlocked = { appLockManager?.unlock() },
+                    )
+                }
             }
         }
     }

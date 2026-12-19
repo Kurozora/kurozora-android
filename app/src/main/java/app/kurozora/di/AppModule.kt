@@ -3,6 +3,9 @@ package app.kurozora.di
 import android.content.Context
 import app.kurozora.AndroidPlatform
 import app.kurozora.core.actions.UserActionHandler
+import app.kurozora.core.auth.AndroidPasskeyCredentialClient
+import app.kurozora.core.auth.AppLockManager
+import app.kurozora.core.auth.PasskeyCredentialClient
 import app.kurozora.core.config.AppConfig
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.local.db.KurozoraLocalDatabase
@@ -82,7 +85,13 @@ import app.kurozora.ui.screens.profile.ProfileViewModel
 import app.kurozora.ui.screens.profile.edit.EditProfileViewModel
 import app.kurozora.ui.screens.profile.settings.ActiveSessionsViewModel
 import app.kurozora.ui.screens.profile.settings.BlockedAccountsViewModel
+import app.kurozora.ui.screens.profile.settings.ChangePasswordViewModel
+import app.kurozora.ui.screens.profile.settings.EmailVerificationViewModel
+import app.kurozora.ui.screens.profile.settings.PasskeysSettingsViewModel
+import app.kurozora.ui.screens.profile.settings.PersonalInformationViewModel
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
+import app.kurozora.ui.screens.profile.settings.TwoFactorSettingsViewModel
+import app.kurozora.ui.screens.profile.settings.family.FamilySettingsViewModel
 import app.kurozora.ui.screens.profile.subscreens.ProfileAchievementsViewModel
 import app.kurozora.ui.screens.profile.subscreens.ProfileFollowListViewModel
 import app.kurozora.ui.screens.profile.subscreens.ProfileReviewsViewModel
@@ -152,6 +161,7 @@ fun provideKurozoraKit(
         .tokenProvider(tokenProvider)
         .onSessionExpired {
             accountManager.logout()
+            accountManager.notifySessionExpired()
             WidgetSyncBridge.onRemindersLoaded(
                 shows = emptyList(),
                 isAuthenticated = false,
@@ -222,6 +232,8 @@ val appModule = module {
         )
     }
     single<Platform> { AndroidPlatform() }
+    single<PasskeyCredentialClient> { AndroidPasskeyCredentialClient() }
+    single { AppLockManager(get()) }
 
     single {
         provideKurozoraKit(
@@ -343,7 +355,7 @@ val appModule = module {
     viewModel { PersonDetailViewModel(get(), get()) }
     viewModel { StudioDetailViewModel(get(), get()) }
 
-    viewModel { AuthViewModel(get(), get()) }
+    viewModel { AuthViewModel(get(), get(), get()) }
     viewModel {
         ProfileViewModel(
             kurozoraKit = get(),
@@ -419,6 +431,12 @@ val appModule = module {
     }
     viewModel { ActiveSessionsViewModel(get(), get()) }
     viewModel { BlockedAccountsViewModel(get(), get()) }
+    viewModel { PersonalInformationViewModel(get(), get(), get()) }
+    viewModel { EmailVerificationViewModel(get(), get()) }
+    viewModel { ChangePasswordViewModel(get(), get()) }
+    viewModel { TwoFactorSettingsViewModel(get(), get()) }
+    viewModel { PasskeysSettingsViewModel(get(), get(), get()) }
+    viewModel { FamilySettingsViewModel(get(), get()) }
     viewModel { RecapItemViewModel(get(), get(), get()) }
     viewModel { LeaderboardViewModel(get(), get()) }
     viewModel { WelcomeViewModel(get()) }

@@ -1,5 +1,8 @@
 package app.kurozora.ui.screens.auth
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,14 +59,19 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kurozora.core.settings.AndroidAppIconManager
 import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
 import app.kurozora.ui.components.KurozoraAppIconSquircle
 import app.kurozora.ui.components.KurozoraGlobalFooter
+import app.kurozora.ui.components.security.PasswordRequirementsChecklist
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * `AuthScreen` (`/sign-in`, `/sign-up`, `/forgot-password`) wired to `KurozoraKit.auth()`,
@@ -77,7 +89,27 @@ fun AuthScreen(
 
     val context = LocalContext.current
     val colors = LocalKurozoraColors.current
+    val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
+
+    val avatarPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        val data = stream.readBytes()
+                        if (data.size <= 5 * 1024 * 1024) data else null
+                    }
+                }.getOrNull()
+            }
+            if (bytes != null && bytes.isNotEmpty()) {
+                viewModel.updateProfileImage(bytes, uri.lastPathSegment ?: "avatar.jpg")
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -183,12 +215,59 @@ fun AuthScreen(
                         value = state.password,
                         isPassword = true,
                     ) { viewModel.updatePassword(it) }
+                    if (state.password.isNotEmpty()) {
+                        PasswordRequirementsChecklist(password = state.password)
+                    }
                     AuthInputField(
                         label = stringResource(R.string.auth_confirm_password),
                         placeholder = stringResource(R.string.auth_placeholder_confirm_password),
                         value = state.confirmPassword,
                         isPassword = true,
                     ) { viewModel.updateConfirmPassword(it) }
+
+                    // Optional profile picture upload during Sign-Up
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(KurozoraDimens.ShapeMd)
+                            .background(colors.bgPrimary)
+                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
+                            .clickable(enabled = !state.isLoading) {
+                                AndroidAppIconManager.suppressNextBackgroundApply()
+                                avatarPickerLauncher.launch("image/*")
+                            }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AddAPhoto,
+                            contentDescription = null,
+                            tint = colors.tint,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = if (state.profileImageBytes != null) {
+                                stringResource(R.string.auth_avatar_selected)
+                            } else {
+                                stringResource(R.string.auth_avatar_optional)
+                            },
+                            color = if (state.profileImageBytes != null) colors.textPrimary else colors.textSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (state.profileImageBytes != null) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.action_clear),
+                                tint = colors.textSecondary,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .clickable { viewModel.updateProfileImage(null, null) },
+                            )
+                        }
+                    }
 
                     Box(
                         modifier = Modifier
@@ -198,6 +277,9 @@ fun AuthScreen(
                             .clickable(enabled = !state.isLoading) {
                                 viewModel.signUp { user, token ->
                                     appState.applyAuthenticatedUser(user, token)
+                                    if (state.email.isNotBlank()) {
+                                        appState.currentUserEmail = state.email.trim()
+                                    }
                                     appState.navigate("/")
                                 }
                             }
@@ -214,6 +296,41 @@ fun AuthScreen(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                         )
+                    }
+
+                    if (viewModel.isPasskeySupported) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(KurozoraDimens.ShapeMd)
+                                .border(1.dp, colors.tint, KurozoraDimens.ShapeMd)
+                                .clickable(enabled = !state.isLoading) {
+                                    viewModel.signUpWithPasskey(context) { user, token ->
+                                        appState.applyAuthenticatedUser(user, token)
+                                        if (state.email.isNotBlank()) {
+                                            appState.currentUserEmail = state.email.trim()
+                                        }
+                                        appState.navigate("/")
+                                    }
+                                }
+                                .padding(vertical = 11.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Key,
+                                contentDescription = null,
+                                tint = colors.tint,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(
+                                text = stringResource(R.string.auth_sign_up_with_passkey),
+                                color = colors.tint,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
 
                     val termsLabel = stringResource(R.string.settings_about_terms_of_use)
@@ -399,6 +516,38 @@ fun AuthScreen(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                         )
+                    }
+
+                    if (viewModel.isPasskeySupported) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(KurozoraDimens.ShapeMd)
+                                .border(1.dp, colors.tint, KurozoraDimens.ShapeMd)
+                                .clickable(enabled = !state.isLoading) {
+                                    viewModel.signInWithPasskey(context) { user, token ->
+                                        appState.applyAuthenticatedUser(user, token)
+                                        appState.navigate("/")
+                                    }
+                                }
+                                .padding(vertical = 11.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Key,
+                                contentDescription = null,
+                                tint = colors.tint,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(
+                                text = stringResource(R.string.auth_sign_in_with_passkey),
+                                color = colors.tint,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
 
                     Text(

@@ -130,6 +130,16 @@
 -dontwarn io.sentry.**
 -keep class io.sentry.** { *; }
 -keep class * implements io.sentry.Integration { *; }
+# ------------------------------------------------------------------------------
+# 8. Jetpack Credential Manager (Passkeys), AndroidX Biometric & ZXing QR
+# ------------------------------------------------------------------------------
+-keep class androidx.credentials.** { *; }
+-keep class androidx.biometric.** { *; }
+-keep class com.google.zxing.** { *; }
+-dontwarn androidx.credentials.**
+-dontwarn androidx.biometric.**
+-dontwarn com.google.zxing.**
+
 -keepclassmembers enum app.kurozora.** {
     public static **[] values();
     public static ** valueOf(java.lang.String);

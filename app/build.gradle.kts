@@ -174,7 +174,7 @@ ksp {
 
 dependencies {
     // KurozoraKit SDK (resolved from mavenLocal / Maven Central)
-    implementation("app.kurozora:kurozorakit:2.1.0") {
+    implementation("app.kurozora:kurozorakit:2.2.0") {
         exclude(group = "io.ktor", module = "ktor-client-cio")
     }
     implementation("io.ktor:ktor-client-okhttp:3.2.2")
@@ -197,6 +197,12 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("androidx.activity:activity-compose:1.11.0")
+
+    // Passkeys (Jetpack Credential Manager), Biometric App Lock, and 2FA QR generation
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("com.google.zxing:core:3.5.3")
 
     // Jetpack Compose 1.10.2 & Material 3 1.3.2
     implementation("androidx.compose.runtime:runtime:1.10.2")

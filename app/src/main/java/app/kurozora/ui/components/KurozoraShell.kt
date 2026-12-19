@@ -706,6 +706,24 @@ fun KurozoraNavigationRail(
                         tint = colors.textSecondary,
                         modifier = Modifier.size(20.dp),
                     )
+                    if (appState.needsEmailVerification) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(3.dp)
+                                .size(14.dp)
+                                .clip(CircleShape)
+                                .background(colors.dangerRed),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "1",
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                 }
                 Box {
                     Box(
@@ -895,6 +913,7 @@ fun DesktopFloatingSidebar(
             SidebarNavRow(
                 item = NavMenuItem("Settings", "/settings", "settings", R.string.nav_settings),
                 isActive = isRouteActive(appState.currentRoute, "/settings", appState.currentUserId),
+                badgeCount = if (appState.needsEmailVerification) 1 else 0,
                 onClick = { appState.navigate("/settings") }
             )
         }
@@ -976,6 +995,7 @@ fun DesktopFloatingSidebar(
 private fun SidebarNavRow(
     item: NavMenuItem,
     isActive: Boolean,
+    badgeCount: Int = 0,
     onClick: () -> Unit
 ) {
     val colors = LocalKurozoraColors.current
@@ -1000,8 +1020,25 @@ private fun SidebarNavRow(
             text = resolvedLabel,
             color = if (isActive) colors.btnTintedText else colors.textSecondary,
             fontSize = 15.sp,
-            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal
+            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.weight(1f),
         )
+        if (badgeCount > 0) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(colors.dangerRed),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = badgeCount.toString(),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
     }
 }
 
@@ -1417,6 +1454,7 @@ fun MobileHamburgerDrawer(
             MobileDrawerTextRow(
                 label = stringResource(R.string.nav_settings),
                 isActive = isRouteActive(appState.currentRoute, "/settings", appState.currentUserId),
+                badgeCount = if (appState.needsEmailVerification) 1 else 0,
             ) {
                 appState.navigate("/settings")
             }
@@ -1464,6 +1502,7 @@ fun MobileHamburgerDrawer(
 private fun MobileDrawerTextRow(
     label: String,
     isActive: Boolean,
+    badgeCount: Int = 0,
     onClick: () -> Unit
 ) {
     val colors = LocalKurozoraColors.current
@@ -1474,14 +1513,32 @@ private fun MobileDrawerTextRow(
             .background(if (isActive) colors.tint else Color.Transparent)
             .clickable { onClick() }
             .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = label,
             color = if (isActive) colors.btnTintedText else colors.textSecondary,
             fontSize = 15.sp,
-            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal
+            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.weight(1f),
         )
+        if (badgeCount > 0) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(colors.dangerRed),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = badgeCount.toString(),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
     }
 }
 

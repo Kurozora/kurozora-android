@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.sp
 import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.ui.R
 import app.kurozora.ui.components.KurozoraGlobalFooter
+import app.kurozora.ui.screens.profile.settings.family.CreateChildAccountScreen
+import app.kurozora.ui.screens.profile.settings.family.FamilySettingsScreen
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
@@ -54,6 +56,14 @@ import app.kurozora.ui.theme.LocalKurozoraColors
 fun SignUpChildScreen(
     appState: KurozoraAppState
 ) {
+    if (appState.isAuthenticated) {
+        if (appState.isChildAccount) {
+            FamilySettingsScreen(appState = appState)
+        } else {
+            CreateChildAccountScreen(appState = appState)
+        }
+        return
+    }
     val context = LocalContext.current
     val colors = LocalKurozoraColors.current
 

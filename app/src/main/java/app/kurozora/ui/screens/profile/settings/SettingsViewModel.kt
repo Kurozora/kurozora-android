@@ -47,6 +47,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kurozorakit.api.AccountUser
+import kurozorakit.api.IdentityCredential
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.KKLibrary
 import kurozorakit.data.enums.KKSearchScope
@@ -1029,13 +1030,20 @@ class SettingsViewModel(
         password: String,
         onSuccess: (KKLibrary.Kind) -> Unit = {},
     ) {
-        if (!hasSession()) {
-            _state.update { it.copy(dangerActionError = "You must be signed in to delete a library.") }
-            return
-        }
         val cleanPassword = password.trim()
         if (cleanPassword.isEmpty()) {
             _state.update { it.copy(dangerActionError = "Please enter your password to confirm.") }
+            return
+        }
+        clearLibraryViaKit(IdentityCredential.Password(cleanPassword), onSuccess)
+    }
+
+    fun clearLibraryViaKit(
+        identity: IdentityCredential,
+        onSuccess: (KKLibrary.Kind) -> Unit = {},
+    ) {
+        if (!hasSession()) {
+            _state.update { it.copy(dangerActionError = "You must be signed in to delete a library.") }
             return
         }
         val kindLabel = _state.value.deleteLibraryKind
@@ -1046,7 +1054,7 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             _state.update { it.copy(isDangerActionLoading = true, dangerActionError = null) }
-            when (val res = kurozoraKit.user().clearMyLibrary(kind, cleanPassword)) {
+            when (val res = kurozoraKit.user().clearMyLibrary(kind, identity)) {
                 is Result.Success -> {
                     val accountId = activeAccountIdForLocal()
                     if (accountId != null) {
@@ -1081,18 +1089,25 @@ class SettingsViewModel(
         password: String,
         onDeleted: () -> Unit = {},
     ) {
-        if (!hasSession()) {
-            _state.update { it.copy(dangerActionError = "You must be signed in to delete your account.") }
-            return
-        }
         val cleanPassword = password.trim()
         if (cleanPassword.isEmpty()) {
             _state.update { it.copy(dangerActionError = "Please enter your password to confirm.") }
             return
         }
+        deleteAccountViaKit(IdentityCredential.Password(cleanPassword), onDeleted)
+    }
+
+    fun deleteAccountViaKit(
+        identity: IdentityCredential,
+        onDeleted: () -> Unit = {},
+    ) {
+        if (!hasSession()) {
+            _state.update { it.copy(dangerActionError = "You must be signed in to delete your account.") }
+            return
+        }
         viewModelScope.launch {
             _state.update { it.copy(isDangerActionLoading = true, dangerActionError = null) }
-            when (val res = kurozoraKit.auth().deleteUser(cleanPassword)) {
+            when (val res = kurozoraKit.auth().deleteUser(identity)) {
                 is Result.Success -> {
                     libraryRealtimeBridge?.stop()
                     val accountId = activeAccountIdForLocal()

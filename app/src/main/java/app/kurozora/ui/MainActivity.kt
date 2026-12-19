@@ -8,13 +8,13 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.animation.doOnEnd
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.fragment.app.FragmentActivity
 import app.kurozora.core.i18n.AppLocaleManager
 import app.kurozora.core.navigation.DeepLinkBus
 import app.kurozora.core.navigation.KurozoraDeepLinkParser
@@ -24,7 +24,7 @@ import app.kurozora.ui.theme.KurozoraThemes
 import app.kurozora.ui.theme.shouldUseLightSystemBarIcons
 import org.koin.core.context.GlobalContext
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun attachBaseContext(newBase: Context) {
         val savedLanguage = AppLocaleManager.readPersistedLanguageSetting(newBase)
         super.attachBaseContext(AppLocaleManager.applyLocaleToBaseContext(newBase, savedLanguage))

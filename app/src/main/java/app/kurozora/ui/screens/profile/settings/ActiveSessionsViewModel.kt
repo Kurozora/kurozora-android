@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kurozorakit.api.IdentityCredential
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.models.user.session.Session
 import kurozorakit.data.models.user.tokens.AccessToken
@@ -33,6 +34,9 @@ class ActiveSessionsViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(ActiveSessionsState())
     val state: StateFlow<ActiveSessionsState> = _state.asStateFlow()
+
+    val kit: KurozoraKit
+        get() = kurozoraKit
 
     private var lastLoadedScope: String? = null
 
@@ -387,6 +391,64 @@ class ActiveSessionsViewModel(
     }
 
     fun signOutAllOthers(password: String? = null) {
+        if (!password.isNullOrBlank()) {
+            signOutAllOthers(IdentityCredential.Password(password.trim()))
+            return
+        }
+        val currentId = _state.value.sessions.firstOrNull()?.id
+        val otherIds = _state.value.sessions.drop(1).map { it.id }
+        if (otherIds.isEmpty()) {
+            _state.update { it.copy(isSignOutAllConfirmOpen = false) }
+            return
+        }
+        val snapshot = _state.value.sessions
+
+        _state.update { current ->
+            current.copy(
+                paged = current.paged.copy(items = current.paged.items.filter { it.id == currentId }),
+                isSelectMode = false,
+                selectedIds = emptySet(),
+                isSignOutAllConfirmOpen = false,
+                isMutating = true,
+                actionError = null,
+            )
+        }
+        if (!hasSession()) {
+            _state.update { it.copy(isMutating = false) }
+            return
+        }
+        viewModelScope.launch {
+            val failed = mutableSetOf<String>()
+            var firstError: String? = null
+            for (id in otherIds) {
+                val res = revokeSingleById(id)
+                if (res is Result.Error) {
+                    failed += id
+                    if (firstError == null) firstError = ErrorMessageProvider.getMessage(res.error)
+                }
+            }
+            if (failed.isEmpty()) {
+                _state.update {
+                    it.copy(
+                        isMutating = false,
+                        statusMessage = "All other sessions have been signed out.",
+                        actionError = null,
+                    )
+                }
+            } else {
+                val restored = snapshot.filter { it.id == currentId || it.id in failed }
+                _state.update { current ->
+                    current.copy(
+                        paged = current.paged.copy(items = restored),
+                        isMutating = false,
+                        actionError = firstError,
+                    )
+                }
+            }
+        }
+    }
+
+    fun signOutAllOthers(identity: IdentityCredential) {
         val currentId = _state.value.sessions.firstOrNull()?.id
         val otherIds = _state.value.sessions.drop(1).map { it.id }
         if (otherIds.isEmpty()) {
@@ -411,62 +473,32 @@ class ActiveSessionsViewModel(
             return
         }
         viewModelScope.launch {
-            if (!password.isNullOrBlank()) {
-                val otherTokenIds = otherIds.filter { it in tokenIdSet }
-                val otherWebIds = otherIds.filterNot { it in tokenIdSet }
-                var firstError: String? = null
-                if (otherTokenIds.isNotEmpty()) {
-                    val res = kurozoraKit.user().deleteAccessTokens(password, otherTokenIds)
-                    if (res is Result.Error) firstError = ErrorMessageProvider.getMessage(res.error)
-                }
-                if (otherWebIds.isNotEmpty()) {
-                    val res = kurozoraKit.user().deleteMySessions(password, otherWebIds)
-                    if (res is Result.Error && firstError == null) firstError = ErrorMessageProvider.getMessage(res.error)
-                }
-                if (firstError == null) {
-                    _state.update {
-                        it.copy(
-                            isMutating = false,
-                            statusMessage = "All other sessions have been signed out.",
-                            actionError = null,
-                        )
-                    }
-                } else {
-                    _state.update { current ->
-                        current.copy(
-                            paged = current.paged.copy(items = snapshot),
-                            isMutating = false,
-                            actionError = firstError,
-                        )
-                    }
+            val otherTokenIds = otherIds.filter { it in tokenIdSet }
+            val otherWebIds = otherIds.filterNot { it in tokenIdSet }
+            var firstError: String? = null
+            if (otherTokenIds.isNotEmpty()) {
+                val res = kurozoraKit.user().deleteAccessTokens(identity, listOf("all"))
+                if (res is Result.Error) firstError = ErrorMessageProvider.getMessage(res.error)
+            }
+            if (otherWebIds.isNotEmpty()) {
+                val res = kurozoraKit.user().deleteMySessions(identity, listOf("all"))
+                if (res is Result.Error && firstError == null) firstError = ErrorMessageProvider.getMessage(res.error)
+            }
+            if (firstError == null) {
+                _state.update {
+                    it.copy(
+                        isMutating = false,
+                        statusMessage = "All other sessions have been signed out.",
+                        actionError = null,
+                    )
                 }
             } else {
-                val failed = mutableSetOf<String>()
-                var firstError: String? = null
-                for (id in otherIds) {
-                    val res = revokeSingleById(id)
-                    if (res is Result.Error) {
-                        failed += id
-                        if (firstError == null) firstError = ErrorMessageProvider.getMessage(res.error)
-                    }
-                }
-                if (failed.isEmpty()) {
-                    _state.update {
-                        it.copy(
-                            isMutating = false,
-                            statusMessage = "All other sessions have been signed out.",
-                            actionError = null,
-                        )
-                    }
-                } else {
-                    val restored = snapshot.filter { it.id == currentId || it.id in failed }
-                    _state.update { current ->
-                        current.copy(
-                            paged = current.paged.copy(items = restored),
-                            isMutating = false,
-                            actionError = firstError,
-                        )
-                    }
+                _state.update { current ->
+                    current.copy(
+                        paged = current.paged.copy(items = snapshot),
+                        isMutating = false,
+                        actionError = firstError,
+                    )
                 }
             }
         }

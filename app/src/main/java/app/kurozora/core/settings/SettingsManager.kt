@@ -125,6 +125,9 @@ class SettingsManager(
         const val ACTIVE_ACCOUNT_ID_KEY = "app.kurozora.active_account_id"
         const val PREF_CRASH_REPORTING_ENABLED = "app.kurozora.crash_reporting_enabled"
         const val PREF_PENDING_LAUNCHER_ICON_ID = "app.kurozora.pending_launcher_icon_id"
+        const val PREF_APP_LOCK_ENABLED = "app.kurozora.app_lock_enabled"
+        const val PREF_APP_LOCK_TIMEOUT_SECONDS = "app.kurozora.app_lock_timeout_seconds"
+        val ALLOWED_APP_LOCK_TIMEOUT_SECONDS = setOf(0, 30, 60, 120, 180, 240, 300)
         private const val SCOPED_NAMESPACE_PREFIX = "user."
 
         const val GUEST_SCOPE = "guest"
@@ -173,6 +176,7 @@ class SettingsManager(
         const val PREF_EPISODE_REMINDER_LEAD_MINUTES = "app.kurozora.pref.episode_reminder_lead_minutes"
         const val PREF_NOTIFIED_BROADCAST_KEYS = "app.kurozora.pref.notified_broadcast_keys"
         const val PREF_SCHEDULED_REMINDER_COUNT = "app.kurozora.pref.scheduled_reminder_count"
+        const val PREF_IDENTITY_CONFIRMATION_METHOD = "app.kurozora.pref.identity_confirmation_method"
 
         const val DEFAULT_EPISODE_REMINDER_LEAD_MINUTES = 15
         val ALLOWED_EPISODE_REMINDER_LEAD_MINUTES = setOf(0, 15, 30, 60)
@@ -211,6 +215,7 @@ class SettingsManager(
             PREF_EPISODE_REMINDER_LEAD_MINUTES,
             PREF_NOTIFIED_BROADCAST_KEYS,
             PREF_SCHEDULED_REMINDER_COUNT,
+            PREF_IDENTITY_CONFIRMATION_METHOD,
         )
     }
 
@@ -645,7 +650,38 @@ class SettingsManager(
         writeScoped(PREF_SCHEDULED_REMINDER_COUNT, count.coerceAtLeast(0).toString())
     }
 
+    fun getIdentityConfirmationMethod(): String? =
+        readScoped(PREF_IDENTITY_CONFIRMATION_METHOD)?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun setIdentityConfirmationMethod(method: String?) {
+        val clean = method?.trim()
+        if (clean.isNullOrEmpty()) {
+            removeScoped(PREF_IDENTITY_CONFIRMATION_METHOD)
+        } else {
+            writeScoped(PREF_IDENTITY_CONFIRMATION_METHOD, clean)
+        }
+    }
+
     // --- Root-Level Device Preferences (survive account switches & Process Death) ---
+
+    fun isAppLockEnabled(): Boolean {
+        val raw = rootStore.getStringOrNull(PREF_APP_LOCK_ENABLED) ?: return false
+        return raw.equals("true", ignoreCase = true) || raw == "1"
+    }
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        rootStore.putString(PREF_APP_LOCK_ENABLED, if (enabled) "true" else "false")
+    }
+
+    fun getAppLockTimeoutSeconds(): Int {
+        val raw = rootStore.getStringOrNull(PREF_APP_LOCK_TIMEOUT_SECONDS)?.toIntOrNull()
+        return if (raw != null && raw in ALLOWED_APP_LOCK_TIMEOUT_SECONDS) raw else 0
+    }
+
+    fun setAppLockTimeoutSeconds(seconds: Int) {
+        val normalized = if (seconds in ALLOWED_APP_LOCK_TIMEOUT_SECONDS) seconds else 0
+        rootStore.putString(PREF_APP_LOCK_TIMEOUT_SECONDS, normalized.toString())
+    }
 
     fun isCrashReportingEnabled(): Boolean {
         val raw = rootStore.getStringOrNull(PREF_CRASH_REPORTING_ENABLED) ?: return false
