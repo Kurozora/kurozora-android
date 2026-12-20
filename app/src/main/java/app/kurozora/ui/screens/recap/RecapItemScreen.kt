@@ -1696,11 +1696,13 @@ private fun RecapEntityShelfSection(
                                         .then(if (entry.isStudio) Modifier.padding(10.dp) else Modifier),
                                 )
                             } else {
-                                Text(
-                                    text = entry.name.trim().take(1).uppercase(locale).ifBlank { "?" },
-                                    color = colors.textPrimary,
-                                    fontSize = 28.sp,
-                                    fontWeight = FontWeight.Black,
+                                Image(
+                                    painter = fallbackPainter,
+                                    contentDescription = entry.name,
+                                    contentScale = if (entry.isStudio) ContentScale.Fit else ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .then(if (entry.isStudio) Modifier.padding(10.dp) else Modifier),
                                 )
                             }
                         }
