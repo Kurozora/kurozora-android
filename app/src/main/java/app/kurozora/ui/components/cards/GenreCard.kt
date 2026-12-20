@@ -1,8 +1,10 @@
 package app.kurozora.ui.components.cards
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -23,11 +25,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.util.parseHexColor
 import app.kurozora.core.util.usableImageUrl
+import app.kurozora.ui.R
 import coil3.compose.AsyncImage
 import kurozorakit.data.models.genre.Genre
 
@@ -105,6 +110,7 @@ internal fun TaxonomyCardLayout(
                         .height(152.dp),
                     contentAlignment = Alignment.Center,
                 ) {
+                    TaxonomyBackgroundArtwork()
                     TaxonomySymbolArtwork(
                         name = name,
                         symbolUrl = symbolUrl,
@@ -162,6 +168,7 @@ internal fun TaxonomyCardLayout(
                 .fillMaxSize()
                 .background(backgroundGradient)
         ) {
+            TaxonomyBackgroundArtwork()
             TaxonomySymbolArtwork(
                 name = name,
                 symbolUrl = symbolUrl,
@@ -206,6 +213,24 @@ internal fun TaxonomyCardLayout(
             }
         }
     }
+}
+
+@Composable
+private fun BoxScope.TaxonomyBackgroundArtwork() {
+    Image(
+        painter = painterResource(R.drawable.taxonomy_pattern),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.matchParentSize(),
+    )
+    Image(
+        painter = painterResource(R.drawable.taxonomy_grain),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .matchParentSize()
+            .alpha(0.45f),
+    )
 }
 
 @Composable
