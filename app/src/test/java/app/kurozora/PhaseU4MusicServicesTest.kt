@@ -408,6 +408,12 @@ class PhaseU4MusicServicesTest {
         assertTrue("Overlay must render album artwork via AsyncImage", overlayBody.contains("AsyncImage("))
         assertTrue("Overlay must use placeholder_music_album fallback", overlayBody.contains("placeholder_music_album"))
         assertTrue("Overlay must use artwork backgroundColor tint", overlayBody.contains("attrs.artwork?.backgroundColor"))
+        assertTrue("Overlay must always render the large hero artwork", overlayBody.contains("item(key = \"hero_album_artwork\")"))
+        assertFalse("Hero artwork must not depend on lyrics or video state", overlayBody.contains("if (!isVideoMode && lyricLines.isEmpty())"))
+        assertTrue("Overlay must use the tablet width breakpoint", overlayBody.contains("maxWidth >= 840.dp"))
+        assertTrue("Overlay must use the desktop width breakpoint", overlayBody.contains("maxWidth >= 1200.dp"))
+        assertTrue("Wide overlay content must cap its width", overlayBody.contains("widthIn(max ="))
+        assertTrue("Compact hero artwork must be accounted for during lyric auto-scroll", overlayBody.contains("heroListItemOffset = if (isWideLayout) 0 else 1"))
         assertTrue("Overlay must mount InAppYouTubeMusicPlayer in video mode", overlayBody.contains("InAppYouTubeMusicPlayer("))
         assertFalse(
             "Overlay must not render the redundant music_listen_full_on button",

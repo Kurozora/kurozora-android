@@ -94,6 +94,32 @@ class PhaseW1IconsAndParentalGuideTest {
         assertTrue("Overlay must render circular icon buttons", overlayBody.contains("CircleShape"))
     }
 
+    @Test
+    fun songDetailUsesCompactActionsAndGroupedMoreMenu() {
+        val mainDir = findMainDir()
+        val songDetailFile = File(mainDir, "java/app/kurozora/ui/screens/detail/song/SongDetailScreen.kt")
+        val songDetailSource = songDetailFile.readText()
+        val actionStart = songDetailSource.indexOf("// Primary Playback, Share, Edit & More Actions Row")
+        val actionEnd = songDetailSource.indexOf("if (playbackError != null)", actionStart)
+        assertTrue("Song detail actions row must exist", actionStart >= 0 && actionEnd > actionStart)
+        val actionRow = songDetailSource.substring(actionStart, actionEnd)
+
+        assertFalse("Song detail must not render an inline synced lyrics card", songDetailSource.contains("InlineSyncedLyricsCard(\n            song = song"))
+        assertFalse("Song detail must not render the separate synced lyrics action", actionRow.contains("R.string.song_synced_lyrics_btn"))
+        assertFalse("Song detail must not render a separate listen-on action", actionRow.contains(".clickable { launchStreamingService(preferredServiceEnum) }"))
+        assertTrue("Preview action must remain", actionRow.contains("R.string.song_preview"))
+        assertTrue("Share icon action must remain", actionRow.contains("Icons.Default.Share"))
+        assertTrue("Edit icon action must remain", actionRow.contains("Icons.Default.Edit"))
+        assertTrue("More icon action must remain", actionRow.contains("Icons.Default.MoreHoriz"))
+
+        assertTrue("More menu must include a View on submenu", songDetailSource.contains("R.string.player_view_on") && songDetailSource.contains("\"view_on\""))
+        assertTrue("More menu must include a Copy submenu", songDetailSource.contains("R.string.action_copy") && songDetailSource.contains("\"copy\""))
+        assertTrue("More menu must retain service destinations", songDetailSource.contains("MusicStreamingService.ConcreteServices.forEach"))
+        assertTrue("More menu must retain title and link copying", songDetailSource.contains("R.string.player_copy_title") && songDetailSource.contains("R.string.player_copy_link"))
+        assertTrue("More menu must retain sharing", songDetailSource.contains("R.string.action_share"))
+        assertTrue("Contribution edit action must remain permission-gated", songDetailSource.contains("if (appState.canContribute)"))
+    }
+
     // -------------------------------------------------------------------------
     // 2. Support Us Brand VectorDrawables & SettingsSubScreens Wiring
     // -------------------------------------------------------------------------

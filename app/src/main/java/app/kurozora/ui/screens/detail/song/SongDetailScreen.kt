@@ -24,8 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Pause
@@ -134,6 +136,7 @@ fun SongDetailScreen(
     }
 
     var clipboardBanner by remember(songId) { mutableStateOf<String?>(null) }
+    var activeMoreSubmenu by remember(songId) { mutableStateOf<String?>(null) }
     LaunchedEffect(clipboardBanner) {
         if (clipboardBanner != null) {
             delay(2600L)
@@ -393,7 +396,7 @@ fun SongDetailScreen(
             }
             Text(attrs.artist, color = colors.tint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
 
-            // Primary Playback, Synced Lyrics, Edit & More Actions Row
+            // Primary Playback, Share, Edit & More Actions Row
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -444,44 +447,6 @@ fun SongDetailScreen(
                     )
                 }
 
-                if (appState.musicPlaybackMode != MusicPlaybackMode.OPEN_PREFERRED_SERVICE) {
-                    Row(
-                        modifier = Modifier
-                            .clip(KurozoraDimens.ShapeFull)
-                            .background(colors.bgSecondary)
-                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeFull)
-                            .clickable { launchStreamingService(preferredServiceEnum) }
-                            .padding(horizontal = 13.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.music_listen_full_on, preferredService),
-                            color = colors.textPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = stringResource(R.string.song_open_service_plain, preferredService),
-                            tint = colors.tint,
-                            modifier = Modifier.size(13.dp)
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .clip(KurozoraDimens.ShapeFull)
-                        .background(colors.bgSecondary)
-                        .border(1.dp, colors.tint, KurozoraDimens.ShapeFull)
-                        .clickable { appState.openSyncedLyricsOverlay(song, state.lyricsTracks) }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(stringResource(R.string.song_synced_lyrics_btn), color = colors.tint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-
                 Box(
                     modifier = Modifier
                         .size(36.dp)
@@ -524,53 +489,121 @@ fun SongDetailScreen(
                     }
                     DropdownMenu(
                         expanded = state.isMoreMenuOpen,
-                        onDismissRequest = { viewModel.setMoreMenuOpen(false) },
+                        onDismissRequest = {
+                            viewModel.setMoreMenuOpen(false)
+                            activeMoreSubmenu = null
+                        },
                         modifier = Modifier
                             .background(colors.bgSecondary)
                             .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
                     ) {
-                        MusicStreamingService.ConcreteServices.forEach { service ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.player_view_on_service, service.displayName), color = colors.textPrimary, fontSize = 13.sp) },
-                                onClick = {
-                                    viewModel.setMoreMenuOpen(false)
-                                    launchStreamingService(service)
+                        when (activeMoreSubmenu) {
+                            null -> {
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(16.dp))
+                                                Text(stringResource(R.string.player_view_on), color = colors.textPrimary, fontSize = 13.sp)
+                                            }
+                                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                                        }
+                                    },
+                                    onClick = { activeMoreSubmenu = "view_on" }
+                                )
+                                HorizontalDivider(color = colors.borderPrimary)
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(16.dp))
+                                                Text(stringResource(R.string.action_copy), color = colors.textPrimary, fontSize = 13.sp)
+                                            }
+                                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                                        }
+                                    },
+                                    onClick = { activeMoreSubmenu = "copy" }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_share), color = colors.textPrimary, fontSize = 13.sp) },
+                                    onClick = {
+                                        viewModel.setMoreMenuOpen(false)
+                                        if (!ExternalLinkUtils.shareTextLink(context, attrs.title, songUrl)) {
+                                            appState.activeShareUrl = attrs.title to songUrl
+                                        }
+                                    }
+                                )
+                                if (appState.canContribute) {
+                                    HorizontalDivider(color = colors.borderPrimary)
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.contrib_suggest_edit), color = colors.textPrimary, fontSize = 13.sp) },
+                                        onClick = {
+                                            viewModel.setMoreMenuOpen(false)
+                                            appState.navigate("/songs/${song.id}/edit")
+                                        }
+                                    )
                                 }
-                            )
-                        }
-                        HorizontalDivider(color = colors.borderPrimary)
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.player_copy_title), color = colors.textPrimary, fontSize = 13.sp) },
-                            onClick = {
-                                viewModel.setMoreMenuOpen(false)
-                                copyToClipboard(attrs.title, attrs.title)
                             }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.player_copy_link), color = colors.textPrimary, fontSize = 13.sp) },
-                            onClick = {
-                                viewModel.setMoreMenuOpen(false)
-                                copyToClipboard(songUrl, songUrl)
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_share), color = colors.textPrimary, fontSize = 13.sp) },
-                            onClick = {
-                                viewModel.setMoreMenuOpen(false)
-                                if (!ExternalLinkUtils.shareTextLink(context, attrs.title, songUrl)) {
-                                    appState.activeShareUrl = attrs.title to songUrl
+
+                            "view_on" -> {
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = colors.tint, modifier = Modifier.size(16.dp))
+                                            Text(stringResource(R.string.player_view_on), color = colors.tint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    },
+                                    onClick = { activeMoreSubmenu = null }
+                                )
+                                HorizontalDivider(color = colors.borderPrimary)
+                                MusicStreamingService.ConcreteServices.forEach { service ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.player_view_on_service, service.displayName), color = colors.textPrimary, fontSize = 13.sp) },
+                                        onClick = {
+                                            viewModel.setMoreMenuOpen(false)
+                                            activeMoreSubmenu = null
+                                            launchStreamingService(service)
+                                        }
+                                    )
                                 }
                             }
-                        )
-                        if (appState.canContribute) {
-                            HorizontalDivider(color = colors.borderPrimary)
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.contrib_suggest_edit), color = colors.textPrimary, fontSize = 13.sp) },
-                                onClick = {
-                                    viewModel.setMoreMenuOpen(false)
-                                    appState.navigate("/songs/${song.id}/edit")
-                                }
-                            )
+
+                            "copy" -> {
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = colors.tint, modifier = Modifier.size(16.dp))
+                                            Text(stringResource(R.string.action_copy), color = colors.tint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    },
+                                    onClick = { activeMoreSubmenu = null }
+                                )
+                                HorizontalDivider(color = colors.borderPrimary)
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.player_copy_title), color = colors.textPrimary, fontSize = 13.sp) },
+                                    onClick = {
+                                        viewModel.setMoreMenuOpen(false)
+                                        activeMoreSubmenu = null
+                                        copyToClipboard(attrs.title, attrs.title)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.player_copy_link), color = colors.textPrimary, fontSize = 13.sp) },
+                                    onClick = {
+                                        viewModel.setMoreMenuOpen(false)
+                                        activeMoreSubmenu = null
+                                        copyToClipboard(songUrl, songUrl)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -623,29 +656,7 @@ fun SongDetailScreen(
         // 4. Shared Reference DetailStatsStrip
         DetailStatsStrip(stats = statsItems)
 
-        // 5. Inline Live Synced Lyrics Card (with fallback to static lyrics)
-        InlineSyncedLyricsCard(
-            song = song,
-            lyricsTracks = state.lyricsTracks,
-            selectedIndex = state.selectedLyricIndex,
-            isLoading = state.isLyricsLoading,
-            isActiveSong = isThisSongActive,
-            playbackPositionMs = if (isThisSongActive) appState.playbackPositionMs else -1L,
-            showRomaji = appState.showLyricsRomaji,
-            translationLang = appState.lyricsTranslationLanguage,
-            onSelectTrack = { viewModel.selectLyricTrack(it) },
-            onToggleRomaji = { appState.showLyricsRomaji = !appState.showLyricsRomaji },
-            onSelectTranslation = { appState.lyricsTranslationLanguage = it },
-            onSeekToLine = { seekMs ->
-                if (!isThisSongActive) {
-                    appState.playOrPauseSong(song, state.lyrics, state.lyricsTracks)
-                }
-                appState.seekSongTo(seekMs)
-            },
-            onOpenFullscreen = { appState.openSyncedLyricsOverlay(song, state.lyricsTracks) }
-        )
-
-        // 6. Live Ratings & Reviews (before Information & As Heard On shelves)
+        // 5. Live Ratings & Reviews (before Information & As Heard On shelves)
         SecondaryDetailReviewsSection(
             targetId = song.id,
             targetKind = "song",

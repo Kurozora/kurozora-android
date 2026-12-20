@@ -2487,25 +2487,34 @@ fun FullscreenLyricsOverlay(
         }
     }
 
-    LaunchedEffect(activeLineIndex, isScrubbing) {
-        if (!isScrubbing && activeLineIndex >= 0 && lyricLines.isNotEmpty()) {
-            listState.animateScrollToItem((activeLineIndex - 1).coerceAtLeast(0))
-        }
-    }
-
     Surface(
         modifier = Modifier
             .fillMaxSize()
             .pointerInput(Unit) {},
         color = colors.bgPrimary,
     ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ambientBackground)
-            .pointerInput(Unit) {}
-            .padding(horizontal = 20.dp, vertical = 14.dp)
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isWideDesktop = maxWidth >= 1200.dp
+        val isExpandedTablet = maxWidth >= 840.dp && !isWideDesktop
+        val isWideLayout = isWideDesktop || isExpandedTablet
+        val heroArtworkSize = if (isWideDesktop) 300.dp else 224.dp
+
+        LaunchedEffect(activeLineIndex, isScrubbing, isWideLayout) {
+            if (!isScrubbing && activeLineIndex >= 0 && lyricLines.isNotEmpty()) {
+                val heroListItemOffset = if (isWideLayout) 0 else 1
+                listState.animateScrollToItem((activeLineIndex - 1 + heroListItemOffset).coerceAtLeast(0))
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .widthIn(max = if (isWideDesktop) 1440.dp else maxWidth)
+                .fillMaxSize()
+                .align(Alignment.TopCenter)
+                .background(ambientBackground)
+                .pointerInput(Unit) {}
+                .padding(horizontal = 20.dp, vertical = 14.dp)
+        ) {
         // Header with prominent album artwork thumbnail, title/artist, close & stop controls
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2773,54 +2782,50 @@ fun FullscreenLyricsOverlay(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Auto-Scrolling Synchronized Lyrics LazyColumn (with centered Hero Artwork when lyrics are absent/static)
-        LazyColumn(
-            state = listState,
+        // Auto-Scrolling Synchronized Lyrics LazyColumn with persistent artwork on wide layouts
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .fillMaxWidth()
         ) {
-            if (!isVideoMode && lyricLines.isEmpty()) {
-                item(key = "hero_album_artwork") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp, bottom = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
+            if (isWideLayout) {
+                FullscreenLyricsArtwork(
+                    artworkUrl = artworkUrl,
+                    title = attrs.title,
+                    artworkBg = artworkBg,
+                    frameBorder = colors.iconFrameBorder,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .size(heroArtworkSize)
+                )
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = if (isWideLayout) heroArtworkSize + 24.dp else 0.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (!isWideLayout) {
+                    item(key = "hero_album_artwork") {
+                        Column(
                             modifier = Modifier
-                                .size(196.dp)
-                                .shadow(18.dp, RoundedCornerShape(18.dp))
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Brush.linearGradient(listOf(artworkBg, Color(0xFF0F172A))))
-                                .border(1.dp, colors.iconFrameBorder, RoundedCornerShape(18.dp)),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            if (!artworkUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = artworkUrl,
-                                    contentDescription = attrs.title,
-                                    error = albumFallbackPainter,
-                                    fallback = albumFallbackPainter,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Image(
-                                    painter = albumFallbackPainter,
-                                    contentDescription = attrs.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
+                            FullscreenLyricsArtwork(
+                                artworkUrl = artworkUrl,
+                                title = attrs.title,
+                                artworkBg = artworkBg,
+                                frameBorder = colors.iconFrameBorder,
+                                modifier = Modifier.size(196.dp)
+                            )
                         }
                     }
                 }
-            }
 
             when {
                 appState.isLyricsLoading && lyricLines.isEmpty() -> {
@@ -3031,6 +3036,7 @@ fun FullscreenLyricsOverlay(
                     }
                 }
             }
+        }
         }
 
         // Bottom Controls Card (Audio Scrubber in Preview mode + Lyrics Options + Persistent Streaming Service Bar)
@@ -3312,7 +3318,45 @@ fun FullscreenLyricsOverlay(
                 }
             }
         }
+        }
     }
+}
+}
+
+@Composable
+private fun FullscreenLyricsArtwork(
+    artworkUrl: String?,
+    title: String,
+    artworkBg: Color,
+    frameBorder: Color,
+    modifier: Modifier,
+) {
+    val albumFallbackPainter = painterResource(R.drawable.placeholder_music_album)
+    Box(
+        modifier = modifier
+            .shadow(18.dp, RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.linearGradient(listOf(artworkBg, Color(0xFF0F172A))))
+            .border(1.dp, frameBorder, RoundedCornerShape(18.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!artworkUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = artworkUrl,
+                contentDescription = title,
+                error = albumFallbackPainter,
+                fallback = albumFallbackPainter,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Image(
+                painter = albumFallbackPainter,
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }
 
