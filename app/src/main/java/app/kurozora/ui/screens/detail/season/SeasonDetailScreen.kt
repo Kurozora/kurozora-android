@@ -65,6 +65,7 @@ import app.kurozora.ui.components.cards.EpisodeCard
 import app.kurozora.ui.components.cards.SeasonCard
 import app.kurozora.ui.screens.contribution.components.CatalogDetailLoadEffect
 import app.kurozora.ui.screens.contribution.components.SuggestEditActionButton
+import app.kurozora.ui.screens.detail.DetailCollapsibleTextSection
 import app.kurozora.ui.screens.profile.CatalogSearchToolbarRow
 import app.kurozora.ui.screens.profile.OrangeOutlinedFilterChipRow
 import app.kurozora.ui.state.KurozoraAppState
@@ -314,20 +315,11 @@ fun SeasonDetailScreen(
                 )
 
                 season.attributes.synopsis?.takeIf { it.isNotBlank() }?.let { synopsis ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = stringResource(R.string.detail_synopsis),
-                            color = colors.textPrimary,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = synopsis,
-                            color = colors.textSecondary,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp
-                        )
-                    }
+                    DetailCollapsibleTextSection(
+                        title = stringResource(R.string.detail_synopsis),
+                        text = synopsis,
+                        key = season.id,
+                    )
                 }
 
                 CatalogSearchToolbarRow(

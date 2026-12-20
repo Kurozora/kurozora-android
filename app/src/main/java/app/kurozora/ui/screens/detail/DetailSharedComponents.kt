@@ -68,11 +68,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.util.currentAppLocale
+import app.kurozora.ui.R
 import app.kurozora.ui.components.SectionHeaderRow
 import app.kurozora.ui.theme.LocalKurozoraColors
 import java.time.DayOfWeek
@@ -431,7 +433,11 @@ fun DetailCollapsibleTextSection(
         )
         if (text.length > collapseThreshold) {
             Text(
-                text = if (isExpanded) "less" else "more",
+                text = if (isExpanded) {
+                    stringResource(R.string.action_less)
+                } else {
+                    stringResource(R.string.action_more)
+                },
                 color = colors.tint,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
