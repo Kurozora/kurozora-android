@@ -22,6 +22,7 @@ import app.kurozora.ui.screens.recap.RecapItemViewModel
 import app.kurozora.ui.state.KurozoraAppState
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -544,6 +545,7 @@ class Phase7SocialFeedNotificationsTest {
         assertTrue(emptyVm.state.value.recaps.isEmpty())
         assertNull(emptyVm.state.value.selectedRecap)
         assertTrue(emptyVm.state.value.recapItems.isEmpty())
+        emptyVm.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
 
         // Case 2: Populated API recaps -> loads details + stats + hydrates entities
         val populatedKit = KurozoraKit.mock {
@@ -555,6 +557,8 @@ class Phase7SocialFeedNotificationsTest {
         awaitUntil { vm.state.value.recaps.isNotEmpty() && !vm.state.value.isLoading && !vm.state.value.isLoadingDetails }
         assertNotNull(vm.state.value.selectedRecap)
         assertTrue(vm.state.value.recapItems.isNotEmpty() || vm.state.value.recapStats.isNotEmpty())
+        vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
+        Unit
     }
 
     @Test

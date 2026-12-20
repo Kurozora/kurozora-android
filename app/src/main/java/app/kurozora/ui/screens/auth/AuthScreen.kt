@@ -1,8 +1,6 @@
 package app.kurozora.ui.screens.auth
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +34,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,19 +57,19 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.kurozora.core.settings.AndroidAppIconManager
+import app.kurozora.core.media.CropAspectPreset
 import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
 import app.kurozora.ui.components.KurozoraAppIconSquircle
 import app.kurozora.ui.components.KurozoraGlobalFooter
+import app.kurozora.ui.components.media.ImageCropperDialog
+import app.kurozora.ui.components.media.ProfileImageStudioSheet
+import app.kurozora.ui.components.media.StudioImageTarget
 import app.kurozora.ui.components.security.PasswordRequirementsChecklist
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * `AuthScreen` (`/sign-in`, `/sign-up`, `/forgot-password`) wired to `KurozoraKit.auth()`,
@@ -91,27 +88,9 @@ fun AuthScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val colors = LocalKurozoraColors.current
-    val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsState()
-
-    val avatarPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val bytes = withContext(Dispatchers.IO) {
-                runCatching {
-                    context.contentResolver.openInputStream(uri)?.use { stream ->
-                        val data = stream.readBytes()
-                        if (data.size <= 5 * 1024 * 1024) data else null
-                    }
-                }.getOrNull()
-            }
-            if (bytes != null && bytes.isNotEmpty()) {
-                viewModel.updateProfileImage(bytes, uri.lastPathSegment ?: "avatar.jpg")
-            }
-        }
-    }
+    var isAvatarStudioOpen by remember { mutableStateOf(false) }
+    var cropperSourceUri by remember { mutableStateOf<Uri?>(null) }
 
     Column(
         modifier = Modifier
@@ -235,8 +214,7 @@ fun AuthScreen(
                             .background(colors.bgPrimary)
                             .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
                             .clickable(enabled = !state.isLoading) {
-                                AndroidAppIconManager.suppressNextBackgroundApply()
-                                avatarPickerLauncher.launch("image/*")
+                                isAvatarStudioOpen = true
                             }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -584,6 +562,37 @@ fun AuthScreen(
             },
         )
         Spacer(modifier = Modifier.height(80.dp))
+    }
+
+    if (isAvatarStudioOpen) {
+        ProfileImageStudioSheet(
+            target = StudioImageTarget.AVATAR,
+            kurozoraKit = viewModel.kit,
+            allowAnimatedGif = false,
+            initialDisplayName = state.username.ifBlank { state.email.substringBefore('@') },
+            onDismiss = { isAvatarStudioOpen = false },
+            onPickPhotoUri = { uri ->
+                isAvatarStudioOpen = false
+                cropperSourceUri = uri
+            },
+            onApplyRenderedBytes = { bytes ->
+                isAvatarStudioOpen = false
+                viewModel.updateProfileImage(bytes, "avatar.jpg")
+            },
+        )
+    }
+
+    cropperSourceUri?.let { uri ->
+        ImageCropperDialog(
+            sourceUri = uri,
+            preset = CropAspectPreset.AVATAR,
+            allowAnimatedGif = false,
+            onDismiss = { cropperSourceUri = null },
+            onCropped = { bytes ->
+                cropperSourceUri = null
+                viewModel.updateProfileImage(bytes, "avatar.jpg")
+            },
+        )
     }
 }
 

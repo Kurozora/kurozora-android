@@ -19,12 +19,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -498,7 +500,8 @@ fun ProfileImageStudioSheet(
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxHeight()
+                .widthIn(max = 1440.dp)
                 .background(colors.bgPrimary)
                 .statusBarsPadding()
                 .navigationBarsPadding()
@@ -649,191 +652,254 @@ fun ProfileImageStudioSheet(
                 )
             }
 
-            // Pinned Discord-Style Live Profile Card Preview (hidden on Characters tab for full grid height)
-            if (isRenderTab) {
-                StudioLiveProfilePreviewSection(
-                    target = target,
-                    previewState = previewState,
-                    displayName = resolvedDisplayName,
-                    usernameHandle = usernameHandle,
-                    currentAvatarUrl = currentAvatarUrl,
-                    currentBannerUrl = currentBannerUrl,
-                    currentAvatarFocalX = currentAvatarFocalX,
-                    currentAvatarFocalY = currentAvatarFocalY,
-                    currentBannerFocalX = currentBannerFocalX,
-                    currentBannerFocalY = currentBannerFocalY,
-                    shuffleEnabled = !isBusyExporting,
-                    onShuffle = shuffleActiveStyle,
-                )
+            val tabContent: @Composable (Modifier, Boolean) -> Unit = { contentModifier, useAdaptiveGrid ->
+                Box(modifier = contentModifier.fillMaxWidth()) {
+                    when (activeTab) {
+                        StudioSourceTab.CHARACTERS -> {
+                            val character = focusedCharacter
+                            if (character != null) {
+                                CharacterImagesContent(
+                                    character = character,
+                                    images = characterImages,
+                                    useAdaptiveGrid = useAdaptiveGrid,
+                                    isLoading = isLoadingCharacterImages,
+                                    loadFailed = characterImagesLoadFailed,
+                                    downloadingImageUrl = downloadingCharacterImageUrl,
+                                    downloadErrorRes = characterDownloadErrorRes,
+                                    isBusy = isBusyExporting,
+                                    onBack = { if (!isBusyExporting) closeCharacterImages() },
+                                    onRetry = {
+                                        characterDownloadErrorRes = null
+                                        characterImagesReloadTick++
+                                    },
+                                    onSelectImage = { media ->
+                                        if (isBusyExporting) return@CharacterImagesContent
+                                        val url = media.usableImageUrl()
+                                        if (url.isNullOrBlank()) {
+                                            characterDownloadErrorRes = R.string.studio_character_download_error
+                                        } else {
+                                            downloadCharacterImage(character, url)
+                                        }
+                                    },
+                                )
+                            } else {
+                                CharactersTabContent(
+                                    query = characterQuery,
+                                    onQueryChange = { next ->
+                                        characterQuery = next
+                                        characterDownloadErrorRes = null
+                                    },
+                                    characters = characters,
+                                    useAdaptiveGrid = useAdaptiveGrid,
+                                    isLoading = isLoadingCharacters,
+                                    loadFailed = characterLoadFailed,
+                                    downloadingCharacterId = downloadingCharacterId,
+                                    downloadErrorRes = characterDownloadErrorRes,
+                                    isBusy = isBusyExporting,
+                                    onRetry = {
+                                        characterDownloadErrorRes = null
+                                        characterReloadTick++
+                                    },
+                                    onSelectCharacter = { selected ->
+                                        if (isBusyExporting) return@CharactersTabContent
+                                        if (selected.attributes.profile.usableImageUrl().isNullOrBlank()) {
+                                            characterDownloadErrorRes = R.string.studio_character_download_error
+                                            return@CharactersTabContent
+                                        }
+                                        openCharacterImages(selected)
+                                    },
+                                )
+                            }
+                        }
 
-                exportErrorRes?.let { errRes ->
-                    StudioInlineErrorBanner(
-                        message = stringResource(errRes),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                    )
-                }
-
-                HorizontalDivider(color = colors.borderPrimary, thickness = 1.dp)
-            }
-
-            // Tab Body
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            ) {
-                when (activeTab) {
-                    StudioSourceTab.CHARACTERS -> {
-                        val character = focusedCharacter
-                        if (character != null) {
-                            CharacterImagesContent(
-                                character = character,
-                                images = characterImages,
-                                isLoading = isLoadingCharacterImages,
-                                loadFailed = characterImagesLoadFailed,
-                                downloadingImageUrl = downloadingCharacterImageUrl,
-                                downloadErrorRes = characterDownloadErrorRes,
+                        StudioSourceTab.EMOJI -> {
+                            EmojiTabContent(
+                                customEmojiText = customEmojiText,
+                                isCustomEmojiInvalid = isCustomEmojiInvalid,
+                                selectedEmoji = selectedEmoji,
+                                selectedGradientIndex = selectedGradientIndex,
                                 isBusy = isBusyExporting,
-                                onBack = { if (!isBusyExporting) closeCharacterImages() },
-                                onRetry = {
-                                    characterDownloadErrorRes = null
-                                    characterImagesReloadTick++
-                                },
-                                onSelectImage = { media ->
-                                    if (isBusyExporting) return@CharacterImagesContent
-                                    val url = media.usableImageUrl()
-                                    if (url.isNullOrBlank()) {
-                                        characterDownloadErrorRes = R.string.studio_character_download_error
-                                    } else {
-                                        downloadCharacterImage(character, url)
+                                onCustomEmojiChange = { raw ->
+                                    val clamped = ProfanityFilter.takeGraphemes(
+                                        text = raw,
+                                        maxCount = ProfanityFilter.MAX_EMOJI_GRAPHEMES,
+                                    )
+                                    customEmojiText = clamped
+                                    val trimmed = clamped.trim()
+                                    if (trimmed.isNotEmpty() && ProfanityFilter.isValidEmojiInput(trimmed)) {
+                                        selectedEmoji = trimmed
                                     }
+                                    exportErrorRes = null
+                                },
+                                onSelectCuratedEmoji = { emoji ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedEmoji = emoji
+                                    customEmojiText = ""
+                                    exportErrorRes = null
+                                },
+                                onSelectGradient = { index ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedGradientIndex = index
+                                    exportErrorRes = null
                                 },
                             )
-                        } else {
-                            CharactersTabContent(
-                                query = characterQuery,
-                                onQueryChange = { next ->
-                                    characterQuery = next
-                                    characterDownloadErrorRes = null
-                                },
-                                characters = characters,
-                                isLoading = isLoadingCharacters,
-                                loadFailed = characterLoadFailed,
-                                downloadingCharacterId = downloadingCharacterId,
-                                downloadErrorRes = characterDownloadErrorRes,
+                        }
+
+                        StudioSourceTab.KAOMOJI -> {
+                            KaomojiTabContent(
+                                selectedCategoryId = selectedKaomojiCategoryId,
+                                selectedKaomoji = selectedKaomoji,
+                                selectedGradientIndex = selectedGradientIndex,
                                 isBusy = isBusyExporting,
-                                onRetry = {
-                                    characterDownloadErrorRes = null
-                                    characterReloadTick++
+                                onSelectCategory = { categoryId ->
+                                    selectedKaomojiCategoryId = categoryId
                                 },
-                                onSelectCharacter = { selected ->
-                                    if (isBusyExporting) return@CharactersTabContent
-                                    if (selected.attributes.profile.usableImageUrl().isNullOrBlank()) {
-                                        characterDownloadErrorRes = R.string.studio_character_download_error
-                                        return@CharactersTabContent
+                                onSelectKaomoji = { kaomoji ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedKaomoji = kaomoji
+                                    exportErrorRes = null
+                                },
+                                onSelectGradient = { index ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedGradientIndex = index
+                                    exportErrorRes = null
+                                },
+                            )
+                        }
+
+                        StudioSourceTab.MONOGRAM,
+                        StudioSourceTab.PHOTOS,
+                        -> {
+                            MonogramTabContent(
+                                monogramText = monogramText,
+                                isProfane = isMonogramProfane,
+                                selectedFontStyle = selectedFontStyle,
+                                selectedGradientIndex = selectedGradientIndex,
+                                isBusy = isBusyExporting,
+                                onMonogramChange = { raw ->
+                                    val clamped = ProfanityFilter.takeGraphemes(
+                                        text = raw,
+                                        maxCount = ProfanityFilter.MAX_MONOGRAM_LENGTH,
+                                    )
+                                    monogramText = clamped
+                                    val cleaned = clamped.trim()
+                                    if (cleaned.isNotEmpty() && !ProfanityFilter.isProfaneMonogram(cleaned)) {
+                                        lastSafeMonogram = cleaned.uppercase(Locale.ROOT)
                                     }
-                                    openCharacterImages(selected)
+                                    exportErrorRes = null
+                                },
+                                onSelectFontStyle = { style ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedFontStyle = style
+                                    exportErrorRes = null
+                                },
+                                onSelectGradient = { index ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedGradientIndex = index
+                                    exportErrorRes = null
+                                },
+                                onSelectPreset = { initials, gradientIdx ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    monogramText = initials
+                                    lastSafeMonogram = initials.uppercase(Locale.ROOT)
+                                    selectedGradientIndex = gradientIdx.coerceIn(0, STUDIO_GRADIENT_PRESETS.lastIndex)
+                                    exportErrorRes = null
                                 },
                             )
                         }
                     }
+                }
+            }
 
-                    StudioSourceTab.EMOJI -> {
-                        EmojiTabContent(
-                            customEmojiText = customEmojiText,
-                            isCustomEmojiInvalid = isCustomEmojiInvalid,
-                            selectedEmoji = selectedEmoji,
-                            selectedGradientIndex = selectedGradientIndex,
-                            isBusy = isBusyExporting,
-                            onCustomEmojiChange = { raw ->
-                                val clamped = ProfanityFilter.takeGraphemes(
-                                    text = raw,
-                                    maxCount = ProfanityFilter.MAX_EMOJI_GRAPHEMES,
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                val isWideScreen = maxWidth >= 840.dp
+
+                if (isWideScreen && isRenderTab) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize(),
+                    ) {
+                        tabContent(Modifier.weight(1.1f).fillMaxHeight(), isWideScreen)
+
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .fillMaxHeight()
+                                .background(colors.borderPrimary),
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .weight(0.9f)
+                                .fillMaxHeight()
+                                .background(colors.bgSecondary.copy(alpha = 0.35f))
+                                .padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            StudioLiveProfilePreviewSection(
+                                target = target,
+                                previewState = previewState,
+                                displayName = resolvedDisplayName,
+                                usernameHandle = usernameHandle,
+                                currentAvatarUrl = currentAvatarUrl,
+                                currentBannerUrl = currentBannerUrl,
+                                currentAvatarFocalX = currentAvatarFocalX,
+                                currentAvatarFocalY = currentAvatarFocalY,
+                                currentBannerFocalX = currentBannerFocalX,
+                                currentBannerFocalY = currentBannerFocalY,
+                                shuffleEnabled = !isBusyExporting,
+                                onShuffle = shuffleActiveStyle,
+                            )
+
+                            exportErrorRes?.let { errRes ->
+                                StudioInlineErrorBanner(
+                                    message = stringResource(errRes),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
                                 )
-                                customEmojiText = clamped
-                                val trimmed = clamped.trim()
-                                if (trimmed.isNotEmpty() && ProfanityFilter.isValidEmojiInput(trimmed)) {
-                                    selectedEmoji = trimmed
-                                }
-                                exportErrorRes = null
-                            },
-                            onSelectCuratedEmoji = { emoji ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                selectedEmoji = emoji
-                                customEmojiText = ""
-                                exportErrorRes = null
-                            },
-                            onSelectGradient = { index ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                selectedGradientIndex = index
-                                exportErrorRes = null
-                            },
-                        )
+                            }
+                        }
                     }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        // Keep the existing stacked preview on phones and use the full canvas for characters.
+                        if (isRenderTab) {
+                            StudioLiveProfilePreviewSection(
+                                target = target,
+                                previewState = previewState,
+                                displayName = resolvedDisplayName,
+                                usernameHandle = usernameHandle,
+                                currentAvatarUrl = currentAvatarUrl,
+                                currentBannerUrl = currentBannerUrl,
+                                currentAvatarFocalX = currentAvatarFocalX,
+                                currentAvatarFocalY = currentAvatarFocalY,
+                                currentBannerFocalX = currentBannerFocalX,
+                                currentBannerFocalY = currentBannerFocalY,
+                                shuffleEnabled = !isBusyExporting,
+                                onShuffle = shuffleActiveStyle,
+                            )
 
-                    StudioSourceTab.KAOMOJI -> {
-                        KaomojiTabContent(
-                            selectedCategoryId = selectedKaomojiCategoryId,
-                            selectedKaomoji = selectedKaomoji,
-                            selectedGradientIndex = selectedGradientIndex,
-                            isBusy = isBusyExporting,
-                            onSelectCategory = { categoryId ->
-                                selectedKaomojiCategoryId = categoryId
-                            },
-                            onSelectKaomoji = { kaomoji ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                selectedKaomoji = kaomoji
-                                exportErrorRes = null
-                            },
-                            onSelectGradient = { index ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                selectedGradientIndex = index
-                                exportErrorRes = null
-                            },
-                        )
-                    }
-
-                    StudioSourceTab.MONOGRAM,
-                    StudioSourceTab.PHOTOS,
-                    -> {
-                        MonogramTabContent(
-                            monogramText = monogramText,
-                            isProfane = isMonogramProfane,
-                            selectedFontStyle = selectedFontStyle,
-                            selectedGradientIndex = selectedGradientIndex,
-                            isBusy = isBusyExporting,
-                            onMonogramChange = { raw ->
-                                val clamped = ProfanityFilter.takeGraphemes(
-                                    text = raw,
-                                    maxCount = ProfanityFilter.MAX_MONOGRAM_LENGTH,
+                            exportErrorRes?.let { errRes ->
+                                StudioInlineErrorBanner(
+                                    message = stringResource(errRes),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 6.dp),
                                 )
-                                monogramText = clamped
-                                val cleaned = clamped.trim()
-                                if (cleaned.isNotEmpty() && !ProfanityFilter.isProfaneMonogram(cleaned)) {
-                                    lastSafeMonogram = cleaned.uppercase(Locale.ROOT)
-                                }
-                                exportErrorRes = null
-                            },
-                            onSelectFontStyle = { style ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                selectedFontStyle = style
-                                exportErrorRes = null
-                            },
-                            onSelectGradient = { index ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                selectedGradientIndex = index
-                                exportErrorRes = null
-                            },
-                            onSelectPreset = { initials, gradientIdx ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                monogramText = initials
-                                lastSafeMonogram = initials.uppercase(Locale.ROOT)
-                                selectedGradientIndex = gradientIdx.coerceIn(0, STUDIO_GRADIENT_PRESETS.lastIndex)
-                                exportErrorRes = null
-                            },
-                        )
+                            }
+
+                            HorizontalDivider(color = colors.borderPrimary, thickness = 1.dp)
+                        }
+
+                        tabContent(Modifier.weight(1f).fillMaxWidth(), isWideScreen)
                     }
                 }
             }
@@ -1186,6 +1252,7 @@ private fun CharactersTabContent(
     query: String,
     onQueryChange: (String) -> Unit,
     characters: List<Character>,
+    useAdaptiveGrid: Boolean,
     isLoading: Boolean,
     loadFailed: Boolean,
     downloadingCharacterId: String?,
@@ -1316,7 +1383,11 @@ private fun CharactersTabContent(
 
                 else -> {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
+                        columns = if (useAdaptiveGrid) {
+                            GridCells.Adaptive(minSize = 136.dp)
+                        } else {
+                            GridCells.Fixed(3)
+                        },
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1425,6 +1496,7 @@ private fun CharactersTabContent(
 private fun CharacterImagesContent(
     character: Character,
     images: List<Media>,
+    useAdaptiveGrid: Boolean,
     isLoading: Boolean,
     loadFailed: Boolean,
     downloadingImageUrl: String?,
@@ -1520,7 +1592,11 @@ private fun CharacterImagesContent(
         }
 
         LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
+            columns = if (useAdaptiveGrid) {
+                GridCells.Adaptive(minSize = 136.dp)
+            } else {
+                GridCells.Fixed(3)
+            },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),

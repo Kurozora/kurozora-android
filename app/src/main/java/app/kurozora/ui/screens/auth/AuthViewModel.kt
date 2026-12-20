@@ -36,6 +36,9 @@ class AuthViewModel(
     private val passkeyClient: PasskeyCredentialClient = AndroidPasskeyCredentialClient(),
     private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
+    val kit: KurozoraKit
+        get() = kurozoraKit
+
     val isPasskeySupported: Boolean
         get() = passkeyClient.isSupported
 

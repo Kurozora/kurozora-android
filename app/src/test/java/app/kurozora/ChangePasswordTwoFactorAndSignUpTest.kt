@@ -17,6 +17,7 @@ import kurozorakit.api.AccountUser
 import kurozorakit.api.IdentityCredential
 import kurozorakit.core.KurozoraKit
 import kurozorakit.core.mock.MockRouteResponse
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -120,6 +121,9 @@ class ChangePasswordTwoFactorAndSignUpTest {
         vm.setMode("sign-up")
         vm.updateUsername("newmember")
         vm.updateEmail("newmember@kurozora.app")
+        val avatarBytes = byteArrayOf(12, 34, 56, 78)
+        vm.updateProfileImage(avatarBytes, "avatar.jpg")
+        assertArrayEquals(avatarBytes, vm.state.value.profileImageBytes)
 
         // Rejects weak password
         vm.updatePassword("weak")
