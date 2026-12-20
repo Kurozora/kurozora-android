@@ -1197,6 +1197,20 @@
     <string name="studio_character_search_placeholder">ابحث عن شخصيات الأنمي أو الألعاب…</string>
     <string name="studio_character_empty">لم يتم العثور على شخصيات. جرّب بحثًا آخر.</string>
     <string name="studio_character_download_error">تعذر تحميل صورة الشخصية. يرجى المحاولة مرة أخرى.</string>
+    <string name="studio_character_back">العودة إلى الشخصيات</string>
+    <string name="studio_character_images_loading">جارٍ تحميل الصور…</string>
+    <string name="studio_character_images_error">تعذر تحميل الصور الأخرى لهذه الشخصية.</string>
+    <string name="studio_character_images_only_one">لا توجد صور أخرى لهذه الشخصية بعد.</string>
+    <string name="studio_character_image_description">%1$s، الصورة %2$d</string>
+    <string name="studio_character_image_current">الرئيسية</string>
+    <plurals name="studio_character_images_count">
+        <item quantity="zero">%1$d صورة</item>
+        <item quantity="one">صورة واحدة (%1$d)</item>
+        <item quantity="two">صورتان (%1$d)</item>
+        <item quantity="few">%1$d صور</item>
+        <item quantity="many">%1$d صورة</item>
+        <item quantity="other">%1$d صورة</item>
+    </plurals>
     <string name="studio_monogram_label">الأحرف الأولى (1–3 أحرف)</string>
     <string name="studio_monogram_font_label">نمط الخط</string>
     <string name="studio_monogram_font_sans">بسيط</string>

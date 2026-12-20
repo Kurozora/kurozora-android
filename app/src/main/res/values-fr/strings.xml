@@ -1161,6 +1161,17 @@
     <string name="studio_character_search_placeholder">Rechercher des personnages d’anime ou de jeu…</string>
     <string name="studio_character_empty">Aucun personnage trouvé. Essayez une autre recherche.</string>
     <string name="studio_character_download_error">Impossible de charger l’illustration du personnage. Veuillez réessayer.</string>
+    <string name="studio_character_back">Retour aux personnages</string>
+    <string name="studio_character_images_loading">Chargement des images…</string>
+    <string name="studio_character_images_error">Impossible de charger les autres images de ce personnage.</string>
+    <string name="studio_character_images_only_one">Ce personnage n’a pas encore d’autres images.</string>
+    <string name="studio_character_image_description">%1$s, image %2$d</string>
+    <string name="studio_character_image_current">Principale</string>
+    <plurals name="studio_character_images_count">
+        <item quantity="one">%1$d image</item>
+        <item quantity="many">%1$d images</item>
+        <item quantity="other">%1$d images</item>
+    </plurals>
     <string name="studio_monogram_label">Initiales (1–3 caractères)</string>
     <string name="studio_monogram_font_label">Style de police</string>
     <string name="studio_monogram_font_sans">Sans</string>

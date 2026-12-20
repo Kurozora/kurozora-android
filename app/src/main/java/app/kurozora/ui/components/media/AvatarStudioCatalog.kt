@@ -12,11 +12,13 @@ import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.media.CropAspectPreset
 import app.kurozora.core.media.CropMath
 import app.kurozora.core.ml.ProfanityFilter
+import app.kurozora.core.util.usableImageUrl
 import app.kurozora.ui.screens.explore.ItemType
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.KKSearchScope
 import kurozorakit.data.enums.KKSearchType
 import kurozorakit.data.models.character.Character
+import kurozorakit.data.models.media.Media
 import kurozorakit.shared.Result
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
@@ -599,4 +601,41 @@ internal suspend fun searchStudioCharactersResult(
             is Result.Error -> Result.Error(searchRes.error)
         }
     }
+}
+
+/**
+ * The most images the Characters tab asks for in one gallery request. The API caps `limit` at 100,
+ * and catalog edits keep a character's profile gallery well below that, so one request is enough.
+ */
+internal const val STUDIO_CHARACTER_GALLERY_LIMIT = 100
+
+/**
+ * Orders a character's images for the picker: the current profile image first, then the rest of
+ * the gallery, keeping only images that can be downloaded and dropping repeated URLs.
+ */
+internal fun mergeStudioCharacterImages(profile: Media?, gallery: List<Media>): List<Media> {
+    val seenUrls = HashSet<String>()
+    return (listOfNotNull(profile) + gallery).filter { media ->
+        val url = media.usableImageUrl() ?: return@filter false
+        seenUrls.add(url)
+    }
+}
+
+/**
+ * Loads every profile image of [character] for the Characters tab in [ProfileImageStudioSheet],
+ * with the current profile image first (see [mergeStudioCharacterImages]).
+ */
+internal suspend fun loadStudioCharacterImagesResult(
+    kurozoraKit: KurozoraKit,
+    character: Character,
+): Result<List<Media>> = when (
+    val galleryRes = kurozoraKit.character().getCharacterGallery(
+        characterId = character.id,
+        limit = STUDIO_CHARACTER_GALLERY_LIMIT,
+    )
+) {
+    is Result.Success -> Result.Success(
+        mergeStudioCharacterImages(character.attributes.profile, galleryRes.data.data),
+    )
+    is Result.Error -> Result.Error(galleryRes.error)
 }

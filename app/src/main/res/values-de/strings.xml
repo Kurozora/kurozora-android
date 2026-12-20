@@ -1162,6 +1162,16 @@
     <string name="studio_character_search_placeholder">Anime- oder Spielcharaktere suchen…</string>
     <string name="studio_character_empty">Keine Charaktere gefunden. Versuche eine andere Suche.</string>
     <string name="studio_character_download_error">Charakterbild konnte nicht geladen werden. Bitte versuche es erneut.</string>
+    <string name="studio_character_back">Zurück zu den Charakteren</string>
+    <string name="studio_character_images_loading">Bilder werden geladen…</string>
+    <string name="studio_character_images_error">Die weiteren Bilder dieses Charakters konnten nicht geladen werden.</string>
+    <string name="studio_character_images_only_one">Für diesen Charakter gibt es noch keine weiteren Bilder.</string>
+    <string name="studio_character_image_description">%1$s, Bild %2$d</string>
+    <string name="studio_character_image_current">Haupt</string>
+    <plurals name="studio_character_images_count">
+        <item quantity="one">%1$d Bild</item>
+        <item quantity="other">%1$d Bilder</item>
+    </plurals>
     <string name="studio_monogram_label">Initialen (1–3 Zeichen)</string>
     <string name="studio_monogram_font_label">Schriftstil</string>
     <string name="studio_monogram_font_sans">Sans</string>

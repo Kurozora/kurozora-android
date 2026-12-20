@@ -2,6 +2,7 @@ package app.kurozora.ui.components.media
 
 import android.graphics.Paint
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +48,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEmotions
@@ -93,6 +95,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -121,6 +124,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.models.character.Character
+import kurozorakit.data.models.media.Media
 import kurozorakit.shared.Result
 import java.util.Locale
 import kotlin.math.max
@@ -151,7 +155,8 @@ private val STUDIO_CREATIVE_TABS: List<StudioSourceTab> = listOf(
  * - **Monogram**: 1–3 grapheme initials with profanity validation, 4 font styles, gradients, and presets.
  * - **Emoji**: Custom 1–2 grapheme emoji input + 56 curated presets + gradients.
  * - **Kaomoji**: Featured and categorized Japanese emoticons + gradients.
- * - **Characters**: Live Kurozora character search & browsing with focal-point previews.
+ * - **Characters**: Live Kurozora character search & browsing with focal-point previews. Picking a
+ *   character opens its image gallery so any of its profile images can be chosen.
  *
  * Gallery and character selections hand a [Uri] to [onPickPhotoUri] so the caller can
  * transition cleanly into [ImageCropperDialog]. Monogram, Emoji, and Kaomoji renders export directly
@@ -227,6 +232,75 @@ fun ProfileImageStudioSheet(
     var lastLoadedTick by remember { mutableIntStateOf(-1) }
     var downloadingCharacterId by remember { mutableStateOf<String?>(null) }
     var characterDownloadErrorRes by remember { mutableStateOf<Int?>(null) }
+
+    // Character image picker state (second step of the Characters tab)
+    var focusedCharacter by remember { mutableStateOf<Character?>(null) }
+    var characterImages by remember { mutableStateOf<List<Media>>(emptyList()) }
+    var isLoadingCharacterImages by remember { mutableStateOf(false) }
+    var characterImagesLoadFailed by remember { mutableStateOf(false) }
+    var characterImagesReloadTick by remember { mutableIntStateOf(0) }
+    var downloadingCharacterImageUrl by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(focusedCharacter?.id, kurozoraKit, characterImagesReloadTick) {
+        val character = focusedCharacter ?: return@LaunchedEffect
+        // Show the current profile image right away while the rest of the gallery loads.
+        if (characterImages.isEmpty()) {
+            characterImages = mergeStudioCharacterImages(character.attributes.profile, emptyList())
+        }
+        val kit = kurozoraKit ?: return@LaunchedEffect
+        isLoadingCharacterImages = true
+        characterImagesLoadFailed = false
+        when (val result = loadStudioCharacterImagesResult(kurozoraKit = kit, character = character)) {
+            is Result.Success -> characterImages = result.data
+            is Result.Error -> characterImagesLoadFailed = true
+        }
+        isLoadingCharacterImages = false
+    }
+
+    fun openCharacterImages(character: Character) {
+        characterImages = emptyList()
+        characterImagesLoadFailed = false
+        characterDownloadErrorRes = null
+        focusedCharacter = character
+    }
+
+    fun closeCharacterImages() {
+        focusedCharacter = null
+        characterImages = emptyList()
+        isLoadingCharacterImages = false
+        characterImagesLoadFailed = false
+        characterDownloadErrorRes = null
+    }
+
+    fun downloadCharacterImage(character: Character, url: String) {
+        isBusyExporting = true
+        downloadingCharacterId = character.id
+        downloadingCharacterImageUrl = url
+        characterDownloadErrorRes = null
+        coroutineScope.launch {
+            val downloaded = try {
+                ProfileImageProcessor.downloadRemoteImageToTempUri(
+                    context = context,
+                    imageUrl = url,
+                )
+            } catch (e: CancellationException) {
+                isBusyExporting = false
+                downloadingCharacterId = null
+                downloadingCharacterImageUrl = null
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+            isBusyExporting = false
+            downloadingCharacterId = null
+            downloadingCharacterImageUrl = null
+            if (downloaded != null) {
+                onPickPhotoUri(downloaded.first)
+            } else {
+                characterDownloadErrorRes = R.string.studio_character_download_error
+            }
+        }
+    }
 
     LaunchedEffect(selectedTab, characterQuery, kurozoraKit, characterReloadTick) {
         if (selectedTab != StudioSourceTab.CHARACTERS) return@LaunchedEffect
@@ -417,6 +491,11 @@ fun ProfileImageStudioSheet(
             dismissOnClickOutside = false,
         ),
     ) {
+        // Inside the dialog so it runs before the dialog's own back-press dismissal.
+        BackHandler(enabled = focusedCharacter != null && activeTab == StudioSourceTab.CHARACTERS) {
+            if (!isBusyExporting) closeCharacterImages()
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -607,55 +686,58 @@ fun ProfileImageStudioSheet(
             ) {
                 when (activeTab) {
                     StudioSourceTab.CHARACTERS -> {
-                        CharactersTabContent(
-                            query = characterQuery,
-                            onQueryChange = { next ->
-                                characterQuery = next
-                                characterDownloadErrorRes = null
-                            },
-                            characters = characters,
-                            isLoading = isLoadingCharacters,
-                            loadFailed = characterLoadFailed,
-                            downloadingCharacterId = downloadingCharacterId,
-                            downloadErrorRes = characterDownloadErrorRes,
-                            isBusy = isBusyExporting,
-                            onRetry = {
-                                characterDownloadErrorRes = null
-                                characterReloadTick++
-                            },
-                            onSelectCharacter = { character ->
-                                if (isBusyExporting) return@CharactersTabContent
-                                val url = character.attributes.profile.usableImageUrl()
-                                if (url.isNullOrBlank()) {
-                                    characterDownloadErrorRes = R.string.studio_character_download_error
-                                    return@CharactersTabContent
-                                }
-                                isBusyExporting = true
-                                downloadingCharacterId = character.id
-                                characterDownloadErrorRes = null
-                                coroutineScope.launch {
-                                    val downloaded = try {
-                                        ProfileImageProcessor.downloadRemoteImageToTempUri(
-                                            context = context,
-                                            imageUrl = url,
-                                        )
-                                    } catch (e: CancellationException) {
-                                        isBusyExporting = false
-                                        downloadingCharacterId = null
-                                        throw e
-                                    } catch (_: Throwable) {
-                                        null
-                                    }
-                                    isBusyExporting = false
-                                    downloadingCharacterId = null
-                                    if (downloaded != null) {
-                                        onPickPhotoUri(downloaded.first)
-                                    } else {
+                        val character = focusedCharacter
+                        if (character != null) {
+                            CharacterImagesContent(
+                                character = character,
+                                images = characterImages,
+                                isLoading = isLoadingCharacterImages,
+                                loadFailed = characterImagesLoadFailed,
+                                downloadingImageUrl = downloadingCharacterImageUrl,
+                                downloadErrorRes = characterDownloadErrorRes,
+                                isBusy = isBusyExporting,
+                                onBack = { if (!isBusyExporting) closeCharacterImages() },
+                                onRetry = {
+                                    characterDownloadErrorRes = null
+                                    characterImagesReloadTick++
+                                },
+                                onSelectImage = { media ->
+                                    if (isBusyExporting) return@CharacterImagesContent
+                                    val url = media.usableImageUrl()
+                                    if (url.isNullOrBlank()) {
                                         characterDownloadErrorRes = R.string.studio_character_download_error
+                                    } else {
+                                        downloadCharacterImage(character, url)
                                     }
-                                }
-                            },
-                        )
+                                },
+                            )
+                        } else {
+                            CharactersTabContent(
+                                query = characterQuery,
+                                onQueryChange = { next ->
+                                    characterQuery = next
+                                    characterDownloadErrorRes = null
+                                },
+                                characters = characters,
+                                isLoading = isLoadingCharacters,
+                                loadFailed = characterLoadFailed,
+                                downloadingCharacterId = downloadingCharacterId,
+                                downloadErrorRes = characterDownloadErrorRes,
+                                isBusy = isBusyExporting,
+                                onRetry = {
+                                    characterDownloadErrorRes = null
+                                    characterReloadTick++
+                                },
+                                onSelectCharacter = { selected ->
+                                    if (isBusyExporting) return@CharactersTabContent
+                                    if (selected.attributes.profile.usableImageUrl().isNullOrBlank()) {
+                                        characterDownloadErrorRes = R.string.studio_character_download_error
+                                        return@CharactersTabContent
+                                    }
+                                    openCharacterImages(selected)
+                                },
+                            )
+                        }
                     }
 
                     StudioSourceTab.EMOJI -> {
@@ -1328,6 +1410,191 @@ private fun CharactersTabContent(
                                 .padding(6.dp)
                                 .size(20.dp),
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Second step of the Characters tab: every profile image of [character], current one first,
+ * so the person can pick which one becomes their avatar or banner.
+ */
+@Composable
+private fun CharacterImagesContent(
+    character: Character,
+    images: List<Media>,
+    isLoading: Boolean,
+    loadFailed: Boolean,
+    downloadingImageUrl: String?,
+    downloadErrorRes: Int?,
+    isBusy: Boolean,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onSelectImage: (Media) -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    val attrs = character.attributes
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            IconButton(onClick = onBack, enabled = !isBusy) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.studio_character_back),
+                    tint = colors.textPrimary,
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = attrs.name,
+                    color = colors.textPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = if (isLoading) {
+                        stringResource(R.string.studio_character_images_loading)
+                    } else {
+                        pluralStringResource(R.plurals.studio_character_images_count, images.size, images.size)
+                    },
+                    color = colors.textSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (isLoading) {
+                CircularProgressIndicator(
+                    color = colors.tint,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+
+        downloadErrorRes?.let { resId ->
+            StudioInlineErrorBanner(
+                message = stringResource(resId),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        if (loadFailed) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StudioInlineErrorBanner(
+                    message = stringResource(R.string.studio_character_images_error),
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onRetry, enabled = !isBusy) {
+                    Text(
+                        text = stringResource(R.string.action_retry),
+                        color = colors.tint,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        } else if (!isLoading && images.size == 1) {
+            Text(
+                text = stringResource(R.string.studio_character_images_only_one),
+                color = colors.textSecondary,
+                fontSize = 13.sp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            itemsIndexed(images, key = { _, media -> media.url }) { index, media ->
+                val imageUrl = media.usableImageUrl()
+                val isDownloadingThis = downloadingImageUrl != null && downloadingImageUrl == imageUrl
+                val fallbackPainter = painterResource(R.drawable.placeholder_person_poster)
+                val shape = RoundedCornerShape(12.dp)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(shape)
+                        .background(parseHexColor(media.backgroundColor, colors.bgTertiary))
+                        .border(
+                            width = if (index == 0) 2.dp else 1.dp,
+                            color = if (index == 0) colors.tint else colors.borderPrimary,
+                            shape = shape,
+                        )
+                        .clickable(
+                            enabled = !isBusy && !imageUrl.isNullOrBlank(),
+                            role = Role.Button,
+                        ) { onSelectImage(media) }
+                        .alpha(if (isBusy && !isDownloadingThis) 0.5f else 1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = stringResource(
+                            R.string.studio_character_image_description,
+                            attrs.name,
+                            index + 1,
+                        ),
+                        error = fallbackPainter,
+                        fallback = fallbackPainter,
+                        alignment = focalPointAlignment(media.focalX, media.focalY),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    if (index == 0) {
+                        Text(
+                            text = stringResource(R.string.studio_character_image_current),
+                            color = colors.btnTintedText,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(6.dp)
+                                .clip(RoundedCornerShape(50.dp))
+                                .background(colors.tint)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+
+                    if (isDownloadingThis) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.55f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                color = colors.tint,
+                                strokeWidth = 2.5.dp,
+                            )
+                        }
                     }
                 }
             }

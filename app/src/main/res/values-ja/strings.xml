@@ -1152,6 +1152,15 @@
     <string name="studio_character_search_placeholder">アニメやゲームのキャラクターを検索…</string>
     <string name="studio_character_empty">キャラクターが見つかりません。別のキーワードで検索してください。</string>
     <string name="studio_character_download_error">キャラクター画像を読み込めませんでした。もう一度お試しください。</string>
+    <string name="studio_character_back">キャラクター一覧に戻る</string>
+    <string name="studio_character_images_loading">画像を読み込み中…</string>
+    <string name="studio_character_images_error">このキャラクターの他の画像を読み込めませんでした。</string>
+    <string name="studio_character_images_only_one">このキャラクターには他の画像がまだありません。</string>
+    <string name="studio_character_image_description">%1$s、画像 %2$d</string>
+    <string name="studio_character_image_current">メイン</string>
+    <plurals name="studio_character_images_count">
+        <item quantity="other">%1$d 枚の画像</item>
+    </plurals>
     <string name="studio_monogram_label">イニシャル（1〜3文字）</string>
     <string name="studio_monogram_font_label">フォントスタイル</string>
     <string name="studio_monogram_font_sans">サンセリフ</string>

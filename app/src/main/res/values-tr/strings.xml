@@ -1161,6 +1161,16 @@
     <string name="studio_character_search_placeholder">Anime veya oyun karakteri ara…</string>
     <string name="studio_character_empty">Karakter bulunamadı. Farklı bir arama deneyin.</string>
     <string name="studio_character_download_error">Karakter görseli yüklenemedi. Lütfen tekrar deneyin.</string>
+    <string name="studio_character_back">Karakterlere dön</string>
+    <string name="studio_character_images_loading">Görseller yükleniyor…</string>
+    <string name="studio_character_images_error">Bu karakterin diğer görselleri yüklenemedi.</string>
+    <string name="studio_character_images_only_one">Bu karakterin henüz başka görseli yok.</string>
+    <string name="studio_character_image_description">%1$s, görsel %2$d</string>
+    <string name="studio_character_image_current">Ana</string>
+    <plurals name="studio_character_images_count">
+        <item quantity="one">%1$d görsel</item>
+        <item quantity="other">%1$d görsel</item>
+    </plurals>
     <string name="studio_monogram_label">Baş Harfler (1–3 karakter)</string>
     <string name="studio_monogram_font_label">Yazı Tipi</string>
     <string name="studio_monogram_font_sans">Sans</string>
