@@ -289,6 +289,38 @@ class PhaseU3ProfileAndLibraryTest {
     }
 
     @Test
+    fun libraryKindTabsMatchScheduleTabStyleAndKeepKindSelection() {
+        val candidateRoots = listOf(File("src/main/java"), File("app/src/main/java"))
+        val srcRoot = candidateRoots.first { it.exists() }
+        val libraryScreenText = File(srcRoot, "app/kurozora/ui/screens/library/LibraryScreen.kt").readText()
+        val scheduleScreenText = File(srcRoot, "app/kurozora/ui/screens/schedule/ScheduleScreen.kt").readText()
+        val libraryTabs = libraryScreenText
+            .substringAfter("// Media Kind Switcher (Anime / Manga / Games)")
+            .substringBefore("if (isSignedIn)")
+        val scheduleTabs = scheduleScreenText
+            .substringAfter("// 1. Anime / Manga / Games Tabs (KKScheduleType)")
+            .substringBefore("// 2. Weekday Selector Pills")
+
+        listOf(
+            ".fillMaxWidth()",
+            ".weight(1f)",
+            ".clip(KurozoraDimens.ShapeLg)",
+            ".background(if (active) colors.tint else colors.bgSecondary)",
+            ".border(1.dp, if (active) colors.tint else colors.borderPrimary, KurozoraDimens.ShapeLg)",
+            ".padding(vertical = 9.dp)",
+            "color = if (active) colors.btnTintedText else colors.textSecondary",
+            "fontSize = 13.sp",
+            "fontWeight = FontWeight.Bold",
+        ).forEach { style ->
+            assertTrue("Library kind tabs must match Schedule style: $style", libraryTabs.contains(style))
+            assertTrue("Schedule kind tabs must retain the shared style: $style", scheduleTabs.contains(style))
+        }
+
+        assertTrue("Library kind tabs must continue selecting the chosen kind", libraryTabs.contains("viewModel.selectKind(kind)"))
+        assertTrue("Library kind tabs must include Anime, Manga, and Games", libraryTabs.contains("KKLibrary.Kind.SHOWS") && libraryTabs.contains("KKLibrary.Kind.LITERATURES") && libraryTabs.contains("KKLibrary.Kind.GAMES"))
+    }
+
+    @Test
     fun staticVerificationEditProfileModalRemovedAndSharedLibraryStatusTabStripUsed() {
         val candidateRoots = listOf(File("src/main/java"), File("app/src/main/java"))
         val srcRoot = candidateRoots.first { it.exists() }
