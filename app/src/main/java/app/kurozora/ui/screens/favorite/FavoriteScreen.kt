@@ -532,7 +532,10 @@ fun FavoriteScreen(
                         )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf(KKLibrary.Kind.SHOWS, KKLibrary.Kind.LITERATURES, KKLibrary.Kind.GAMES).forEach { kind ->
                         val active = state.selectedKind == kind
                         val kindLabel = when (kind) {
@@ -542,16 +545,18 @@ fun FavoriteScreen(
                         }
                         Box(
                             modifier = Modifier
-                                .clip(KurozoraDimens.ShapeMd)
+                                .weight(1f)
+                                .clip(KurozoraDimens.ShapeLg)
                                 .background(if (active) colors.tint else colors.bgSecondary)
-                                .border(1.dp, if (active) colors.tint else colors.borderPrimary, KurozoraDimens.ShapeMd)
+                                .border(1.dp, if (active) colors.tint else colors.borderPrimary, KurozoraDimens.ShapeLg)
                                 .clickable { viewModel.selectKind(kind) }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = kindLabel,
-                                color = if (active) colors.btnTintedText else colors.textPrimary,
-                                fontSize = 12.sp,
+                                color = if (active) colors.btnTintedText else colors.textSecondary,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }

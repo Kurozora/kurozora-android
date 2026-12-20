@@ -321,6 +321,39 @@ class PhaseU3ProfileAndLibraryTest {
     }
 
     @Test
+    fun favoriteKindTabsMatchScheduleTabStyleAndKeepKindSelection() {
+        val candidateRoots = listOf(File("src/main/java"), File("app/src/main/java"))
+        val srcRoot = candidateRoots.first { it.exists() }
+        val favoriteScreenText = File(srcRoot, "app/kurozora/ui/screens/favorite/FavoriteScreen.kt").readText()
+        val scheduleScreenText = File(srcRoot, "app/kurozora/ui/screens/schedule/ScheduleScreen.kt").readText()
+        val favoriteTabs = favoriteScreenText
+            .substringAfter("Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {")
+            .substringBefore("state.actionError?.let")
+        val scheduleTabs = scheduleScreenText
+            .substringAfter("// 1. Anime / Manga / Games Tabs (KKScheduleType)")
+            .substringBefore("// 2. Weekday Selector Pills")
+
+        listOf(
+            ".fillMaxWidth()",
+            ".weight(1f)",
+            ".clip(KurozoraDimens.ShapeLg)",
+            ".background(if (active) colors.tint else colors.bgSecondary)",
+            ".border(1.dp, if (active) colors.tint else colors.borderPrimary, KurozoraDimens.ShapeLg)",
+            ".padding(vertical = 9.dp)",
+            "contentAlignment = Alignment.Center",
+            "color = if (active) colors.btnTintedText else colors.textSecondary",
+            "fontSize = 13.sp",
+            "fontWeight = FontWeight.Bold",
+        ).forEach { style ->
+            assertTrue("Favorite kind tabs must match Schedule style: $style", favoriteTabs.contains(style))
+            assertTrue("Schedule kind tabs must retain the shared style: $style", scheduleTabs.contains(style))
+        }
+
+        assertTrue("Favorite kind tabs must continue selecting the chosen kind", favoriteTabs.contains("viewModel.selectKind(kind)"))
+        assertTrue("Favorite kind tabs must include Anime, Manga, and Games", favoriteTabs.contains("KKLibrary.Kind.SHOWS") && favoriteTabs.contains("KKLibrary.Kind.LITERATURES") && favoriteTabs.contains("KKLibrary.Kind.GAMES"))
+    }
+
+    @Test
     fun staticVerificationEditProfileModalRemovedAndSharedLibraryStatusTabStripUsed() {
         val candidateRoots = listOf(File("src/main/java"), File("app/src/main/java"))
         val srcRoot = candidateRoots.first { it.exists() }
