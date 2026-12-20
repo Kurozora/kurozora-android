@@ -68,7 +68,6 @@ import app.kurozora.ui.screens.list.ItemListScreen
 import app.kurozora.ui.screens.list.ItemListSource
 import app.kurozora.ui.screens.notification.NotificationScreen
 import app.kurozora.ui.screens.profile.ProfileScreen
-import app.kurozora.ui.screens.profile.edit.EditProfileScreen
 import app.kurozora.ui.screens.profile.settings.ActiveSessionsScreen
 import app.kurozora.ui.screens.profile.settings.AppIconsScreen
 import app.kurozora.ui.screens.profile.settings.BlockedAccountsScreen
@@ -689,12 +688,11 @@ fun KurozoraRouter(
                 }
             }
 
-            // 19. Own Profile Aliases (`/me`, `/me/edit`, `/me/achievements`, `/me/followers`, `/me/following`, `/me/reviews`, `/me/ratings`)
+            // 19. Own Profile Aliases (`/me`, `/me/achievements`, `/me/followers`, `/me/following`, `/me/reviews`, `/me/ratings`)
             segments[0] == "me" -> {
                 val meUserId = appState.currentUserId.ifBlank { "me" }
                 when (segments.getOrNull(1)?.lowercase()) {
                     null -> ProfileScreen(userId = meUserId, appState = appState)
-                    "edit" -> EditProfileScreen(appState = appState)
                     "achievements" -> ProfileAchievementsScreen(userId = meUserId, appState = appState)
                     "followers" -> ProfileFollowersScreen(userId = meUserId, appState = appState)
                     "following" -> ProfileFollowingScreen(userId = meUserId, appState = appState)
@@ -717,13 +715,10 @@ fun KurozoraRouter(
                 }
             }
 
-            // 19b. Edit Profile, Account Settings, Active Sessions & User Profile Sub-Routes
+            // 19b. Account Settings, Active Sessions & User Profile Sub-Routes
             segments[0] == "profile" -> {
                 val second = segments.getOrNull(1)
                 when {
-                    second == "edit" -> {
-                        EditProfileScreen(appState = appState)
-                    }
                     second == "settings" && segments.getOrNull(2) == "sessions" -> {
                         ActiveSessionsScreen(appState = appState)
                     }
@@ -874,7 +869,6 @@ fun KurozoraRouter(
             }
             segments[0] == "settings" -> {
                 when {
-                    segments.getOrNull(1) == "edit-profile" -> EditProfileScreen(appState = appState)
                     segments.getOrNull(1) == "sessions" -> ActiveSessionsScreen(appState = appState)
                     segments.getOrNull(1) == "blocked" -> BlockedAccountsScreen(appState = appState)
                     segments.getOrNull(1) == "library" && segments.getOrNull(2) == "embeds" -> {

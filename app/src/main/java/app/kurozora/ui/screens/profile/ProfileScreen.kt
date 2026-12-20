@@ -1231,13 +1231,6 @@ private fun ProfileHeader(
                         )
                         if (isOwnProfile) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.profile_edit_profile), color = colors.textPrimary, fontSize = 13.sp) },
-                                onClick = {
-                                    isProfileMoreMenuOpen = false
-                                    appState.navigate("/profile/edit")
-                                }
-                            )
-                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.profile_account_settings), color = colors.textPrimary, fontSize = 13.sp) },
                                 onClick = {
                                     isProfileMoreMenuOpen = false

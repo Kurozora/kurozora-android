@@ -1591,7 +1591,15 @@ class KurozoraAppState(
         "/gamelist" -> {
             if (isAuthenticated && currentUserId.isNotBlank()) "/profile/$currentUserId/games" else "/gamelist"
         }
-        "/profile/edit", "/me/edit", "/settings/edit-profile", "/profile/settings/sessions", "/settings/sessions", "/profile/settings/blocked", "/settings/blocked", "/notifications", "/recap", "/explore/recap", "/sign-up/child", "/kotodama/daily", "/kotodama/archive", "/kotodama/me/stats", "/kotodama/stats" -> {
+        "/profile/edit", "/me/edit", "/settings/edit-profile" -> {
+            if (isAuthenticated) {
+                "/settings/account"
+            } else {
+                presentAuthGateAlert(normalized)
+                "/sign-in"
+            }
+        }
+        "/profile/settings/sessions", "/settings/sessions", "/profile/settings/blocked", "/settings/blocked", "/notifications", "/recap", "/explore/recap", "/sign-up/child", "/kotodama/daily", "/kotodama/archive", "/kotodama/me/stats", "/kotodama/stats" -> {
             if (isAuthenticated) {
                 normalized
             } else {
@@ -1613,7 +1621,10 @@ class KurozoraAppState(
 
     private fun isAuthProtectedAccountSettingsRoute(normalizedPath: String): Boolean {
         val clean = normalizedPath.substringBefore("?").trimEnd('/')
-        return clean.startsWith("/settings/account/") || clean.startsWith("/profile/settings/account/")
+        return clean == "/settings/account" ||
+            clean.startsWith("/settings/account/") ||
+            clean == "/profile/settings/account" ||
+            clean.startsWith("/profile/settings/account/")
     }
 
     private fun isAuthProtectedContributionRoute(normalizedPath: String): Boolean {

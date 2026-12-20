@@ -11,8 +11,8 @@ import app.kurozora.core.auth.PasskeyClientResult
 import app.kurozora.core.auth.PasskeyCredentialClient
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.util.PasswordPolicyValidator
+import app.kurozora.core.util.UsernameValidator
 import app.kurozora.ui.components.ErrorMessageProvider
-import app.kurozora.ui.screens.profile.edit.EditProfileValidator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -532,7 +532,7 @@ class AuthViewModel(
         if (current.isLoading) return
         val username = current.username.removePrefix("@").trim()
         val email = current.email.trim()
-        if (!EditProfileValidator.isValidUsername(username)) {
+        if (!UsernameValidator.isValidUsername(username)) {
             _state.update {
                 it.copy(errorMessage = strings.get(R.string.auth_error_username_invalid))
             }

@@ -76,6 +76,17 @@ class PhaseN4MihonSettingsTest {
             indexedCategories,
         )
 
+        assertTrue(authIndex.any { it.key == SettingsPrefKeys.ACCOUNT_DISPLAY_NAME })
+        assertTrue(authIndex.any { it.key == SettingsPrefKeys.ACCOUNT_BIO })
+        assertFalse(authIndex.any { it.title == "Upload Avatar" || it.title == "Upload Banner" })
+        assertTrue(filterSettingsSearch(authIndex, "Upload Avatar").isEmpty())
+        assertTrue(filterSettingsSearch(authIndex, "Upload Banner").isEmpty())
+        val familyResult = authIndex.first { it.key == SettingsPrefKeys.ACCOUNT_FAMILY_WEB }
+        assertEquals("Manage Family", familyResult.title)
+        assertFalse(familyResult.title.contains("web", ignoreCase = true))
+        assertFalse(familyResult.subtitle.contains("web", ignoreCase = true))
+        assertFalse(familyResult.subtitle.contains("browser", ignoreCase = true))
+
         // Blank query returns empty list
         assertTrue(filterSettingsSearch(authIndex, "").isEmpty())
         assertTrue(filterSettingsSearch(authIndex, "   ").isEmpty())
@@ -126,6 +137,31 @@ class PhaseN4MihonSettingsTest {
         assertEquals(SettingsCategory.DATA_STORAGE, SettingsCategory.fromSlug("data-storage"))
         assertEquals(SettingsCategory.EXTRAS, SettingsCategory.fromSlug("extras"))
         assertNull(SettingsCategory.fromSlug("nonexistent-category"))
+    }
+
+    @Test
+    fun accountProfileHeroImages_keepAvatarAndBannerUploadInteractions() {
+        val mainDir = listOf(File("src/main"), File("app/src/main")).first { it.exists() }
+        val settingsSubScreens = File(
+            mainDir,
+            "java/app/kurozora/ui/screens/profile/settings/SettingsSubScreens.kt",
+        ).readText()
+        val settingsScreen = File(
+            mainDir,
+            "java/app/kurozora/ui/screens/profile/settings/SettingsScreen.kt",
+        ).readText()
+
+        assertTrue(
+            "Profile banner image must open its image picker",
+            settingsSubScreens.contains(".clickable(enabled = !isUploading, onClick = onPickBanner)"),
+        )
+        assertTrue(
+            "Profile avatar image must open its image picker",
+            settingsSubScreens.contains(".clickable(enabled = !isUploading, onClick = onPickAvatar)"),
+        )
+        assertTrue(settingsSubScreens.contains("R.string.settings_tap_avatar_banner"))
+        assertTrue(settingsScreen.contains("activeActionSheetTargetName = StudioImageTarget.AVATAR.name"))
+        assertTrue(settingsScreen.contains("activeActionSheetTargetName = StudioImageTarget.BANNER.name"))
     }
 
     // -------------------------------------------------------------------------

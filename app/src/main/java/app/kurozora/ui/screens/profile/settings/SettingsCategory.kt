@@ -148,11 +148,8 @@ object SettingsPrefKeys {
     // 1. Account
     const val ACCOUNT_GUEST_SIGN_IN = "account_guest_sign_in"
     const val ACCOUNT_PROFILE_HEADER = "account_profile_header"
-    const val ACCOUNT_EDIT_PROFILE = "account_edit_profile"
     const val ACCOUNT_DISPLAY_NAME = "account_display_name"
     const val ACCOUNT_BIO = "account_bio"
-    const val ACCOUNT_AVATAR = "account_avatar"
-    const val ACCOUNT_BANNER = "account_banner"
     const val ACCOUNT_EMAIL_VERIFICATION = "account_email_verification"
     const val ACCOUNT_USERNAME_EMAIL = "account_username_email"
     const val ACCOUNT_PASSWORD_RESET = "account_password_reset"

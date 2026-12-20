@@ -56,7 +56,6 @@ sealed class Screen(
     data object Favorite : Screen("/profile/{userId}/anime/favorites", "Favorites")
     data object Reminder : Screen("/profile/{userId}/anime/reminders", "Reminders")
     data object AirSeason : Screen("/anime/seasons/{year}/{season}", "Air Season")
-    data object EditProfile : Screen("/profile/edit", "Edit Profile")
     data object Settings : Screen("/profile/settings", "Settings")
     data object PersonalInformation : Screen("/settings/account/personal-info", "Personal Information")
     data object EmailVerification : Screen("/settings/account/email-verification", "Verify Email")

@@ -109,6 +109,31 @@ class PhaseE5I18nAndRtlTest {
         val englishStrings = stringsByLocale["values"]!!
         val englishPlurals = pluralsByLocale["values"]!!
 
+        val removedUploadKeys = listOf("settings_upload_avatar", "settings_upload_banner")
+        val accountCopyKeys = listOf(
+            "settings_two_factor",
+            "settings_two_factor_subtitle",
+            "settings_manage_family",
+            "family_manage_row_sub",
+        )
+        val webIndicators = listOf("web", "browser", "website", "ويب", "الويب", "ウェブ", "ブラウザ")
+        localeDirs.forEach { dirName ->
+            val localeStrings = stringsByLocale[dirName]!!
+            removedUploadKeys.forEach { key ->
+                assertFalse("Removed upload string '$key' must not remain in $dirName/strings.xml", localeStrings.containsKey(key))
+            }
+            accountCopyKeys.forEach { key ->
+                val value = localeStrings[key]!!
+                assertFalse("Account string '$key' must not contain external arrows in $dirName", value.contains("↗") || value.contains("↖"))
+                webIndicators.forEach { indicator ->
+                    assertFalse(
+                        "Account string '$key' must not mention web/browser in $dirName: $value",
+                        value.contains(indicator, ignoreCase = true),
+                    )
+                }
+            }
+        }
+
         assertTrue("Expected at least 700 localized string keys, found ${englishStrings.size}", englishStrings.size >= 700)
         assertTrue("Expected at least 9 <plurals> keys, found ${englishPlurals.size}", englishPlurals.size >= 9)
 

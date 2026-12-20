@@ -82,16 +82,6 @@ fun buildSettingsSearchIndex(
     } else {
         add(
             SettingsSearchResult(
-                key = SettingsPrefKeys.ACCOUNT_EDIT_PROFILE,
-                title = "Edit Profile",
-                subtitle = "Edit display name, username, biography, avatar, and banner",
-                category = SettingsCategory.ACCOUNT,
-                groupTitle = "Profile",
-                keywords = listOf("edit profile", "avatar", "banner", "username", "nickname", "bio", "profile"),
-            )
-        )
-        add(
-            SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_DISPLAY_NAME,
                 title = "Display Name",
                 subtitle = "Update your public Kurozora profile name",
@@ -108,26 +98,6 @@ fun buildSettingsSearchIndex(
                 category = SettingsCategory.ACCOUNT,
                 groupTitle = "Profile",
                 keywords = listOf("bio", "about me", "description", "profile"),
-            )
-        )
-        add(
-            SettingsSearchResult(
-                key = SettingsPrefKeys.ACCOUNT_AVATAR,
-                title = "Upload Avatar",
-                subtitle = "Pick a new profile photo from your device",
-                category = SettingsCategory.ACCOUNT,
-                groupTitle = "Profile",
-                keywords = listOf("avatar", "photo", "picture", "image"),
-            )
-        )
-        add(
-            SettingsSearchResult(
-                key = SettingsPrefKeys.ACCOUNT_BANNER,
-                title = "Upload Banner",
-                subtitle = "Pick a new header banner image from your device",
-                category = SettingsCategory.ACCOUNT,
-                groupTitle = "Profile",
-                keywords = listOf("banner", "cover", "header", "image"),
             )
         )
         add(
@@ -253,8 +223,8 @@ fun buildSettingsSearchIndex(
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_FAMILY_WEB,
-                title = "Manage Family on Web",
-                subtitle = "Open Kurozora family group settings in your browser",
+                title = "Manage Family",
+                subtitle = "Manage family members and child settings",
                 category = SettingsCategory.ACCOUNT,
                 groupTitle = "Account & Security",
                 keywords = listOf("family", "group", "invite"),

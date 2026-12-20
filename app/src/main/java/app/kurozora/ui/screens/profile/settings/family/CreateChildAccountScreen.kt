@@ -62,7 +62,7 @@ import app.kurozora.core.util.PasswordPolicyValidator
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
 import app.kurozora.ui.components.security.PasswordRequirementsChecklist
-import app.kurozora.ui.screens.profile.edit.EditProfileValidator
+import app.kurozora.core.util.UsernameValidator
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
@@ -115,7 +115,7 @@ fun CreateChildAccountScreen(
 
     val cleanUsername = username.removePrefix("@").trim()
     val cleanEmail = email.trim()
-    val isUsernameValid = EditProfileValidator.isValidUsername(cleanUsername)
+    val isUsernameValid = UsernameValidator.isValidUsername(cleanUsername)
     val isEmailValid = CHILD_EMAIL_REGEX.matches(cleanEmail)
     val isPasswordValid = PasswordPolicyValidator.evaluate(password).isValid
     val passwordsMatch = confirmPassword.isNotEmpty() && password == confirmPassword

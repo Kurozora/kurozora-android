@@ -67,7 +67,6 @@ import androidx.compose.material.icons.outlined.FamilyRestroom
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.LockReset
@@ -89,7 +88,6 @@ import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.VolunteerActivism
-import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -457,13 +455,6 @@ private fun AccountSettingsSubScreen(
         Preference.PreferenceGroup(
             title = stringResource(R.string.settings_group_profile),
             preferenceItems = listOf(
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_EDIT_PROFILE,
-                    title = stringResource(R.string.profile_edit_profile),
-                    subtitle = stringResource(R.string.edit_profile_subtitle),
-                    icon = Icons.Outlined.Edit,
-                    onClick = { appState.navigate("/profile/edit") },
-                ),
                 Preference.PreferenceItem.EditTextPreference(
                     key = SettingsPrefKeys.ACCOUNT_DISPLAY_NAME,
                     title = stringResource(R.string.settings_display_name),
@@ -497,22 +488,6 @@ private fun AccountSettingsSubScreen(
                             appState.syncLocalProfileInfo(updatedName, updatedBio)
                         }
                     },
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_AVATAR,
-                    title = stringResource(R.string.settings_upload_avatar),
-                    subtitle = if (state.isSavingMedia) "Uploading…" else "Choose a profile picture from your device",
-                    icon = Icons.Outlined.Image,
-                    enabled = !state.isSavingMedia,
-                    onClick = callbacks.onPickAvatar,
-                ),
-                Preference.PreferenceItem.TextPreference(
-                    key = SettingsPrefKeys.ACCOUNT_BANNER,
-                    title = stringResource(R.string.settings_upload_banner),
-                    subtitle = if (state.isSavingMedia) "Uploading…" else "Choose a profile header banner from your device",
-                    icon = Icons.Outlined.Wallpaper,
-                    enabled = !state.isSavingMedia,
-                    onClick = callbacks.onPickBanner,
                 ),
             ),
         ),

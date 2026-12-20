@@ -5,8 +5,8 @@ import androidx.lifecycle.viewModelScope
 import app.kurozora.core.offline.LocalSnapshotCache
 import app.kurozora.core.offline.ProfileSnapshot
 import app.kurozora.core.settings.AccountManager
+import app.kurozora.core.util.UsernameValidator
 import app.kurozora.ui.components.ErrorMessageProvider
-import app.kurozora.ui.screens.profile.edit.EditProfileValidator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,7 +52,7 @@ data class PersonalInformationState(
         get() = trimmedEmail.isNotEmpty() && !trimmedEmail.equals(originalEmail, ignoreCase = true)
 
     val isUsernameValid: Boolean
-        get() = !isUsernameChanged || EditProfileValidator.isValidUsername(trimmedUsername)
+        get() = !isUsernameChanged || UsernameValidator.isValidUsername(trimmedUsername)
 
     val isEmailValid: Boolean
         get() = !isEmailChanged || SIMPLE_EMAIL_REGEX.matches(trimmedEmail)
@@ -138,7 +138,7 @@ class PersonalInformationViewModel(
     }
 
     fun updateUsernameInput(value: String) {
-        val sanitized = value.removePrefix("@").take(EditProfileValidator.MAX_USERNAME_LENGTH + 8)
+        val sanitized = value.removePrefix("@").take(UsernameValidator.MAX_USERNAME_LENGTH + 8)
         _state.update {
             it.copy(
                 usernameInput = sanitized,

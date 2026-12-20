@@ -56,8 +56,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.kurozora.core.util.isolateLtr
 import app.kurozora.di.kurozoraViewModel
+import app.kurozora.core.util.UsernameValidator
 import app.kurozora.ui.R
-import app.kurozora.ui.screens.profile.edit.EditProfileValidator
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
@@ -325,7 +325,7 @@ fun PersonalInformationScreen(
                         if (state.canEditUsername) {
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "${state.trimmedUsername.length}/${EditProfileValidator.MAX_USERNAME_LENGTH}",
+                                text = "${state.trimmedUsername.length}/${UsernameValidator.MAX_USERNAME_LENGTH}",
                                 color = if (showUsernameError) errorTextColor else colors.textSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,

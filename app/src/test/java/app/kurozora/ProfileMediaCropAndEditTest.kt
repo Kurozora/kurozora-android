@@ -16,11 +16,9 @@ import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
 import app.kurozora.ui.components.FocalPointAlignment
 import app.kurozora.ui.components.focalPointAlignment
-import app.kurozora.ui.screens.profile.edit.EditProfileState
-import app.kurozora.ui.screens.profile.edit.EditProfileValidator
-import app.kurozora.ui.screens.profile.edit.EditProfileViewModel
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
 import app.kurozora.ui.state.KurozoraAppState
+import app.kurozora.core.util.UsernameValidator
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -41,7 +39,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 class ProfileMediaCropAndEditTest {
@@ -67,9 +64,6 @@ class ProfileMediaCropAndEditTest {
         displayName: String = "Kirito",
         handle: String = "kirito_sao",
         bio: String = "Dual wielding swordsman",
-        canChangeUsername: Boolean = false,
-        isSubscribed: Boolean = false,
-        isPro: Boolean = false,
         profileMedia: Media? = Media(
             url = "https://cdn.kurozora.app/users/42/avatar.jpg",
             focalX = 0.35,
@@ -89,9 +83,6 @@ class ProfileMediaCropAndEditTest {
             biography = bio,
             profile = profileMedia,
             banner = bannerMedia,
-            canChangeUsername = canChangeUsername,
-            isSubscribed = isSubscribed,
-            isPro = isPro,
         ),
     )
 
@@ -442,344 +433,21 @@ class ProfileMediaCropAndEditTest {
     }
 
     // =========================================================================
-    // 4. EditProfileValidator
+    // 4. UsernameValidator
     // =========================================================================
 
     @Test
-    fun editProfileValidator_validatesUsernameNicknameAndBiographyRules() {
+    fun usernameValidator_validatesUsernameRules() {
         // Username: 3..30 [A-Za-z0-9_-]
-        assertTrue(EditProfileValidator.isValidUsername("abc"))
-        assertTrue(EditProfileValidator.isValidUsername("Kuro_zora-99"))
-        assertTrue(EditProfileValidator.isValidUsername("a".repeat(30)))
-        assertFalse(EditProfileValidator.isValidUsername("ab"))
-        assertFalse(EditProfileValidator.isValidUsername("a".repeat(31)))
-        assertFalse(EditProfileValidator.isValidUsername("has space"))
-        assertFalse(EditProfileValidator.isValidUsername("bad.dot"))
-        assertFalse(EditProfileValidator.isValidUsername("user@domain"))
-        assertFalse(EditProfileValidator.isValidUsername(""))
-
-        // Nickname: 1..30, non-blank, not email, not only spaces/hyphens/underscores
-        assertTrue(EditProfileValidator.isValidNickname("K"))
-        assertTrue(EditProfileValidator.isValidNickname("Kirito"))
-        assertTrue(EditProfileValidator.isValidNickname("  Sora_99  "))
-        assertTrue(EditProfileValidator.isValidNickname("x".repeat(30)))
-        assertFalse(EditProfileValidator.isValidNickname(""))
-        assertFalse(EditProfileValidator.isValidNickname("   "))
-        assertFalse(EditProfileValidator.isValidNickname("kirito@kurozora.app"))
-        assertFalse(EditProfileValidator.isValidNickname("---"))
-        assertFalse(EditProfileValidator.isValidNickname("___"))
-        assertFalse(EditProfileValidator.isValidNickname(" - _ "))
-        assertFalse(EditProfileValidator.isValidNickname("x".repeat(31)))
-
-        // Biography: 0..500
-        assertTrue(EditProfileValidator.isValidBiography(""))
-        assertTrue(EditProfileValidator.isValidBiography("b".repeat(500)))
-        assertFalse(EditProfileValidator.isValidBiography("b".repeat(501)))
-    }
-
-    // =========================================================================
-    // 5. EditProfileViewModel
-    // =========================================================================
-
-    @Test
-    fun editProfileViewModel_seedsCleanlyTracksDirtyStateAndClearsPendingMedia() = runBlocking {
-        val user = sampleUser()
-        val kit = KurozoraKit.mock {
-            latencyMs = 0L
-            jitterMs = 0L
-            requireAuthForMeEndpoints = false
-            onRoute("me") { _, _ ->
-                MockRouteResponse(200, json.encodeToString(UserResponse(data = listOf(user))))
-            }
-        }
-        val vm = EditProfileViewModel(kit)
-        vm.loadProfile(fallbackUser = user)
-
-        val seeded = vm.state.value
-        assertEquals("Kirito", seeded.nicknameInput)
-        assertEquals("kirito_sao", seeded.usernameInput)
-        assertEquals("Dual wielding swordsman", seeded.biographyInput)
-        assertFalse(seeded.hasUnsavedChanges)
-        assertFalse(seeded.canSave)
-
-        // Pending avatar triggers unsaved state, clear reverts cleanly
-        vm.setPendingAvatar(byteArrayOf(1, 2, 3), "/tmp/avatar_preview.jpg")
-        assertTrue(vm.state.value.hasUnsavedChanges)
-        assertTrue(vm.state.value.canSave)
-        vm.clearPendingAvatar()
-        assertNull(vm.state.value.pendingAvatarBytes)
-        assertNull(vm.state.value.pendingAvatarPreviewPath)
-        assertFalse(vm.state.value.hasUnsavedChanges)
-        assertFalse(vm.state.value.canSave)
-
-        // Pending banner triggers unsaved state, clear reverts cleanly
-        vm.setPendingBanner(byteArrayOf(4, 5, 6), "/tmp/banner_preview.jpg")
-        assertTrue(vm.state.value.hasUnsavedChanges)
-        assertTrue(vm.state.value.canSave)
-        vm.clearPendingBanner()
-        assertNull(vm.state.value.pendingBannerBytes)
-        assertNull(vm.state.value.pendingBannerPreviewPath)
-        assertFalse(vm.state.value.hasUnsavedChanges)
-        assertFalse(vm.state.value.canSave)
-    }
-
-    @Test
-    fun editProfileViewModel_diffOnlySubmissionUpdatesMediaClearsOldFocalPointsAndPersists() = runBlocking {
-        val initialUser = sampleUser(
-            id = "42",
-            displayName = "Kirito",
-            handle = "kirito_sao",
-            bio = "Original bio",
-            profileMedia = Media(
-                url = "https://cdn.kurozora.app/users/42/old_avatar.jpg",
-                focalX = 0.25,
-                focalY = 0.30,
-            ),
-            bannerMedia = Media(
-                url = "https://cdn.kurozora.app/users/42/old_banner.jpg",
-                focalX = 0.70,
-                focalY = 0.80,
-            ),
-        )
-        val postCalls = AtomicInteger(0)
-        val kit = KurozoraKit.mock {
-            latencyMs = 0L
-            jitterMs = 0L
-            requireAuthForMeEndpoints = false
-            onRoute("me") { req, _ ->
-                if (req.method.equals("POST", ignoreCase = true)) {
-                    postCalls.incrementAndGet()
-                    MockRouteResponse(
-                        200,
-                        json.encodeToString(
-                            UserUpdateResponse(
-                                data = UserUpdateResponseModel(
-                                    nickname = "Kirito Prime",
-                                    bannerImageURL = "https://cdn.kurozora.app/users/42/new_banner.jpg",
-                                ),
-                                message = "Profile updated.",
-                            )
-                        ),
-                    )
-                } else {
-                    MockRouteResponse(200, json.encodeToString(UserResponse(data = listOf(initialUser))))
-                }
-            }
-        }
-
-        val settingsManager = SettingsManager(InMemoryKeyValueStore())
-        val snapshotCache = LocalSnapshotCache(InMemorySnapshotStorage())
-        val accountManager = AccountManager(settingsManager, snapshotCache)
-        accountManager.addAccount(
-            AccountUser(
-                id = initialUser.id,
-                token = "42|live_token",
-                username = initialUser.attributes.username,
-                userJson = json.encodeToString(initialUser),
-            )
-        )
-
-        val vm = EditProfileViewModel(kit, accountManager, snapshotCache)
-        vm.loadProfile(fallbackUser = initialUser)
-        awaitUntil { !vm.state.value.isLoading && vm.state.value.originalUser != null }
-
-        // Change ONLY nickname & banner
-        vm.updateNickname("Kirito Prime")
-        vm.setPendingBanner(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()), "/cache/new_banner.jpg")
-
-        val preSave = vm.state.value
-        assertTrue(preSave.isNicknameChanged)
-        assertFalse(preSave.isUsernameChanged)
-        assertFalse(preSave.isBiographyChanged)
-        assertNull(preSave.pendingAvatarBytes)
-        assertNotNull(preSave.pendingBannerBytes)
-        assertTrue(preSave.canSave)
-
-        val savedRef = AtomicReference<User?>(null)
-        vm.saveProfile(onSaved = { savedRef.set(it) })
-        awaitUntil { vm.state.value.savedSuccess && savedRef.get() != null }
-
-        assertEquals(1, postCalls.get())
-        val savedUser = savedRef.get()!!
-        assertEquals("Kirito Prime", savedUser.attributes.username)
-        assertEquals("kirito_sao", savedUser.attributes.slug)
-        assertEquals("Original bio", savedUser.attributes.biography)
-
-        // Banner replaced with fresh Media(url=...) clearing stale focalX/focalY
-        assertEquals("https://cdn.kurozora.app/users/42/new_banner.jpg", savedUser.attributes.banner?.url)
-        assertNull(savedUser.attributes.banner?.focalX)
-        assertNull(savedUser.attributes.banner?.focalY)
-
-        // Unchanged avatar keeps original Media & focal coordinates
-        assertEquals("https://cdn.kurozora.app/users/42/old_avatar.jpg", savedUser.attributes.profile?.url)
-        assertEquals(0.25, savedUser.attributes.profile?.focalX ?: -1.0, 0.0001)
-        assertEquals(0.30, savedUser.attributes.profile?.focalY ?: -1.0, 0.0001)
-
-        // Persisted to AccountManager and LocalSnapshotCache
-        assertEquals("Kirito Prime", accountManager.currentUser.value?.attributes?.username)
-        assertEquals(
-            "https://cdn.kurozora.app/users/42/new_banner.jpg",
-            accountManager.currentUser.value?.attributes?.banner?.url,
-        )
-        val cachedProfile = snapshotCache.readSelfProfile(LocalSnapshotCache.scopeForAccount("42"))
-        assertNotNull(cachedProfile)
-        assertEquals("Kirito Prime", cachedProfile?.data?.user?.attributes?.username)
-        assertEquals(
-            "https://cdn.kurozora.app/users/42/new_banner.jpg",
-            cachedProfile?.data?.user?.attributes?.banner?.url,
-        )
-    }
-
-    @Test
-    fun editProfileViewModel_mockModeUsesLocalPreviewFallbackWhenServerOmitsMediaUrls() = runBlocking {
-        val initialUser = sampleUser(id = "77")
-        val kit = KurozoraKit.mock {
-            latencyMs = 0L
-            jitterMs = 0L
-            requireAuthForMeEndpoints = false
-            onRoute("me") { req, _ ->
-                if (req.method.equals("POST", ignoreCase = true)) {
-                    MockRouteResponse(
-                        200,
-                        json.encodeToString(
-                            UserUpdateResponse(
-                                data = UserUpdateResponseModel(), // no URLs returned by mock
-                                message = "Updated",
-                            )
-                        ),
-                    )
-                } else {
-                    MockRouteResponse(200, json.encodeToString(UserResponse(data = listOf(initialUser))))
-                }
-            }
-        }
-
-        val vm = EditProfileViewModel(kit)
-        vm.loadProfile(fallbackUser = initialUser)
-        awaitUntil { !vm.state.value.isLoading && vm.state.value.originalUser != null }
-
-        vm.setPendingAvatar(byteArrayOf(1, 2, 3), "/cache/cropped_media/avatar_123.jpg")
-        vm.setPendingBanner(byteArrayOf(4, 5, 6), "/cache/cropped_media/banner_123.jpg")
-
-        val savedRef = AtomicReference<User?>(null)
-        vm.saveProfile(onSaved = { savedRef.set(it) })
-        awaitUntil { vm.state.value.savedSuccess && savedRef.get() != null }
-
-        val updated = savedRef.get()!!
-        assertEquals("file:///cache/cropped_media/avatar_123.jpg", updated.attributes.profile?.url)
-        assertNull(updated.attributes.profile?.focalX)
-        assertNull(updated.attributes.profile?.focalY)
-        assertEquals("file:///cache/cropped_media/banner_123.jpg", updated.attributes.banner?.url)
-        assertNull(updated.attributes.banner?.focalX)
-        assertNull(updated.attributes.banner?.focalY)
-    }
-
-    @Test
-    fun editProfileViewModel_enforcesUsernameGatingAndLocksAfterNonSubscriberSave() = runBlocking {
-        // 1. Locked when !canChangeUsername && !isSubscribed
-        val lockedUser = sampleUser(canChangeUsername = false, isSubscribed = false)
-        val lockedKit = KurozoraKit.mock {
-            latencyMs = 0L
-            jitterMs = 0L
-            requireAuthForMeEndpoints = false
-            onRoute("me") { _, _ ->
-                MockRouteResponse(200, json.encodeToString(UserResponse(data = listOf(lockedUser))))
-            }
-        }
-        val lockedVm = EditProfileViewModel(lockedKit)
-        lockedVm.loadProfile(fallbackUser = lockedUser)
-        awaitUntil { !lockedVm.state.value.isLoading && lockedVm.state.value.originalUser != null }
-        assertFalse(lockedVm.state.value.canEditUsername)
-        lockedVm.updateUsername("new_handle")
-        assertFalse(lockedVm.state.value.isUsernameChanged)
-        assertFalse(lockedVm.state.value.hasUnsavedChanges)
-
-        // 2. Unlocked when canChangeUsername == true; becomes locked after saving for non-subscriber
-        val oneTimeUser = sampleUser(canChangeUsername = true, isSubscribed = false)
-        val unlockedKit = KurozoraKit.mock {
-            latencyMs = 0L
-            jitterMs = 0L
-            requireAuthForMeEndpoints = false
-            onRoute("me") { req, _ ->
-                if (req.method.equals("POST", ignoreCase = true)) {
-                    MockRouteResponse(
-                        200,
-                        json.encodeToString(
-                            UserUpdateResponse(
-                                data = UserUpdateResponseModel(username = "black_swordsman"),
-                                message = "Username updated.",
-                            )
-                        ),
-                    )
-                } else {
-                    MockRouteResponse(200, json.encodeToString(UserResponse(data = listOf(oneTimeUser))))
-                }
-            }
-        }
-        val unlockedVm = EditProfileViewModel(unlockedKit)
-        unlockedVm.loadProfile(fallbackUser = oneTimeUser)
-        awaitUntil { !unlockedVm.state.value.isLoading && unlockedVm.state.value.originalUser != null }
-        assertTrue(unlockedVm.state.value.canEditUsername)
-
-        unlockedVm.updateUsername("black_swordsman")
-        assertTrue(unlockedVm.state.value.isUsernameChanged)
-        assertTrue(unlockedVm.state.value.canSave)
-
-        val savedRef = AtomicReference<User?>(null)
-        unlockedVm.saveProfile(onSaved = { savedRef.set(it) })
-        awaitUntil { unlockedVm.state.value.savedSuccess && savedRef.get() != null }
-
-        assertEquals("black_swordsman", savedRef.get()!!.attributes.slug)
-        assertEquals(false, savedRef.get()!!.attributes.canChangeUsername)
-        assertFalse(unlockedVm.state.value.canChangeUsername)
-        assertFalse(unlockedVm.state.value.canEditUsername)
-    }
-
-    @Test
-    fun editProfileViewModel_http422ErrorSurfacesCleanlyAndPreservesUnsavedEdits() = runBlocking {
-        val initialUser = sampleUser(canChangeUsername = true)
-        val kit = KurozoraKit.mock {
-            latencyMs = 0L
-            jitterMs = 0L
-            requireAuthForMeEndpoints = false
-            onRoute("me") { req, _ ->
-                if (req.method.equals("POST", ignoreCase = true)) {
-                    MockRouteResponse(
-                        422,
-                        """{"meta":{"version":"1.15.0"},"errors":[{"id":422,"status":422,"title":"Validation Error","detail":"Username has already been taken."}]}""",
-                    )
-                } else {
-                    MockRouteResponse(200, json.encodeToString(UserResponse(data = listOf(initialUser))))
-                }
-            }
-        }
-
-        val vm = EditProfileViewModel(kit)
-        vm.loadProfile(fallbackUser = initialUser)
-        awaitUntil { !vm.state.value.isLoading && vm.state.value.originalUser != null }
-
-        val avatarBytes = byteArrayOf(10, 20, 30)
-        vm.updateNickname("Kirito Draft")
-        vm.updateUsername("taken_handle")
-        vm.updateBiography("Draft bio text")
-        vm.setPendingAvatar(avatarBytes, "/cache/draft_avatar.jpg")
-
-        val savedCallbackCalled = AtomicInteger(0)
-        vm.saveProfile(onSaved = { savedCallbackCalled.incrementAndGet() })
-        awaitUntil { !vm.state.value.isSaving && vm.state.value.errorMessage != null }
-
-        assertEquals(0, savedCallbackCalled.get())
-        assertFalse(vm.state.value.savedSuccess)
-        assertTrue(vm.state.value.errorMessage.orEmpty().contains("Username has already been taken"))
-
-        // Unsaved user edits remain intact so the user can correct and retry
-        assertEquals("Kirito Draft", vm.state.value.nicknameInput)
-        assertEquals("taken_handle", vm.state.value.usernameInput)
-        assertEquals("Draft bio text", vm.state.value.biographyInput)
-        assertTrue(vm.state.value.pendingAvatarBytes.contentEquals(avatarBytes))
-        assertEquals("/cache/draft_avatar.jpg", vm.state.value.pendingAvatarPreviewPath)
-        assertTrue(vm.state.value.hasUnsavedChanges)
-        assertTrue(vm.state.value.canSave)
+        assertTrue(UsernameValidator.isValidUsername("abc"))
+        assertTrue(UsernameValidator.isValidUsername("Kuro_zora-99"))
+        assertTrue(UsernameValidator.isValidUsername("a".repeat(30)))
+        assertFalse(UsernameValidator.isValidUsername("ab"))
+        assertFalse(UsernameValidator.isValidUsername("a".repeat(31)))
+        assertFalse(UsernameValidator.isValidUsername("has space"))
+        assertFalse(UsernameValidator.isValidUsername("bad.dot"))
+        assertFalse(UsernameValidator.isValidUsername("user@domain"))
+        assertFalse(UsernameValidator.isValidUsername(""))
     }
 
     // =========================================================================
@@ -812,7 +480,7 @@ class ProfileMediaCropAndEditTest {
     }
 
     @Test
-    fun kurozoraAppState_guestNavigationToEditProfileRoutesRedirectsToSignIn() {
+    fun kurozoraAppState_editProfileAliasesRequireAuthAndRedirectToAccountSettings() {
         val state = KurozoraAppState(initialAuthenticated = false)
         listOf("/profile/edit", "/me/edit", "/settings/edit-profile").forEach { route ->
             state.navigate(route)
@@ -821,166 +489,19 @@ class ProfileMediaCropAndEditTest {
             state.activeAlert = null
             state.navigate("/")
         }
+        state.navigate("/settings/account")
+        assertEquals("/sign-in", state.currentRoute)
+        assertNotNull(state.activeAlert)
 
-        // Verify authenticated users reach /profile/edit directly
+        // Legacy edit-profile links safely land in the Account settings category.
         val authedState = KurozoraAppState(initialAuthenticated = false)
         authedState.applyAuthenticatedUser(sampleUser(), "42|token")
-        authedState.navigate("/profile/edit")
-        assertEquals("/profile/edit", authedState.currentRoute)
-        assertNull(authedState.activeAlert)
-    }
-
-    // =========================================================================
-    // 7. Native Avatar & Banner Removal (EditProfileState, EditProfileViewModel, SettingsViewModel)
-    // =========================================================================
-
-    @Test
-    fun editProfileState_hasCustomAvatarFiltersNullBlankAndUiAvatarsFallback() {
-        assertFalse(EditProfileState(remoteProfileImageUrl = null).hasCustomAvatar)
-        assertFalse(EditProfileState(remoteProfileImageUrl = "").hasCustomAvatar)
-        assertFalse(EditProfileState(remoteProfileImageUrl = "   ").hasCustomAvatar)
-        assertFalse(EditProfileState(remoteProfileImageUrl = "https://ui-avatars.com/api/?name=K").hasCustomAvatar)
-        assertFalse(
-            EditProfileState(remoteProfileImageUrl = "https://UI-AVATARS.COM/api/?name=Kirito&background=random")
-                .hasCustomAvatar
-        )
-        assertTrue(
-            EditProfileState(remoteProfileImageUrl = "https://cdn.kurozora.app/users/42/avatar.jpg")
-                .hasCustomAvatar
-        )
-
-        assertFalse(EditProfileState(remoteBannerImageUrl = null).hasCustomBanner)
-        assertFalse(EditProfileState(remoteBannerImageUrl = "   ").hasCustomBanner)
-        assertTrue(
-            EditProfileState(remoteBannerImageUrl = "https://cdn.kurozora.app/users/42/banner.jpg")
-                .hasCustomBanner
-        )
-    }
-
-    @Test
-    fun editProfileViewModel_markRemoveAvatarAndBannerTracksDirtyStateRevertsAndClearsMediaOnSave() = runBlocking {
-        val initialUser = sampleUser(id = "42")
-        val capturedProfileParam = AtomicReference<String?>(null)
-        val capturedBannerParam = AtomicReference<String?>(null)
-        val postCalls = AtomicInteger(0)
-
-        val kit = KurozoraKit.mock {
-            latencyMs = 0L
-            jitterMs = 0L
-            requireAuthForMeEndpoints = false
-            onRoute("me") { req, _ ->
-                if (req.method.equals("POST", ignoreCase = true)) {
-                    postCalls.incrementAndGet()
-                    capturedProfileParam.set(req.formParam("profileImage"))
-                    capturedBannerParam.set(req.formParam("bannerImage"))
-                    MockRouteResponse(
-                        200,
-                        json.encodeToString(
-                            UserUpdateResponse(
-                                data = UserUpdateResponseModel(
-                                    // Simulate Kurozora API returning ui-avatars fallback URL on avatar removal
-                                    profileImageURL = "https://ui-avatars.com/api/?name=Kirito",
-                                    bannerImageURL = null,
-                                ),
-                                message = "Profile media removed.",
-                            )
-                        ),
-                    )
-                } else {
-                    MockRouteResponse(200, json.encodeToString(UserResponse(data = listOf(initialUser))))
-                }
-            }
+        listOf("/profile/edit", "/me/edit", "/settings/edit-profile").forEach { route ->
+            authedState.navigate(route)
+            assertEquals("Expected authenticated navigation from $route to Account settings", "/settings/account", authedState.currentRoute)
+            assertNull(authedState.activeAlert)
+            authedState.navigate("/")
         }
-
-        val settingsManager = SettingsManager(InMemoryKeyValueStore())
-        val snapshotCache = LocalSnapshotCache(InMemorySnapshotStorage())
-        val accountManager = AccountManager(settingsManager, snapshotCache)
-        accountManager.addAccount(
-            AccountUser(
-                id = initialUser.id,
-                token = "42|live_token",
-                username = initialUser.attributes.username,
-                userJson = json.encodeToString(initialUser),
-            )
-        )
-
-        val vm = EditProfileViewModel(kit, accountManager, snapshotCache)
-        vm.loadProfile(fallbackUser = initialUser)
-        awaitUntil { !vm.state.value.isLoading && vm.state.value.originalUser != null }
-
-        assertTrue(vm.state.value.hasCustomAvatar)
-        assertTrue(vm.state.value.hasCustomBanner)
-        assertFalse(vm.state.value.hasUnsavedChanges)
-
-        // Marking avatar for removal toggles dirty state and clears any pending upload
-        vm.setPendingAvatar(byteArrayOf(1, 2, 3), "/tmp/new_avatar.jpg")
-        vm.markRemoveAvatar()
-        assertTrue(vm.state.value.pendingRemoveAvatar)
-        assertTrue(vm.state.value.hasPendingAvatarChange)
-        assertNull(vm.state.value.pendingAvatarBytes)
-        assertNull(vm.state.value.pendingAvatarPreviewPath)
-        assertTrue(vm.state.value.hasUnsavedChanges)
-        assertTrue(vm.state.value.canSave)
-
-        // Reverting avatar removal restores clean state
-        vm.clearPendingAvatar()
-        assertFalse(vm.state.value.pendingRemoveAvatar)
-        assertFalse(vm.state.value.hasPendingAvatarChange)
-        assertFalse(vm.state.value.hasUnsavedChanges)
-        assertFalse(vm.state.value.canSave)
-
-        // Marking banner for removal toggles dirty state and reverts cleanly
-        vm.setPendingBanner(byteArrayOf(4, 5, 6), "/tmp/new_banner.jpg")
-        vm.markRemoveBanner()
-        assertTrue(vm.state.value.pendingRemoveBanner)
-        assertTrue(vm.state.value.hasPendingBannerChange)
-        assertNull(vm.state.value.pendingBannerBytes)
-        assertNull(vm.state.value.pendingBannerPreviewPath)
-        assertTrue(vm.state.value.hasUnsavedChanges)
-        assertTrue(vm.state.value.canSave)
-
-        vm.clearPendingBanner()
-        assertFalse(vm.state.value.pendingRemoveBanner)
-        assertFalse(vm.state.value.hasPendingBannerChange)
-        assertFalse(vm.state.value.hasUnsavedChanges)
-
-        // Picking a new image after markRemove clears the remove flag
-        vm.markRemoveAvatar()
-        vm.setPendingAvatar(byteArrayOf(7, 8, 9), "/tmp/replacement.jpg")
-        assertFalse(vm.state.value.pendingRemoveAvatar)
-        vm.clearPendingAvatar()
-
-        // Mark both avatar and banner for removal and save
-        vm.markRemoveAvatar()
-        vm.markRemoveBanner()
-        assertTrue(vm.state.value.canSave)
-
-        val savedRef = AtomicReference<User?>(null)
-        vm.saveProfile(onSaved = { savedRef.set(it) })
-        awaitUntil { vm.state.value.savedSuccess && savedRef.get() != null }
-
-        assertEquals(1, postCalls.get())
-        assertEquals("null", capturedProfileParam.get())
-        assertEquals("null", capturedBannerParam.get())
-
-        val savedUser = savedRef.get()!!
-        assertNull("Avatar must be cleared to null even if server returns ui-avatars.com", savedUser.attributes.profile)
-        assertNull("Banner must be cleared to null", savedUser.attributes.banner)
-
-        assertFalse(vm.state.value.pendingRemoveAvatar)
-        assertFalse(vm.state.value.pendingRemoveBanner)
-        assertNull(vm.state.value.remoteProfileImageUrl)
-        assertNull(vm.state.value.remoteBannerImageUrl)
-        assertFalse(vm.state.value.hasCustomAvatar)
-        assertFalse(vm.state.value.hasCustomBanner)
-
-        // Persisted to AccountManager & LocalSnapshotCache
-        assertNull(accountManager.currentUser.value?.attributes?.profile)
-        assertNull(accountManager.currentUser.value?.attributes?.banner)
-        val cachedProfile = snapshotCache.readSelfProfile(LocalSnapshotCache.scopeForAccount("42"))
-        assertNotNull(cachedProfile)
-        assertNull(cachedProfile?.data?.user?.attributes?.profile)
-        assertNull(cachedProfile?.data?.user?.attributes?.banner)
     }
 
     @Test
