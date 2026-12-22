@@ -135,8 +135,22 @@ class EpisodeDetailViewModel(
 
     /** Fetches and hydrates the first page of the episode's cast; null on failure. */
     private suspend fun fetchCast(episodeId: String): List<Cast>? {
-        val ids = (kurozoraKit.episode().getEpisodeCast(episodeId, limit = 15) as? Result.Success)
-            ?.data?.data?.map { it.id } ?: return null
+        val supportsJapaneseCast = runCatching {
+            (kurozoraKit.episode().getEpisodeCastLanguages(episodeId) as? Result.Success)
+                ?.data?.data?.any { it.code == "ja" } == true
+        }.getOrDefault(false)
+        val japaneseCastIds = if (supportsJapaneseCast) {
+            runCatching {
+                (kurozoraKit.episode().getEpisodeCast(episodeId, limit = 15, language = "ja") as? Result.Success)
+                    ?.data?.data?.map { it.id }.orEmpty().take(15)
+            }.getOrDefault(emptyList())
+        } else emptyList()
+        val ids = japaneseCastIds.ifEmpty {
+            runCatching {
+                (kurozoraKit.episode().getEpisodeCast(episodeId, limit = 15) as? Result.Success)
+                    ?.data?.data?.map { it.id }
+            }.getOrNull() ?: return null
+        }
         if (ids.isEmpty()) return emptyList()
         val map = itemBatchFetcher.fetchTyped<Cast>(ItemType.Cast, ids)
         return ids.mapNotNull { map[it] }

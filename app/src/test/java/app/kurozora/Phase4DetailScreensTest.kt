@@ -30,6 +30,8 @@ import kurozorakit.data.enums.KKLibrary
 import kurozorakit.data.enums.ParentalGuideCategory
 import kurozorakit.data.enums.ParentalGuideRating
 import kurozorakit.data.enums.ParentalGuideReportReason
+import kurozorakit.data.models.language.Language
+import kurozorakit.data.models.language.LanguageResponse
 import kurozorakit.data.models.media.MediaRelation
 import kurozorakit.data.models.parentalguide.ParentalGuideEntry
 import kurozorakit.data.models.parentalguide.request.ParentalGuideEntryRequest
@@ -72,6 +74,207 @@ class Phase4DetailScreensTest {
                 delay(15L)
             }
         }
+    }
+
+    @Test
+    fun showAndGameDetailPreferJapaneseCastWhenAvailable() = runBlocking {
+        val seedKit = KurozoraKit.mock { latencyMs = 0L; jitterMs = 0L; requireAuthForMeEndpoints = false }
+        val show = seedKit.mockState!!.shows.first()
+        val game = seedKit.mockState!!.games.first()
+        val showCastId = show.relationships?.cast?.data?.firstOrNull()?.id ?: "701"
+        val gameCastId = game.relationships?.cast?.data?.firstOrNull()?.id ?: "701"
+        val showLanguage = AtomicReference<String?>(null)
+        val gameLanguage = AtomicReference<String?>(null)
+        val languagesJson = json.encodeToString(
+            LanguageResponse(listOf(Language("Japanese", "ja", "jpn"), Language("English", "en", "eng")))
+        )
+
+        val kit = KurozoraKit.mock {
+            latencyMs = 0L
+            jitterMs = 0L
+            requireAuthForMeEndpoints = false
+            onRoute("anime/${show.id}/cast-languages") { _, _ -> MockRouteResponse(200, languagesJson) }
+            onRoute("games/${game.id}/cast-languages") { _, _ -> MockRouteResponse(200, languagesJson) }
+            onRoute("anime/${show.id}/cast") { ctx, _ ->
+                showLanguage.set(ctx.queryParameters["language"])
+                MockRouteResponse(
+                    200,
+                    json.encodeToString(CastIdentityResponse(listOf(CastIdentity(showCastId, "cast", "")), next = null))
+                )
+            }
+            onRoute("games/${game.id}/cast") { ctx, _ ->
+                gameLanguage.set(ctx.queryParameters["language"])
+                MockRouteResponse(
+                    200,
+                    json.encodeToString(CastIdentityResponse(listOf(CastIdentity(gameCastId, "cast", "")), next = null))
+                )
+            }
+        }
+        val fetcher = ItemBatchFetcher(kit)
+        val showVm = ShowDetailViewModel(kit, fetcher)
+        val gameVm = GameDetailViewModel(kit, fetcher)
+
+        showVm.fetchShowDetails(show.id)
+        gameVm.fetchGameDetails(game.id)
+        awaitUntil {
+            (showVm.state.value as? ShowDetailState.Success)?.detail?.cast?.isNotEmpty() == true &&
+                (gameVm.state.value as? GameDetailState.Success)?.detail?.cast?.isNotEmpty() == true
+        }
+
+        assertEquals("ja", showLanguage.get())
+        assertEquals("ja", gameLanguage.get())
+        assertTrue((showVm.state.value as ShowDetailState.Success).detail.cast.any { it.id == showCastId })
+        assertTrue((gameVm.state.value as GameDetailState.Success).detail.cast.any { it.id == gameCastId })
+    }
+
+    @Test
+    fun showAndGameDetailUseDefaultCastWhenJapaneseIsUnavailable() = runBlocking {
+        val seedKit = KurozoraKit.mock { latencyMs = 0L; jitterMs = 0L; requireAuthForMeEndpoints = false }
+        val show = seedKit.mockState!!.shows.first()
+        val game = seedKit.mockState!!.games.first()
+        val showRelationshipCastIds = show.relationships?.cast?.data?.map { it.id }.orEmpty().take(15)
+        val gameRelationshipCastIds = game.relationships?.cast?.data?.map { it.id }.orEmpty().take(15)
+        val showCastId = showRelationshipCastIds.firstOrNull() ?: "701"
+        val gameCastId = gameRelationshipCastIds.firstOrNull() ?: "701"
+        val showLanguage = AtomicReference<String?>(null)
+        val gameLanguage = AtomicReference<String?>(null)
+        val englishOnlyJson = json.encodeToString(LanguageResponse(listOf(Language("English", "en", "eng"))))
+
+        val kit = KurozoraKit.mock {
+            latencyMs = 0L
+            jitterMs = 0L
+            requireAuthForMeEndpoints = false
+            onRoute("anime/${show.id}/cast-languages") { _, _ -> MockRouteResponse(200, englishOnlyJson) }
+            onRoute("games/${game.id}/cast-languages") { _, _ -> MockRouteResponse(200, englishOnlyJson) }
+            onRoute("anime/${show.id}/cast") { ctx, _ ->
+                showLanguage.set(ctx.queryParameters["language"])
+                MockRouteResponse(
+                    200,
+                    json.encodeToString(CastIdentityResponse(listOf(CastIdentity(showCastId, "cast", "")), next = null))
+                )
+            }
+            onRoute("games/${game.id}/cast") { ctx, _ ->
+                gameLanguage.set(ctx.queryParameters["language"])
+                MockRouteResponse(
+                    200,
+                    json.encodeToString(CastIdentityResponse(listOf(CastIdentity(gameCastId, "cast", "")), next = null))
+                )
+            }
+        }
+        val fetcher = ItemBatchFetcher(kit)
+        val showVm = ShowDetailViewModel(kit, fetcher)
+        val gameVm = GameDetailViewModel(kit, fetcher)
+
+        showVm.fetchShowDetails(show.id)
+        gameVm.fetchGameDetails(game.id)
+        awaitUntil {
+            (showVm.state.value as? ShowDetailState.Success)?.detail?.cast?.isNotEmpty() == true &&
+                (gameVm.state.value as? GameDetailState.Success)?.detail?.cast?.isNotEmpty() == true
+        }
+
+        assertFalse(showLanguage.get() == "ja")
+        assertFalse(gameLanguage.get() == "ja")
+        assertEquals(showCastId, (showVm.state.value as ShowDetailState.Success).detail.cast.first().id)
+        assertEquals(gameCastId, (gameVm.state.value as GameDetailState.Success).detail.cast.first().id)
+    }
+
+    @Test
+    fun showAndGameDetailFallBackToDefaultCastWhenJapaneseCastRequestFails() = runBlocking {
+        val seedKit = KurozoraKit.mock { latencyMs = 0L; jitterMs = 0L; requireAuthForMeEndpoints = false }
+        val show = seedKit.mockState!!.shows.first()
+        val game = seedKit.mockState!!.games.first()
+        val languagesJson = json.encodeToString(LanguageResponse(listOf(Language("Japanese", "ja", "jpn"))))
+        val defaultCastJson = json.encodeToString(
+            CastIdentityResponse(listOf(CastIdentity("701", "cast", "")), next = null)
+        )
+        val showLanguage = AtomicReference<String?>(null)
+        val gameLanguage = AtomicReference<String?>(null)
+        val showDefaultCalls = AtomicInteger(0)
+        val gameDefaultCalls = AtomicInteger(0)
+        val kit = KurozoraKit.mock {
+            latencyMs = 0L
+            jitterMs = 0L
+            requireAuthForMeEndpoints = false
+            onRoute("anime/${show.id}/cast-languages") { _, _ -> MockRouteResponse(200, languagesJson) }
+            onRoute("games/${game.id}/cast-languages") { _, _ -> MockRouteResponse(200, languagesJson) }
+            onRoute("anime/${show.id}/cast") { ctx, _ ->
+                if (ctx.queryParameters["language"] == "ja") {
+                    showLanguage.set("ja")
+                    MockRouteResponse(500, "{}")
+                } else {
+                    showDefaultCalls.incrementAndGet()
+                    MockRouteResponse(200, defaultCastJson)
+                }
+            }
+            onRoute("games/${game.id}/cast") { ctx, _ ->
+                if (ctx.queryParameters["language"] == "ja") {
+                    gameLanguage.set("ja")
+                    MockRouteResponse(500, "{}")
+                } else {
+                    gameDefaultCalls.incrementAndGet()
+                    MockRouteResponse(200, defaultCastJson)
+                }
+            }
+        }
+        val fetcher = ItemBatchFetcher(kit)
+        val showVm = ShowDetailViewModel(kit, fetcher)
+        val gameVm = GameDetailViewModel(kit, fetcher)
+
+        showVm.fetchShowDetails(show.id)
+        gameVm.fetchGameDetails(game.id)
+        awaitUntil {
+            (showVm.state.value as? ShowDetailState.Success)?.detail?.cast?.isNotEmpty() == true &&
+                (gameVm.state.value as? GameDetailState.Success)?.detail?.cast?.isNotEmpty() == true
+        }
+
+        assertEquals("ja", showLanguage.get())
+        assertEquals("ja", gameLanguage.get())
+        assertEquals(1, showDefaultCalls.get())
+        assertEquals(1, gameDefaultCalls.get())
+        assertEquals("701", (showVm.state.value as ShowDetailState.Success).detail.cast.single().id)
+        assertEquals("701", (gameVm.state.value as GameDetailState.Success).detail.cast.single().id)
+    }
+
+    @Test
+    fun showAndGameDetailFallBackToDefaultCastWhenCastLanguageDiscoveryFails() = runBlocking {
+        val seedKit = KurozoraKit.mock { latencyMs = 0L; jitterMs = 0L; requireAuthForMeEndpoints = false }
+        val show = seedKit.mockState!!.shows.first()
+        val game = seedKit.mockState!!.games.first()
+        val defaultCastJson = json.encodeToString(
+            CastIdentityResponse(listOf(CastIdentity("701", "cast", "")), next = null)
+        )
+        val showCastCalls = AtomicInteger(0)
+        val gameCastCalls = AtomicInteger(0)
+        val kit = KurozoraKit.mock {
+            latencyMs = 0L
+            jitterMs = 0L
+            requireAuthForMeEndpoints = false
+            onRoute("anime/${show.id}/cast-languages") { _, _ -> MockRouteResponse(500, "{}") }
+            onRoute("games/${game.id}/cast-languages") { _, _ -> MockRouteResponse(500, "{}") }
+            onRoute("anime/${show.id}/cast") { _, _ ->
+                showCastCalls.incrementAndGet()
+                MockRouteResponse(200, defaultCastJson)
+            }
+            onRoute("games/${game.id}/cast") { _, _ ->
+                gameCastCalls.incrementAndGet()
+                MockRouteResponse(200, defaultCastJson)
+            }
+        }
+        val fetcher = ItemBatchFetcher(kit)
+        val showVm = ShowDetailViewModel(kit, fetcher)
+        val gameVm = GameDetailViewModel(kit, fetcher)
+
+        showVm.fetchShowDetails(show.id)
+        gameVm.fetchGameDetails(game.id)
+        awaitUntil {
+            (showVm.state.value as? ShowDetailState.Success)?.detail?.cast?.isNotEmpty() == true &&
+                (gameVm.state.value as? GameDetailState.Success)?.detail?.cast?.isNotEmpty() == true
+        }
+
+        assertEquals(1, showCastCalls.get())
+        assertEquals(1, gameCastCalls.get())
+        assertEquals("701", (showVm.state.value as ShowDetailState.Success).detail.cast.single().id)
+        assertEquals("701", (gameVm.state.value as GameDetailState.Success).detail.cast.single().id)
     }
 
     @Test

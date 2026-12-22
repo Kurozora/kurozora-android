@@ -210,9 +210,23 @@ class ShowDetailViewModel(
                 } else emptyList()
             }
             val castD = async {
-                val ids = castIds.ifEmpty {
-                    (kurozoraKit.show().getShowCast(sdkShow.id, limit = 15) as? Result.Success)
-                        ?.data?.data?.map { it.id }.orEmpty()
+                val supportsJapaneseCast = runCatching {
+                    (kurozoraKit.show().getShowCastLanguages(sdkShow.id) as? Result.Success)
+                        ?.data?.data?.any { it.code == "ja" } == true
+                }.getOrDefault(false)
+                val japaneseCastIds = if (supportsJapaneseCast) {
+                    runCatching {
+                        (kurozoraKit.show().getShowCast(sdkShow.id, limit = 15, language = "ja") as? Result.Success)
+                            ?.data?.data?.map { it.id }.orEmpty().take(15)
+                    }.getOrDefault(emptyList())
+                } else emptyList()
+                val ids = japaneseCastIds.ifEmpty {
+                    castIds.ifEmpty {
+                        runCatching {
+                            (kurozoraKit.show().getShowCast(sdkShow.id, limit = 15) as? Result.Success)
+                                ?.data?.data?.map { it.id }.orEmpty()
+                        }.getOrDefault(emptyList())
+                    }
                 }
                 if (ids.isNotEmpty()) {
                     val map = itemBatchFetcher.fetchTyped<Cast>(ItemType.Cast, ids)

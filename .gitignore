@@ -100,3 +100,6 @@ aboutlibraries.json
 # Local runtime database artifacts
 composeApp/kurozora.db
 *.db-journal
+
+# Junie workspace state
+/.junie/

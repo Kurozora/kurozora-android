@@ -18,15 +18,22 @@ import java.time.ZoneOffset
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
+import kurozorakit.core.mock.MockRouteResponse
 import kurozorakit.data.enums.KKLibrary
 import kurozorakit.data.enums.LibraryEmbedLayout
 import kurozorakit.data.enums.ViewingDatePrecision
 import kurozorakit.data.models.episode.EpisodeIdentity
 import kurozorakit.data.models.episode.EpisodeIdentityResponse
 import kurozorakit.data.models.episode.viewing.EpisodeViewing
+import kurozorakit.data.models.language.Language
+import kurozorakit.data.models.language.LanguageResponse
 import kurozorakit.data.models.library.embed.LibraryEmbed
 import kurozorakit.data.models.library.embed.LibraryEmbedUpdate
+import kurozorakit.data.models.show.cast.CastIdentity
+import kurozorakit.data.models.show.cast.CastIdentityResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -34,11 +41,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicReference
 
 class CastLanguagesViewingsAndEmbedsTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private fun mockKit() = KurozoraKit.mock {
         latencyMs = 0L
@@ -86,6 +96,128 @@ class CastLanguagesViewingsAndEmbedsTest {
         assertEquals("en", vm.state.value.selectedCastLanguage)
         // Languages are kept while switching.
         assertEquals(2, vm.state.value.castLanguages.size)
+    }
+
+    @Test
+    fun episodeDetailPrefersJapaneseCastWhenAvailable() = runBlocking {
+        val seedKit = mockKit()
+        val episode = seedKit.mockState!!.episodes.first()
+        val languageJson = json.encodeToString(LanguageResponse(listOf(Language("Japanese", "ja", "jpn"))))
+        val castJson = json.encodeToString(
+            CastIdentityResponse(listOf(CastIdentity("701", "cast", "")), next = null)
+        )
+        val requestedLanguage = AtomicReference<String?>(null)
+        val kit = KurozoraKit.mock {
+            latencyMs = 0L
+            jitterMs = 0L
+            onRoute("episodes/${episode.id}/cast-languages") { _, _ -> MockRouteResponse(200, languageJson) }
+            onRoute("episodes/${episode.id}/cast") { ctx, _ ->
+                requestedLanguage.set(ctx.queryParameters["language"])
+                MockRouteResponse(200, castJson)
+            }
+        }
+        val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+
+        vm.fetchEpisodeDetails(episode.id)
+        awaitUntil { vm.state.value.cast.isNotEmpty() }
+
+        assertEquals("ja", requestedLanguage.get())
+        assertEquals("701", vm.state.value.cast.first().id)
+        assertNull(vm.state.value.errorMessage)
+    }
+
+    @Test
+    fun episodeDetailUsesDefaultCastWhenJapaneseIsUnavailable() = runBlocking {
+        val seedKit = mockKit()
+        val episode = seedKit.mockState!!.episodes.first()
+        val languageJson = json.encodeToString(LanguageResponse(listOf(Language("English", "en", "eng"))))
+        val castJson = json.encodeToString(
+            CastIdentityResponse(listOf(CastIdentity("701", "cast", "")), next = null)
+        )
+        val requestedLanguage = AtomicReference<String?>(null)
+        val kit = KurozoraKit.mock {
+            latencyMs = 0L
+            jitterMs = 0L
+            onRoute("episodes/${episode.id}/cast-languages") { _, _ -> MockRouteResponse(200, languageJson) }
+            onRoute("episodes/${episode.id}/cast") { ctx, _ ->
+                requestedLanguage.set(ctx.queryParameters["language"])
+                MockRouteResponse(200, castJson)
+            }
+        }
+        val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+
+        vm.fetchEpisodeDetails(episode.id)
+        awaitUntil { vm.state.value.cast.isNotEmpty() }
+
+        assertNull(requestedLanguage.get())
+        assertEquals("701", vm.state.value.cast.first().id)
+        assertNull(vm.state.value.errorMessage)
+    }
+
+    @Test
+    fun episodeDetailFallsBackToDefaultCastWhenLanguageDiscoveryFails() = runBlocking {
+        val seedKit = mockKit()
+        val episode = seedKit.mockState!!.episodes.first()
+        val castJson = json.encodeToString(
+            CastIdentityResponse(listOf(CastIdentity("701", "cast", "")), next = null)
+        )
+        val requestedLanguage = AtomicReference<String?>("not-called")
+        val kit = KurozoraKit.mock {
+            latencyMs = 0L
+            jitterMs = 0L
+            onRoute("episodes/${episode.id}/cast-languages") { _, _ -> MockRouteResponse(500, "{}") }
+            onRoute("episodes/${episode.id}/cast") { ctx, _ ->
+                requestedLanguage.set(ctx.queryParameters["language"])
+                MockRouteResponse(200, castJson)
+            }
+        }
+        val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+
+        vm.fetchEpisodeDetails(episode.id)
+        awaitUntil { vm.state.value.cast.isNotEmpty() }
+
+        assertNull(requestedLanguage.get())
+        assertEquals("701", vm.state.value.cast.first().id)
+        assertNull(vm.state.value.errorMessage)
+    }
+
+    @Test
+    fun episodeDetailFallsBackWhenJapaneseCastIsEmptyOrFails() = runBlocking {
+        val seedKit = mockKit()
+        val episode = seedKit.mockState!!.episodes.first()
+        val languageJson = json.encodeToString(LanguageResponse(listOf(Language("Japanese", "ja", "jpn"))))
+        val emptyCastJson = json.encodeToString(CastIdentityResponse(emptyList(), next = null))
+        val defaultCastJson = json.encodeToString(
+            CastIdentityResponse(listOf(CastIdentity("701", "cast", "")), next = null)
+        )
+
+        listOf(MockRouteResponse(200, emptyCastJson), MockRouteResponse(500, "{}")).forEach { japaneseCastResponse ->
+            val japaneseCalls = AtomicReference(0)
+            val defaultCalls = AtomicReference(0)
+            val kit = KurozoraKit.mock {
+                latencyMs = 0L
+                jitterMs = 0L
+                onRoute("episodes/${episode.id}/cast-languages") { _, _ -> MockRouteResponse(200, languageJson) }
+                onRoute("episodes/${episode.id}/cast") { ctx, _ ->
+                    if (ctx.queryParameters["language"] == "ja") {
+                        japaneseCalls.set(japaneseCalls.get() + 1)
+                        japaneseCastResponse
+                    } else {
+                        defaultCalls.set(defaultCalls.get() + 1)
+                        MockRouteResponse(200, defaultCastJson)
+                    }
+                }
+            }
+            val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+
+            vm.fetchEpisodeDetails(episode.id)
+            awaitUntil { vm.state.value.cast.isNotEmpty() }
+
+            assertEquals(1, japaneseCalls.get())
+            assertEquals(1, defaultCalls.get())
+            assertEquals("701", vm.state.value.cast.first().id)
+            assertNull(vm.state.value.errorMessage)
+        }
     }
 
     // -- Watch history ------------------------------------------------------------------------

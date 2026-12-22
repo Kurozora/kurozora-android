@@ -181,9 +181,23 @@ class GameDetailViewModel(
             val studioIds = rels?.studios?.data?.map { it.id }.orEmpty().take(10)
 
             val castD = async {
-                val ids = castIds.ifEmpty {
-                    (kurozoraKit.game().getGameCast(sdkGame.id, limit = 15) as? Result.Success)
-                        ?.data?.data?.map { it.id }.orEmpty()
+                val supportsJapaneseCast = runCatching {
+                    (kurozoraKit.game().getGameCastLanguages(sdkGame.id) as? Result.Success)
+                        ?.data?.data?.any { it.code == "ja" } == true
+                }.getOrDefault(false)
+                val japaneseCastIds = if (supportsJapaneseCast) {
+                    runCatching {
+                        (kurozoraKit.game().getGameCast(sdkGame.id, limit = 15, language = "ja") as? Result.Success)
+                            ?.data?.data?.map { it.id }.orEmpty().take(15)
+                    }.getOrDefault(emptyList())
+                } else emptyList()
+                val ids = japaneseCastIds.ifEmpty {
+                    castIds.ifEmpty {
+                        runCatching {
+                            (kurozoraKit.game().getGameCast(sdkGame.id, limit = 15) as? Result.Success)
+                                ?.data?.data?.map { it.id }.orEmpty()
+                        }.getOrDefault(emptyList())
+                    }
                 }
                 if (ids.isNotEmpty()) {
                     val map = itemBatchFetcher.fetchGameCast(ids)
