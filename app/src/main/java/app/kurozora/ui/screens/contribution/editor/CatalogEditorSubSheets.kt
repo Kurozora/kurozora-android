@@ -793,6 +793,8 @@ fun CatalogEditorReviewDialog(
     val colors = LocalKurozoraColors.current
     var note by remember { mutableStateOf("") }
     var sourceURL by remember { mutableStateOf("") }
+    // The server only accepts http(s) URLs as a source.
+    val isSourceInvalid = sourceURL.isNotBlank() && !isValidContributionSourceUrl(sourceURL)
 
     LaunchedEffect(changes.size) {
         if (changes.isEmpty() && !isSubmitting) {
@@ -939,6 +941,10 @@ fun CatalogEditorReviewDialog(
                     singleLine = true,
                     enabled = !isSubmitting,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    isError = isSourceInvalid,
+                    supportingText = if (isSourceInvalid) {
+                        { Text(stringResource(R.string.contrib_source_invalid)) }
+                    } else null,
                     colors = textFieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -965,7 +971,7 @@ fun CatalogEditorReviewDialog(
                 }
                 Button(
                     onClick = { onSubmit(note.trim().ifEmpty { null }, sourceURL.trim().ifEmpty { null }) },
-                    enabled = !isSubmitting && changes.isNotEmpty() && missingRequiredNames.isEmpty(),
+                    enabled = !isSubmitting && changes.isNotEmpty() && missingRequiredNames.isEmpty() && !isSourceInvalid,
                     colors = ButtonDefaults.buttonColors(containerColor = colors.tint, contentColor = Color.White),
                     modifier = Modifier.weight(1f),
                 ) {
@@ -989,4 +995,11 @@ fun parseHexColorOrNull(raw: String?): Color? {
     if (clean.length != 6) return null
     val rgb = clean.toLongOrNull(16) ?: return null
     return Color((0xFF000000L or rgb).toInt())
+}
+
+/** Whether [url] is an absolute http(s) URL with a host, as `sourceURL` requires. */
+internal fun isValidContributionSourceUrl(url: String): Boolean {
+    val uri = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return false
+    val scheme = uri.scheme?.lowercase()
+    return (scheme == "http" || scheme == "https") && !uri.host.isNullOrBlank()
 }

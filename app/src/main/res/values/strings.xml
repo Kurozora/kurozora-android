@@ -1326,9 +1326,9 @@
     <string name="contrib_community_empty_title">Nothing to Review</string>
     <string name="contrib_community_empty_subtitle">No changes are waiting for your review right now.</string>
     <string name="contrib_reject_title">Reject Change</string>
-    <string name="contrib_reject_optional_message">You can optionally add a note explaining why you\'re rejecting this change.</string>
+    <string name="contrib_community_reject_message">Say what’s wrong with the change, so its author can fix it.</string>
     <string name="contrib_staff_reject_message">Why are you rejecting this change?</string>
-    <string name="contrib_reject_placeholder">Optional reason or note</string>
+    <string name="contrib_reject_placeholder">Reason or note</string>
     <string name="contrib_search_placeholder">Search...</string>
     <string name="contrib_search_no_matches">No matches found.</string>
     <string name="contrib_add_row_fmt">Add to %1$s</string>
@@ -1351,12 +1351,14 @@
     <string name="contrib_note_placeholder">What you changed, and why</string>
     <string name="contrib_source_label">Source URL</string>
     <string name="contrib_source_review_help">Add a source. Only changes to synopses, taglines, and other names can go without one.</string>
+    <string name="contrib_source_invalid">Enter a link that starts with http:// or https://.</string>
     <string name="contrib_keep_editing">Keep Editing</string>
     <string name="contrib_review_changes_title">Review Changes</string>
     <string name="contrib_review_changes_btn">Review</string>
     <string name="contrib_changes_count_fmt">%1$d changes</string>
     <string name="contrib_uploading_images">Uploading images...</string>
     <string name="contrib_reload_latest">Reload Latest</string>
+    <string name="contrib_conflict_field_fmt">Someone changed this to “%1$s” while you were editing. Save again to use your value instead.</string>
     <string name="contrib_discard_title">Discard your changes?</string>
     <string name="contrib_discard_message">Your unsaved edits and any uploaded images will be discarded.</string>
     <string name="contrib_switch_on">Enabled</string>

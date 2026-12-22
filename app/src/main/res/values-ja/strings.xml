@@ -1315,7 +1315,7 @@
     <string name="contrib_community_empty_title">レビュー待ちはありません</string>
     <string name="contrib_community_empty_subtitle">現在あなたのレビュー待ちの変更はありません。</string>
     <string name="contrib_reject_title">変更を却下</string>
-    <string name="contrib_reject_optional_message">任意で却下理由を記入できます。</string>
+    <string name="contrib_community_reject_message">作成者が修正できるよう、この変更の問題点を書いてください。</string>
     <string name="contrib_staff_reject_message">この変更を却下する理由を入力してください。</string>
     <string name="contrib_reject_placeholder">理由・メモ</string>
     <string name="contrib_search_placeholder">検索...</string>
@@ -1340,12 +1340,14 @@
     <string name="contrib_note_placeholder">変更内容とその理由</string>
     <string name="contrib_source_label">出典URL</string>
     <string name="contrib_source_review_help">出典を追加してください。あらすじ・キャッチコピー・別名以外の変更には出典が必要です。</string>
+    <string name="contrib_source_invalid">http:// または https:// で始まるリンクを入力してください。</string>
     <string name="contrib_keep_editing">編集を続ける</string>
     <string name="contrib_review_changes_title">変更を確認</string>
     <string name="contrib_review_changes_btn">確認</string>
     <string name="contrib_changes_count_fmt">%1$d件の変更</string>
     <string name="contrib_uploading_images">画像をアップロード中...</string>
     <string name="contrib_reload_latest">最新を読み込む</string>
+    <string name="contrib_conflict_field_fmt">編集中に他のユーザーがこれを「%1$s」に変更しました。自分の値を使うには、もう一度保存してください。</string>
     <string name="contrib_discard_title">変更を破棄しますか？</string>
     <string name="contrib_discard_message">未保存の編集とアップロード済み画像は破棄されます。</string>
     <string name="contrib_switch_on">オン</string>

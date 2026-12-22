@@ -170,10 +170,10 @@ fun CommunityReviewScreen(
     if (rejectChangeId != null) {
         ReasonPromptDialog(
             title = stringResource(R.string.contrib_reject_title),
-            message = stringResource(R.string.contrib_reject_optional_message),
+            message = stringResource(R.string.contrib_community_reject_message),
             placeholder = stringResource(R.string.contrib_reject_placeholder),
             confirmLabel = stringResource(R.string.contrib_action_reject),
-            isRequired = false,
+            isRequired = true,
             isDestructive = true,
             isSubmitting = rejectChangeId in state.votingChangeIds,
             onDismiss = { viewModel.dismissRejectPrompt() },
@@ -181,7 +181,7 @@ fun CommunityReviewScreen(
                 viewModel.vote(
                     changeId = rejectChangeId,
                     isApproved = false,
-                    note = note.ifBlank { null },
+                    note = note,
                 )
             },
         )

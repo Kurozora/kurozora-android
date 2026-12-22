@@ -1325,7 +1325,7 @@
     <string name="contrib_community_empty_title">İncelenecek Değişiklik Yok</string>
     <string name="contrib_community_empty_subtitle">Şu anda incelemenizi bekleyen bir değişiklik bulunmuyor.</string>
     <string name="contrib_reject_title">Değişikliği Reddet</string>
-    <string name="contrib_reject_optional_message">İsterseniz bu değişikliği neden reddettiğinizi açıklayan bir not ekleyebilirsiniz.</string>
+    <string name="contrib_community_reject_message">Değişikliğin nesinin yanlış olduğunu yazın; yazarı düzeltebilsin.</string>
     <string name="contrib_staff_reject_message">Bu değişikliği neden reddediyorsunuz?</string>
     <string name="contrib_reject_placeholder">Sebep veya açıklama</string>
     <string name="contrib_search_placeholder">Ara...</string>
@@ -1350,12 +1350,14 @@
     <string name="contrib_note_placeholder">Neyi değiştirdiniz ve neden</string>
     <string name="contrib_source_label">Kaynak URL</string>
     <string name="contrib_source_review_help">Bir kaynak ekleyin. Yalnızca özet, slogan ve diğer ad değişiklikleri kaynaksız gönderilebilir.</string>
+    <string name="contrib_source_invalid">http:// veya https:// ile başlayan bir bağlantı girin.</string>
     <string name="contrib_keep_editing">Düzenlemeye Devam Et</string>
     <string name="contrib_review_changes_title">Değişiklikleri İncele</string>
     <string name="contrib_review_changes_btn">İncele</string>
     <string name="contrib_changes_count_fmt">%1$d değişiklik</string>
     <string name="contrib_uploading_images">Görseller yükleniyor...</string>
     <string name="contrib_reload_latest">Günceli Yükle</string>
+    <string name="contrib_conflict_field_fmt">Siz düzenlerken biri bunu “%1$s” olarak değiştirdi. Kendi değerinizi kullanmak için yeniden kaydedin.</string>
     <string name="contrib_discard_title">Değişiklikler iptal edilsin mi?</string>
     <string name="contrib_discard_message">Kaydedilmemiş düzenlemeleriniz ve yüklenen görseller iptal edilecek.</string>
     <string name="contrib_switch_on">Açık</string>

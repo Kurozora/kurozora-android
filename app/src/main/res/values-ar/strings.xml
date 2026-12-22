@@ -1365,7 +1365,7 @@
     <string name="contrib_community_empty_title">لا يوجد ما يُراجع</string>
     <string name="contrib_community_empty_subtitle">لا توجد تعديلات بانتظار مراجعتك حاليًا.</string>
     <string name="contrib_reject_title">رفض التعديل</string>
-    <string name="contrib_reject_optional_message">يمكنك اختياريًا إضافة ملاحظة توضح سبب رفضك لهذا التعديل.</string>
+    <string name="contrib_community_reject_message">اذكر ما الخطأ في هذا التعديل حتى يتمكن صاحبه من تصحيحه.</string>
     <string name="contrib_staff_reject_message">لماذا ترفض هذا التعديل؟</string>
     <string name="contrib_reject_placeholder">السبب أو ملاحظة</string>
     <string name="contrib_search_placeholder">بحث...</string>
@@ -1390,12 +1390,14 @@
     <string name="contrib_note_placeholder">ما الذي عدّلته ولماذا</string>
     <string name="contrib_source_label">رابط المصدر</string>
     <string name="contrib_source_review_help">أضف مصدرًا. فقط تعديلات الملخص والشعار والأسماء الأخرى يمكن إرسالها بدون مصدر.</string>
+    <string name="contrib_source_invalid">أدخل رابطًا يبدأ بـ http:// أو https://.</string>
     <string name="contrib_keep_editing">متابعة التعديل</string>
     <string name="contrib_review_changes_title">مراجعة التعديلات</string>
     <string name="contrib_review_changes_btn">مراجعة</string>
     <string name="contrib_changes_count_fmt">%1$d تعديلات</string>
     <string name="contrib_uploading_images">جارٍ رفع الصور...</string>
     <string name="contrib_reload_latest">إعادة التحميل</string>
+    <string name="contrib_conflict_field_fmt">غيّر شخص ما هذا إلى “%1$s” أثناء تعديلك. احفظ مرة أخرى لاستخدام قيمتك.</string>
     <string name="contrib_discard_title">تجاهل تغييراتك؟</string>
     <string name="contrib_discard_message">سيتم تجاهل تعديلاتك غير المحفوظة والصور المرفوعة.</string>
     <string name="contrib_switch_on">مفعّل</string>

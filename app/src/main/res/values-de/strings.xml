@@ -1326,7 +1326,7 @@
     <string name="contrib_community_empty_title">Nichts zu prüfen</string>
     <string name="contrib_community_empty_subtitle">Derzeit warten keine Änderungen auf deine Prüfung.</string>
     <string name="contrib_reject_title">Änderung ablehnen</string>
-    <string name="contrib_reject_optional_message">Du kannst optional einen Grund für die Ablehnung angeben.</string>
+    <string name="contrib_community_reject_message">Beschreibe, was an der Änderung falsch ist, damit die Person sie korrigieren kann.</string>
     <string name="contrib_staff_reject_message">Warum lehnst du diese Änderung ab?</string>
     <string name="contrib_reject_placeholder">Grund oder Notiz</string>
     <string name="contrib_search_placeholder">Suchen...</string>
@@ -1351,12 +1351,14 @@
     <string name="contrib_note_placeholder">Was du geändert hast und warum</string>
     <string name="contrib_source_label">Quellen-URL</string>
     <string name="contrib_source_review_help">Füge eine Quelle hinzu. Nur Änderungen an Beschreibungen, Slogans und anderen Namen gehen ohne.</string>
+    <string name="contrib_source_invalid">Gib einen Link ein, der mit http:// oder https:// beginnt.</string>
     <string name="contrib_keep_editing">Weiter bearbeiten</string>
     <string name="contrib_review_changes_title">Änderungen prüfen</string>
     <string name="contrib_review_changes_btn">Prüfen</string>
     <string name="contrib_changes_count_fmt">%1$d Änderungen</string>
     <string name="contrib_uploading_images">Bilder werden hochgeladen...</string>
     <string name="contrib_reload_latest">Neu laden</string>
+    <string name="contrib_conflict_field_fmt">Jemand hat das während deiner Bearbeitung in „%1$s“ geändert. Speichere erneut, um deinen Wert zu verwenden.</string>
     <string name="contrib_discard_title">Änderungen verwerfen?</string>
     <string name="contrib_discard_message">Deine ungespeicherten Änderungen und hochgeladenen Bilder werden verworfen.</string>
     <string name="contrib_switch_on">Aktiviert</string>

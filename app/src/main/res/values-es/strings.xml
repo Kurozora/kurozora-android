@@ -1326,7 +1326,7 @@
     <string name="contrib_community_empty_title">Nada que revisar</string>
     <string name="contrib_community_empty_subtitle">No hay cambios esperando tu revisión en este momento.</string>
     <string name="contrib_reject_title">Rechazar cambio</string>
-    <string name="contrib_reject_optional_message">Opcionalmente puedes añadir una nota explicando por qué rechazas este cambio.</string>
+    <string name="contrib_community_reject_message">Explica qué está mal en el cambio para que su autor pueda corregirlo.</string>
     <string name="contrib_staff_reject_message">¿Por qué rechazas este cambio?</string>
     <string name="contrib_reject_placeholder">Motivo o nota</string>
     <string name="contrib_search_placeholder">Buscar...</string>
@@ -1351,12 +1351,14 @@
     <string name="contrib_note_placeholder">Qué cambiaste y por qué</string>
     <string name="contrib_source_label">URL de fuente</string>
     <string name="contrib_source_review_help">Añade una fuente. Solo los cambios de sinopsis, lemas y otros nombres pueden ir sin una.</string>
+    <string name="contrib_source_invalid">Introduce un enlace que empiece por http:// o https://.</string>
     <string name="contrib_keep_editing">Seguir editando</string>
     <string name="contrib_review_changes_title">Revisar cambios</string>
     <string name="contrib_review_changes_btn">Revisar</string>
     <string name="contrib_changes_count_fmt">%1$d cambios</string>
     <string name="contrib_uploading_images">Subiendo imágenes...</string>
     <string name="contrib_reload_latest">Recargar último</string>
+    <string name="contrib_conflict_field_fmt">Alguien cambió esto a «%1$s» mientras editabas. Guarda de nuevo para usar tu valor.</string>
     <string name="contrib_discard_title">¿Descartar tus cambios?</string>
     <string name="contrib_discard_message">Se descartarán tus ediciones sin guardar y las imágenes subidas.</string>
     <string name="contrib_switch_on">Activado</string>

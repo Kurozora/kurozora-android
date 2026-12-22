@@ -185,7 +185,7 @@ class UserContributionSystemTest {
     }
 
     @Test
-    fun `CommunityReviewViewModel supports approving and rejecting with optional blank note`() = runBlocking {
+    fun `CommunityReviewViewModel requires a note to reject and removes the voted change`() = runBlocking {
         val kit = mockKit()
         val vm = CommunityReviewViewModel(kit)
 
@@ -198,8 +198,13 @@ class UserContributionSystemTest {
         vm.openRejectPrompt(changeId)
         assertEquals(changeId, vm.state.value.pendingRejectChangeId)
 
-        // Reject with blank/null note succeeds (optional note per user preference)
-        vm.vote(changeId, isApproved = false, note = null)
+        // The server rejects a reject without a note (422), so none is sent.
+        vm.vote(changeId, isApproved = false, note = "   ")
+        assertEquals(changeId, vm.state.value.pendingRejectChangeId)
+        assertFalse(changeId in vm.state.value.votingChangeIds)
+        assertEquals(initialCount, vm.state.value.paged.items.size)
+
+        vm.vote(changeId, isApproved = false, note = "The episode count is wrong.")
         awaitUntil { vm.state.value.paged.items.size == initialCount - 1 }
         assertNull(vm.state.value.pendingRejectChangeId)
         assertEquals(initialCount - 1, vm.state.value.paged.items.size)
@@ -248,6 +253,11 @@ class UserContributionSystemTest {
         awaitUntil { !vm.state.value.isSubmitting && vm.state.value.conflictError != null }
         assertNotNull(vm.state.value.conflictError)
         assertNull(vm.state.value.submissionResult)
+
+        // The editor re-reads the entry and keeps the draft instead of discarding it.
+        awaitUntil { vm.state.value.isConflictRebased && !vm.state.value.isLoading }
+        assertEquals(ContributionValue.of(25), vm.state.value.values["duration"])
+        assertEquals(1, vm.state.value.stagedImagesByField["media.poster"].orEmpty().size)
 
         // Submit cleanly
         vm.submit(note = "Updated duration", sourceURL = "https://frieren-anime.jp")

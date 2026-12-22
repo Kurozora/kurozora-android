@@ -173,7 +173,12 @@ fun StaffReviewQueueScreen(
             onDismissRequest = { viewModel.dismissDialogs() },
             containerColor = colors.bgSecondary,
             title = { Text(stringResource(R.string.contrib_conflict_replace_title), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
-            text = { Text(stringResource(R.string.contrib_conflict_replace_message), color = colors.textSecondary) },
+            text = {
+                Text(
+                    text = conflict.message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.contrib_conflict_replace_message),
+                    color = colors.textSecondary,
+                )
+            },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissDialogs() }) {
                     Text(stringResource(R.string.action_cancel), color = colors.textSecondary)

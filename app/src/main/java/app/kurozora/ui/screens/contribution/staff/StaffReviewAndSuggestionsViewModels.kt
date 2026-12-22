@@ -22,6 +22,8 @@ import kurozorakit.shared.isConflict
 data class PendingStaffAction(
     val contributionId: String,
     val changeIds: List<Int>,
+    /** The server's reason for a 409, shown when asking whether to approve anyway. */
+    val message: String? = null,
 )
 
 data class StaffReviewUiState(
@@ -109,13 +111,22 @@ class StaffReviewViewModel(
                     onApplied?.invoke()
                 }
                 is Result.Error -> {
+                    val message = ErrorMessageProvider.getDetailedMessage(res.error)
                     _state.update { it.copy(busyIds = it.busyIds - contributionId) }
-                    if (res.error.isConflict && !isConflictConfirmed) {
-                        _state.update {
-                            it.copy(pendingConflictConfirm = PendingStaffAction(contributionId, changeIds))
+                    when {
+                        // The server answers 409 both when a field changed since the change was suggested
+                        // (approving again replaces it) and when the change is no longer pending.
+                        // Its own message tells the reviewer which one it is.
+                        res.error.isConflict && !isConflictConfirmed -> _state.update {
+                            it.copy(pendingConflictConfirm = PendingStaffAction(contributionId, changeIds, message))
                         }
-                    } else {
-                        topBannerState?.showError(ErrorMessageProvider.getDetailedMessage(res.error))
+                        // Still a conflict after confirming: the change was reviewed, withdrawn, or its
+                        // field can't be edited anymore, so it no longer belongs in the queue.
+                        res.error.isConflict -> {
+                            markHandled(contributionId, changeIds)
+                            topBannerState?.showError(message)
+                        }
+                        else -> topBannerState?.showError(message)
                     }
                 }
             }

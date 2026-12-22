@@ -402,8 +402,12 @@ fun CatalogEditorScreen(
                     fontSize = 12.sp,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { viewModel.reloadAfterConflict() }) {
-                    Text(stringResource(R.string.contrib_reload_latest), color = colors.tint, fontWeight = FontWeight.Bold)
+                if (state.isLoading) {
+                    CircularProgressIndicator(color = colors.tint, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                } else if (!state.isConflictRebased) {
+                    TextButton(onClick = { viewModel.reloadAfterConflict() }) {
+                        Text(stringResource(R.string.contrib_reload_latest), color = colors.tint, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -1124,6 +1128,19 @@ private fun EditableFieldRenderer(
                     }
                 }
             }
+        }
+
+        val conflictedValue = state.conflictedValues[field.field]
+            ?: state.conflictedValues["${field.field}_order"].takeIf { field.kind == EditableFieldKind.IMAGES }
+        if (conflictedValue != null) {
+            Text(
+                text = stringResource(
+                    R.string.contrib_conflict_field_fmt,
+                    conflictedValue.ifBlank { stringResource(R.string.contrib_none_value) },
+                ),
+                color = Color(0xFFEF4444),
+                fontSize = 12.sp,
+            )
         }
 
         when (field.kind) {

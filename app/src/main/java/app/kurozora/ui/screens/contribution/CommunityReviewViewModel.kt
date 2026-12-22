@@ -46,7 +46,7 @@ class CommunityReviewViewModel(
                 is Result.Success -> _state.update { current ->
                     current.copy(
                         paged = current.paged.replaceItems(
-                            newItems = res.data.data,
+                            newItems = groupChangesByContribution(emptyList(), res.data.data),
                             newNext = res.data.next,
                             keySelector = { it.id },
                         ),
@@ -73,8 +73,10 @@ class CommunityReviewViewModel(
             when (val res = kurozoraKit.contribution().getCommunityReview(next = cursor, limit = 25)) {
                 is Result.Success -> _state.update { current ->
                     current.copy(
-                        paged = current.paged.appendItems(
-                            newItems = res.data.data,
+                        // The server pages by change, so a contribution's changes can span pages:
+                        // merge them into the card that is already on screen.
+                        paged = current.paged.replaceItems(
+                            newItems = groupChangesByContribution(current.paged.items, res.data.data),
                             newNext = res.data.next,
                             keySelector = { it.id },
                         ),
@@ -97,9 +99,14 @@ class CommunityReviewViewModel(
         _state.update { it.copy(pendingRejectChangeId = null) }
     }
 
+    /**
+     * Votes on one change. The server requires a note when rejecting, so a reject
+     * without one is refused here instead of making a request that is bound to fail.
+     */
     fun vote(changeId: String, isApproved: Boolean, note: String? = null) {
         if (changeId in _state.value.votingChangeIds) return
         val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }
+        if (!isApproved && cleanNote == null) return
         viewModelScope.launch {
             _state.update {
                 it.copy(
@@ -109,9 +116,7 @@ class CommunityReviewViewModel(
             }
             when (val res = kurozoraKit.contribution().voteOnChange(changeId, isApproved, cleanNote)) {
                 is Result.Success -> _state.update { current ->
-                    val remaining = current.paged.items.filterNot { c ->
-                        c.attributes.changes.any { it.id == changeId }
-                    }
+                    val remaining = removeChange(current.paged.items, changeId)
                     current.copy(
                         paged = current.paged.copy(items = remaining),
                         votingChangeIds = current.votingChangeIds - changeId,
@@ -123,5 +128,41 @@ class CommunityReviewViewModel(
                 }
             }
         }
+    }
+
+    companion object {
+        /**
+         * `GET /v1/contributions/review` returns one item per pending change, each carrying its
+         * contribution's ID. Keying those by ID would drop all but one change of a contribution,
+         * so the changes are folded into a single card per contribution instead.
+         */
+        internal fun groupChangesByContribution(
+            existing: List<Contribution>,
+            incoming: List<Contribution>,
+        ): List<Contribution> {
+            val grouped = LinkedHashMap<String, Contribution>(existing.size + incoming.size)
+            (existing + incoming).forEach { item ->
+                if (item.id.isBlank()) return@forEach
+                val previous = grouped[item.id]
+                grouped[item.id] = if (previous == null) {
+                    item
+                } else {
+                    val knownIds = previous.attributes.changes.mapTo(HashSet()) { it.id }
+                    val added = item.attributes.changes.filter { it.id !in knownIds }
+                    previous.copy(attributes = previous.attributes.copy(changes = previous.attributes.changes + added))
+                }
+            }
+            return grouped.values.toList()
+        }
+
+        /** Removes one voted change, and its card once no change is left to vote on. */
+        internal fun removeChange(items: List<Contribution>, changeId: String): List<Contribution> =
+            items.mapNotNull { contribution ->
+                val changes = contribution.attributes.changes
+                if (changes.none { it.id == changeId }) return@mapNotNull contribution
+                val remaining = changes.filterNot { it.id == changeId }
+                if (remaining.isEmpty()) null
+                else contribution.copy(attributes = contribution.attributes.copy(changes = remaining))
+            }
     }
 }

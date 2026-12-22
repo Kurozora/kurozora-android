@@ -1326,7 +1326,7 @@
     <string name="contrib_community_empty_title">Rien à examiner</string>
     <string name="contrib_community_empty_subtitle">Aucune modification n\'attend votre examen pour le moment.</string>
     <string name="contrib_reject_title">Rejeter la modification</string>
-    <string name="contrib_reject_optional_message">Vous pouvez éventuellement ajouter une note expliquant le rejet.</string>
+    <string name="contrib_community_reject_message">Expliquez ce qui ne va pas dans la modification, afin que son auteur puisse la corriger.</string>
     <string name="contrib_staff_reject_message">Pourquoi rejetez-vous cette modification ?</string>
     <string name="contrib_reject_placeholder">Motif ou note</string>
     <string name="contrib_search_placeholder">Rechercher...</string>
@@ -1351,12 +1351,14 @@
     <string name="contrib_note_placeholder">Ce que vous avez modifié et pourquoi</string>
     <string name="contrib_source_label">URL de la source</string>
     <string name="contrib_source_review_help">Ajoutez une source. Seules les modifications de synopsis, slogans et autres noms peuvent s\'en passer.</string>
+    <string name="contrib_source_invalid">Saisissez un lien commençant par http:// ou https://.</string>
     <string name="contrib_keep_editing">Continuer l\'édition</string>
     <string name="contrib_review_changes_title">Vérifier les modifications</string>
     <string name="contrib_review_changes_btn">Vérifier</string>
     <string name="contrib_changes_count_fmt">%1$d modifications</string>
     <string name="contrib_uploading_images">Envoi des images...</string>
     <string name="contrib_reload_latest">Recharger</string>
+    <string name="contrib_conflict_field_fmt">Quelqu’un a remplacé cette valeur par « %1$s » pendant votre modification. Enregistrez à nouveau pour utiliser la vôtre.</string>
     <string name="contrib_discard_title">Abandonner vos modifications ?</string>
     <string name="contrib_discard_message">Vos modifications non enregistrées et images envoyées seront supprimées.</string>
     <string name="contrib_switch_on">Activé</string>

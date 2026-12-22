@@ -34,6 +34,10 @@ data class CatalogEditorUiState(
     val loadGeneration: Int = 0,
     val error: String? = null,
     val conflictError: String? = null,
+    /** True once the editor re-read the entry after a 409 and kept the user's own values. */
+    val isConflictRebased: Boolean = false,
+    /** Field key -> what someone else changed it to while this editor was open. */
+    val conflictedValues: Map<String, String> = emptyMap(),
     val submitError: String? = null,
     val fields: List<EditableField> = emptyList(),
     val sections: List<CatalogEditorSection> = emptyList(),
@@ -197,7 +201,7 @@ data class CatalogEditorUiState(
     val hasChanges: Boolean get() = computeChanges().isNotEmpty()
     val anyChangeWaitsForReview: Boolean get() = computeChanges().any { it.waitsForReview }
 
-    private fun formatValueForSummary(field: EditableField, value: ContributionValue): String? {
+    internal fun formatValueForSummary(field: EditableField, value: ContributionValue): String? {
         if (value.isEmpty) return null
         return when (field.kind) {
             EditableFieldKind.CHOICE -> {
@@ -940,7 +944,9 @@ class CatalogEditorViewModel(
         if (valuesPayload.isEmpty()) return
 
         viewModelScope.launch {
-            _state.update { it.copy(isSubmitting = true, conflictError = null, submitError = null) }
+            _state.update {
+                it.copy(isSubmitting = true, conflictError = null, isConflictRebased = false, conflictedValues = emptyMap(), submitError = null)
+            }
             val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }
             val cleanSource = sourceURL?.trim()?.takeIf { it.isNotEmpty() }
             val res = when (target) {
@@ -985,8 +991,11 @@ class CatalogEditorViewModel(
                 }
                 is Result.Error -> {
                     val msg = ErrorMessageProvider.getDetailedMessage(res.error)
-                    if (res.error.isConflict) {
-                        _state.update { it.copy(isSubmitting = false, conflictError = msg, submitError = null) }
+                    if (res.error.isConflict && target is CatalogEditorTarget.Entry) {
+                        _state.update {
+                            it.copy(isSubmitting = false, conflictError = msg, isConflictRebased = false, submitError = null)
+                        }
+                        reloadAfterConflict()
                     } else {
                         _state.update { it.copy(isSubmitting = false, submitError = msg) }
                     }
@@ -1002,12 +1011,112 @@ class CatalogEditorViewModel(
         _state.value = CatalogEditorUiState()
     }
 
+    /**
+     * Re-reads the entry after a 409 and rebases the draft on it, like the web editor does:
+     * the user's own values and staged images are kept, only the values they were based on
+     * are refreshed, and each field someone else changed meanwhile is flagged.
+     */
     fun reloadAfterConflict() {
-        val target = _state.value.target ?: return
-        load(target, forceReload = true, sessionId = activeSessionId)
+        val target = _state.value.target as? CatalogEditorTarget.Entry ?: return
+        if (_state.value.isLoading) return
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            _state.update { it.copy(isLoading = true) }
+            when (val res = kurozoraKit.contribution().getEditableFields(target.entryKind, target.entryId)) {
+                is Result.Success -> _state.update { rebaseOnLatest(it, res.data.data).copy(isLoading = false) }
+                is Result.Error -> {
+                    _state.update { it.copy(isLoading = false) }
+                    topBannerState?.showError(ErrorMessageProvider.getDetailedMessage(res.error))
+                }
+            }
+        }
     }
 
     companion object {
+        /**
+         * Rebases [current] on the entry's [latest] fields.
+         *
+         * Only plain values are rebased: their `seenValues` become the latest server values, so the
+         * next save passes the server's conflict check, and fields the user didn't touch take the
+         * latest value. Relations and rows are sent as additions and removals the server checks
+         * against the live entry itself, so their drafts are left exactly as they are.
+         */
+        internal fun rebaseOnLatest(current: CatalogEditorUiState, latest: List<EditableField>): CatalogEditorUiState {
+            val latestByKey = latest.associateBy { it.field }
+            val seen = current.seenValues.toMutableMap()
+            val values = current.values.toMutableMap()
+            val rawDrafts = current.rawTextDrafts.toMutableMap()
+            val conflicted = linkedMapOf<String, String>()
+            var savedImages = current.savedImagesByField
+            var originalImages = current.originalSavedImagesByField
+
+            fun isSame(a: ContributionValue?, b: ContributionValue?): Boolean {
+                val left = a ?: ContributionValue.Null
+                val right = b ?: ContributionValue.Null
+                return (left.isEmpty && right.isEmpty) || left == right
+            }
+
+            fun rebase(key: String, latestValue: ContributionValue, field: EditableField) {
+                val oldSeen = seen[key]
+                val userValue = values[key]
+                val isChangedByUser = !isSame(userValue, oldSeen)
+                if (isSame(latestValue, oldSeen)) return
+                seen[key] = latestValue
+                if (!isChangedByUser) {
+                    values[key] = latestValue
+                    rawDrafts.remove(key)
+                } else if (!isSame(userValue, latestValue)) {
+                    conflicted[key] = current.formatValueForSummary(field, latestValue).orEmpty()
+                }
+            }
+
+            for (field in current.fields) {
+                val latestField = latestByKey[field.field] ?: continue
+                when (field.kind) {
+                    EditableFieldKind.IMAGES -> {
+                        val key = field.field
+                        val orderKey = "${key}_order"
+                        val latestImages = latestField.images.orEmpty()
+                        val latestOrder = latestByKey[orderKey]?.value
+                            ?: ContributionValue.Arr(latestImages.map { ContributionValue.Str(it.uuid) })
+                        val isImagesTouched = current.stagedImagesByField[key].orEmpty().isNotEmpty() ||
+                            current.removedImageUuidsByField[key].orEmpty().isNotEmpty() ||
+                            current.savedImagesByField[key].orEmpty().any { it.uuid in current.editedImageMetaByUuid }
+                        if (!isImagesTouched) {
+                            savedImages = savedImages + (key to latestImages)
+                            originalImages = originalImages + (key to latestImages)
+                        }
+                        if (orderKey !in latestByKey) rebase(orderKey, latestOrder, field)
+                    }
+                    EditableFieldKind.RELATIONS, EditableFieldKind.ROWS, null, EditableFieldKind.UNKNOWN -> Unit
+                    else -> rebase(field.field, latestField.value, field)
+                }
+            }
+
+            // Fields new to the entry, such as a language someone else added, are added as they are.
+            val knownKeys = current.fields.mapTo(HashSet()) { it.field }
+            val addedFields = latest.filter { it.field !in knownKeys }
+            addedFields.forEach { field ->
+                seen[field.field] = field.value
+                values[field.field] = field.value
+            }
+            val fields = current.fields.map { field ->
+                latestByKey[field.field]?.copy(value = seen[field.field] ?: field.value) ?: field
+            } + addedFields
+
+            return current.copy(
+                fields = fields,
+                sections = if (addedFields.isEmpty()) current.sections else groupFieldsIntoSections(fields),
+                seenValues = seen,
+                values = values,
+                rawTextDrafts = rawDrafts,
+                savedImagesByField = savedImages,
+                originalSavedImagesByField = originalImages,
+                conflictedValues = conflicted,
+                isConflictRebased = true,
+            )
+        }
+
         fun submissionFeedbackRes(result: CatalogEditorSubmissionResult): Int {
             val status = result.contribution?.attributes?.status
             return if (result.isNewEntry) {

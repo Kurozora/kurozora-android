@@ -248,8 +248,10 @@ fun KurozoraRouter(
             segments.size == 2 && segments[0] == "contributions" && segments[1] == "review" -> {
                 CommunityReviewScreen(appState = appState, routeSessionId = entry.id)
             }
-            segments.size == 3 && segments[0] == "contributions" && segments[1] == "new" -> {
-                val entryKind = ContributionEntryKind.fromRawValue(segments[2]) ?: ContributionEntryKind.SHOW
+            // An unknown kind falls through to the not-found route instead of opening another kind's form.
+            segments.size == 3 && segments[0] == "contributions" && segments[1] == "new" &&
+                ContributionEntryKind.fromRawValue(segments[2]) != null -> {
+                val entryKind = ContributionEntryKind.fromRawValue(segments[2])!!
                 CatalogEditorScreen(appState = appState, target = CatalogEditorTarget.NewEntry(entryKind), routeSessionId = entry.id)
             }
             segments.size == 2 && segments[0] == "staff" && segments[1] == "review" -> {
