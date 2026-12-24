@@ -27,6 +27,9 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Close
@@ -113,6 +116,10 @@ fun ReviewCard(
     onEditClick: (() -> Unit)? = null,
     onDeleteClick: (() -> Unit)? = null,
     onBlockUser: ((userId: String, username: String) -> Unit)? = null,
+    canModerateDelete: Boolean = false,
+    onElevateToggleClick: (() -> Unit)? = null,
+    onIssueTimeoutClick: ((userId: String) -> Unit)? = null,
+    onModerateUserClick: ((userId: String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     collapsedBodyLines: Int = DEFAULT_COLLAPSED_REVIEW_BODY_LINES,
     expandMode: ReviewExpandMode = ReviewExpandMode.Inline,
@@ -239,6 +246,19 @@ fun ReviewCard(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (attrs.isElevated) {
+                Text(
+                    text = stringResource(R.string.mod_community_pick_badge),
+                    color = colors.tint,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.tint.copy(alpha = 0.14f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
         }
@@ -471,7 +491,7 @@ fun ReviewCard(
                             },
                         )
                     }
-                    if (isOwnReview && onDeleteClick != null) {
+                    if ((isOwnReview || canModerateDelete) && onDeleteClick != null) {
                         DropdownMenuItem(
                             text = {
                                 Text(
@@ -491,6 +511,32 @@ fun ReviewCard(
                             onClick = {
                                 isMenuOpen = false
                                 onDeleteClick()
+                            },
+                        )
+                    }
+                    if (onElevateToggleClick != null && !attrs.description.isNullOrBlank()) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(
+                                        if (attrs.isElevated) R.string.mod_remove_elevate_review
+                                        else R.string.mod_elevate_review
+                                    ),
+                                    color = colors.tint,
+                                    fontSize = 13.sp,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.StarOutline,
+                                    contentDescription = null,
+                                    tint = colors.tint,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            onClick = {
+                                isMenuOpen = false
+                                onElevateToggleClick()
                             },
                         )
                     }
@@ -537,6 +583,52 @@ fun ReviewCard(
                             onClick = {
                                 isMenuOpen = false
                                 onBlockUser(authorId, authorDisplayName)
+                            },
+                        )
+                    }
+                    if (!isOwnReview && onIssueTimeoutClick != null && authorId.isNotBlank()) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.timeout_issue_title),
+                                    color = colors.dangerRed,
+                                    fontSize = 13.sp,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Gavel,
+                                    contentDescription = null,
+                                    tint = colors.dangerRed,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            onClick = {
+                                isMenuOpen = false
+                                onIssueTimeoutClick(authorId)
+                            },
+                        )
+                    }
+                    if (!isOwnReview && onModerateUserClick != null && authorId.isNotBlank()) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.mod_user_screen_title),
+                                    color = colors.textPrimary,
+                                    fontSize = 13.sp,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Shield,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            onClick = {
+                                isMenuOpen = false
+                                onModerateUserClick(authorId)
                             },
                         )
                     }

@@ -136,4 +136,8 @@ sealed class Screen(
     data object EpisodeTools : Screen("/seasons/{seasonId}/episodes/tools", "Episode Tools")
     data object RenumberEpisodes : Screen("/seasons/{seasonId}/episodes/renumber", "Renumber Episodes")
     data object MergeEntry : Screen("/{kind}/{entryId}/merge", "Merge Entry")
+
+    // --- Moderation & Timeout ---
+    data object AccountTimeout : Screen("/account/timeout", "Account Suspension")
+    data object StaffUserModeration : Screen("/staff/users/{userId}/moderation", "User Moderation")
 }

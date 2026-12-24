@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MarkEmailRead
@@ -506,6 +507,7 @@ private fun NotificationRow(
         "NEW FOLLOWER" -> Icons.Default.PersonAdd to Color(0xFF10B981)
         "NEW EPISODE" -> Icons.Default.Tv to Color(0xFFFF9300)
         "CONTRIBUTIONS" -> Icons.Default.Verified to Color(0xFFF97316)
+        "MODERATION" -> Icons.Default.Gavel to Color(0xFFEF4444)
         else -> Icons.Default.Notifications to Color(0xFF6366F1)
     }
 

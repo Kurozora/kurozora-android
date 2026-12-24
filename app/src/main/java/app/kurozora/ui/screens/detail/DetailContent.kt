@@ -872,6 +872,7 @@ fun DetailContent(
                             onDismissSpoiler = { appState.dismissedSpoilers[rev.id] = true },
                             onAuthorClick = { id -> appState.navigate("/profile/$id") },
                             isOwnReview = isOwn,
+                            canModerateDelete = !isOwn && appState.isModerator,
                             expandMode = ReviewExpandMode.BottomSheet,
                             onVoteHelpful = {
                                 if (requireAuthOrNavigate("vote on reviews")) {
@@ -918,6 +919,24 @@ fun DetailContent(
                             },
                             onBlockUser = if (!isOwn && appState.isAuthenticated) {
                                 { userId, username -> pendingBlockTarget = userId to username }
+                            } else null,
+                            onElevateToggleClick = if (appState.isModerator) {
+                                {
+                                    scope.launch {
+                                        val err = appState.toggleElevateReviewAsync(rev.id)
+                                        if (err != null) {
+                                            appState.presentAlert("Moderation", err)
+                                        } else {
+                                            onOwnReviewDeleted?.invoke()
+                                        }
+                                    }
+                                }
+                            } else null,
+                            onIssueTimeoutClick = if (!isOwn && appState.isModerator && authorId.isNotBlank()) {
+                                { uid -> appState.openIssueTimeoutForUserId(uid) }
+                            } else null,
+                            onModerateUserClick = if (!isOwn && (appState.isModerator || appState.canEditCatalog || appState.canAdminister) && authorId.isNotBlank()) {
+                                { uid -> appState.navigate("/staff/users/$uid/moderation") }
                             } else null,
                         )
                     }

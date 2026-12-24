@@ -712,7 +712,14 @@ fun ParentsGuideScreen(
                                     if (requireAuthOrNavigate("report a Parents Guide entry")) {
                                         reportingGuideEntry = entry
                                     }
-                                }
+                                },
+                                canModerateDelete = !isOwnEntry(entry) && appState.isModerator,
+                                onIssueTimeoutClick = if (!isOwnEntry(entry) && appState.isModerator && entry.attributes.userID.isNotBlank()) {
+                                    { uid -> appState.openIssueTimeoutForUserId(uid) }
+                                } else null,
+                                onModerateUserClick = if (!isOwnEntry(entry) && (appState.isModerator || appState.canEditCatalog || appState.canAdminister) && entry.attributes.userID.isNotBlank()) {
+                                    { uid -> appState.navigate("/staff/users/$uid/moderation") }
+                                } else null,
                             )
                         }
                     }

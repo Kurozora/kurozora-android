@@ -411,6 +411,8 @@ val UserNotification.categoryLabel: String
         UserNotificationType.NewFeedMessageReShare,
         UserNotificationType.NewUserMention -> "FEED"
         UserNotificationType.ContributionReviewed -> "CONTRIBUTIONS"
+        UserNotificationType.UserTimedOut,
+        UserNotificationType.UserTimeoutExpired -> "MODERATION"
         UserNotificationType.NewDigest -> "YOUR WEEK"
         else -> "KUROZORA"
     }
@@ -425,6 +427,8 @@ fun UserNotification.localizedCategoryLabel(): String = when (attributes.type) {
     UserNotificationType.NewFeedMessageReShare,
     UserNotificationType.NewUserMention -> stringResource(R.string.notif_cat_feed)
     UserNotificationType.ContributionReviewed -> stringResource(R.string.notif_cat_contributions)
+    UserNotificationType.UserTimedOut,
+    UserNotificationType.UserTimeoutExpired -> stringResource(R.string.notif_cat_moderation)
     UserNotificationType.NewDigest -> stringResource(R.string.notif_cat_digest)
     else -> stringResource(R.string.notif_cat_kurozora)
 }
@@ -443,6 +447,8 @@ val UserNotification.targetRoute: String
         UserNotificationType.LibraryImportUnsupported,
         UserNotificationType.LocalLibraryImportFinished -> "/library"
         UserNotificationType.ContributionReviewed -> "/profile/contributions"
+        UserNotificationType.UserTimedOut,
+        UserNotificationType.UserTimeoutExpired -> "/account/timeout"
         UserNotificationType.NewDigest -> "/digest"
         else -> attributes.payload.userID?.takeIf { it.isNotBlank() }?.let { "/profile/$it" } ?: "/feed"
     }

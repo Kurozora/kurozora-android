@@ -3,13 +3,43 @@ package app.kurozora.core.local.sync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kurozorakit.core.KurozoraKit
 import kurozorakit.core.realtime.UserNotificationEvent
+import kurozorakit.data.enums.UserNotificationType
 import kotlin.math.roundToInt
+
+/**
+ * Moderation-relevant real-time events parsed from `notification.created` on `private-users.{id}`.
+ */
+enum class ModerationRealtimeEvent {
+    TIMED_OUT,
+    TIMEOUT_EXPIRED,
+}
+
+internal fun classifyModerationNotificationEvent(
+    event: UserNotificationEvent.NotificationReceived,
+): ModerationRealtimeEvent? {
+    when (event.notification?.attributes?.type) {
+        UserNotificationType.UserTimedOut -> return ModerationRealtimeEvent.TIMED_OUT
+        UserNotificationType.UserTimeoutExpired -> return ModerationRealtimeEvent.TIMEOUT_EXPIRED
+        else -> Unit
+    }
+    val raw = event.rawData?.lowercase().orEmpty()
+    return when {
+        "user-timeout-expired" in raw || "usertimeoutexpired" in raw ->
+            ModerationRealtimeEvent.TIMEOUT_EXPIRED
+        "user-timed-out" in raw || "usertimedout" in raw ->
+            ModerationRealtimeEvent.TIMED_OUT
+        else -> null
+    }
+}
 
 /**
  * Snapshot of an active server-side library import job reported via Laravel Reverb.
@@ -43,6 +73,9 @@ class LibraryRealtimeBridge(
 
     private val _importProgress = MutableStateFlow<LibraryImportProgress?>(null)
     val importProgress: StateFlow<LibraryImportProgress?> = _importProgress.asStateFlow()
+
+    private val _moderationEvents = MutableSharedFlow<ModerationRealtimeEvent>(extraBufferCapacity = 8)
+    val moderationEvents: SharedFlow<ModerationRealtimeEvent> = _moderationEvents.asSharedFlow()
 
     private var activeAccountId: String? = null
     private var activeScope: CoroutineScope? = null
@@ -113,7 +146,10 @@ class LibraryRealtimeBridge(
                         )
                     }
 
-                    is UserNotificationEvent.NotificationReceived,
+                    is UserNotificationEvent.NotificationReceived -> {
+                        onNotificationReceived(event)
+                    }
+
                     is UserNotificationEvent.NotificationRead,
                     is UserNotificationEvent.NotificationDeleted -> Unit
                 }
@@ -128,6 +164,15 @@ class LibraryRealtimeBridge(
             }
         }
     }
+
+    fun onNotificationReceived(event: UserNotificationEvent.NotificationReceived) {
+        val parsed = classifyModerationNotificationEvent(event) ?: return
+        _moderationEvents.tryEmit(parsed)
+    }
+
+    internal fun classifyModerationEvent(
+        event: UserNotificationEvent.NotificationReceived,
+    ): ModerationRealtimeEvent? = classifyModerationNotificationEvent(event)
 
     /**
      * Cancels active collectors, resets import progress, and disconnects the WebSocket if connected.

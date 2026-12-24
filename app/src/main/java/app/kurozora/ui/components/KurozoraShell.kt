@@ -62,6 +62,11 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Translate
+import app.kurozora.core.local.sync.LibraryRealtimeBridge
+import app.kurozora.core.local.sync.ModerationRealtimeEvent
+import app.kurozora.ui.screens.moderation.IssueTimeoutSheet
+import app.kurozora.ui.screens.moderation.TimeoutDetailsModal
+import org.koin.core.context.GlobalContext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -425,6 +430,83 @@ fun KurozoraAdaptiveShell(
                 title = alert.title,
                 message = alert.message,
                 onDismiss = { appState.activeAlert = null }
+            )
+        }
+
+        // Observe HTTP 423 Locked events and Reverb moderation notifications globally
+        val shellBannerState = LocalTopBannerState.current
+        val shellResources = androidx.compose.ui.platform.LocalResources.current
+        LaunchedEffect(appState.timeoutBannerEventToken) {
+            if (appState.timeoutBannerEventToken != 0L) {
+                appState.consumeTimeoutBannerEvent()
+                shellBannerState?.show(
+                    AppStatusBarItem(
+                        message = shellResources.getString(R.string.error_account_timed_out),
+                        kind = AppStatusBarKind.ERROR,
+                        actionLabel = shellResources.getString(R.string.timeout_banner_action_details),
+                        onAction = {
+                            shellBannerState.dismiss()
+                            appState.openSelfTimeoutDetails()
+                        },
+                    )
+                )
+            }
+        }
+        LaunchedEffect(appState.isAuthenticated, appState.currentUserId) {
+            val bridge = runCatching { GlobalContext.getOrNull()?.getOrNull<LibraryRealtimeBridge>() }.getOrNull()
+                ?: return@LaunchedEffect
+            bridge.moderationEvents.collect { event ->
+                when (event) {
+                    ModerationRealtimeEvent.TIMED_OUT -> {
+                        appState.unreadNotificationsCount += 1
+                        appState.refreshCurrentUserTimeout()
+                        shellBannerState?.show(
+                            AppStatusBarItem(
+                                message = shellResources.getString(R.string.error_account_timed_out),
+                                kind = AppStatusBarKind.ERROR,
+                                actionLabel = shellResources.getString(R.string.timeout_banner_action_details),
+                                onAction = {
+                                    shellBannerState.dismiss()
+                                    appState.openSelfTimeoutDetails()
+                                },
+                            )
+                        )
+                    }
+                    ModerationRealtimeEvent.TIMEOUT_EXPIRED -> {
+                        appState.unreadNotificationsCount += 1
+                        appState.refreshCurrentUserTimeout()
+                        shellBannerState?.showSuccess(
+                            shellResources.getString(R.string.timeout_ended_banner)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Global Timeout Details Modal (self & staff views)
+        appState.activeTimeoutDetailsTarget?.let { timeoutTarget ->
+            TimeoutDetailsModal(
+                target = timeoutTarget,
+                appState = appState,
+                onDismiss = { appState.activeTimeoutDetailsTarget = null },
+            )
+        }
+
+        // Global Moderator Issue Timeout Sheet
+        val issueTarget = appState.activeIssueTimeoutTarget
+        val issueKit = remember { runCatching { GlobalContext.getOrNull()?.getOrNull<kurozorakit.core.KurozoraKit>() }.getOrNull() }
+        if (issueTarget != null && issueKit != null) {
+            IssueTimeoutSheet(
+                targetUser = issueTarget,
+                kurozoraKit = issueKit,
+                onDismiss = { appState.activeIssueTimeoutTarget = null },
+                onIssued = {
+                    appState.activeIssueTimeoutTarget = null
+                    appState.notifyTimeoutMutated()
+                    shellBannerState?.showSuccess(
+                        shellResources.getString(R.string.timeout_issue_success)
+                    )
+                },
             )
         }
 

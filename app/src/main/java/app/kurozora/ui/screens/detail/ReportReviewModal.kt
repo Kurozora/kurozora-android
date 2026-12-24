@@ -247,6 +247,8 @@ private fun localizedReportReason(canonicalReason: String): String = when (canon
     "Spam or advertising" -> stringResource(R.string.report_reason_spam_ads)
     "Unmarked spoilers" -> stringResource(R.string.report_reason_spoilers)
     "Unauthorized links" -> stringResource(R.string.report_reason_links)
+    "Piracy or unauthorized links" -> stringResource(R.string.report_reason_piracy_links)
+    "Self-harm" -> stringResource(R.string.report_reason_self_harm)
     "Hate, harassment or threats" -> stringResource(R.string.report_reason_hate)
     "Inappropriate content" -> stringResource(R.string.report_reason_inappropriate_content)
     "Impersonation or fake account" -> stringResource(R.string.report_reason_impersonation)

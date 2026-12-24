@@ -41,6 +41,8 @@ import app.kurozora.ui.screens.contribution.staff.ImporterSuggestionsScreen
 import app.kurozora.ui.screens.contribution.staff.RefreshSourcesScreen
 import app.kurozora.ui.screens.contribution.staff.RenumberEpisodesScreen
 import app.kurozora.ui.screens.contribution.staff.StaffReviewQueueScreen
+import app.kurozora.ui.screens.moderation.AccountTimeoutScreen
+import app.kurozora.ui.screens.moderation.StaffUserModerationScreen
 import kurozorakit.data.enums.ContributionEntryKind
 import app.kurozora.ui.screens.detail.character.CharacterDetailScreen
 import app.kurozora.ui.screens.detail.episode.EpisodeDetailScreen
@@ -262,6 +264,16 @@ fun KurozoraRouter(
             }
             segments.size == 2 && segments[0] == "staff" && segments[1] == "deleted" -> {
                 DeletedEntriesScreen(appState = appState, routeSessionId = entry.id)
+            }
+            segments.size == 4 && segments[0] == "staff" && segments[1] == "users" && segments[3] == "moderation" -> {
+                StaffUserModerationScreen(
+                    userId = segments[2],
+                    appState = appState,
+                    routeSessionId = entry.id,
+                )
+            }
+            segments.size == 2 && segments[0] == "account" && segments[1] == "timeout" -> {
+                AccountTimeoutScreen(appState = appState)
             }
             segments.size == 4 && segments[0] == "anime" && segments[2] == "seasons" && segments[3] == "new" -> {
                 CatalogEditorScreen(appState = appState, target = CatalogEditorTarget.NewSeason(segments[1]), routeSessionId = entry.id)

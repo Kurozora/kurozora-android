@@ -470,4 +470,5 @@ val appModule = module {
     viewModel { RenumberEpisodesViewModel(get(), get()) }
     viewModel { EntryRemovalViewModel(get(), get()) }
     viewModel { DeletedEntriesViewModel(get(), get()) }
+    viewModel { app.kurozora.ui.screens.moderation.StaffUserModerationViewModel(get(), strings = get()) }
 }

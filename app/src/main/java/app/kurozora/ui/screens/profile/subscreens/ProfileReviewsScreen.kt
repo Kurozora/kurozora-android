@@ -402,17 +402,25 @@ private fun EntityFirstReviewCard(
     val showEntityHeader = targetRef != null && (hasResolvedEntity || state.isHydratingEntities)
 
     if (!showEntityHeader) {
+        val authorId = review.relationships?.users?.data?.firstOrNull()?.id.orEmpty()
         ReviewCard(
             review = review,
             isSpoilerDismissed = appState.showSpoilersByDefault || appState.dismissedSpoilers[review.id] == true,
             onDismissSpoiler = { appState.dismissedSpoilers[review.id] = true },
-            onAuthorClick = { authorId -> appState.navigate("/profile/$authorId") },
+            onAuthorClick = { uid -> appState.navigate("/profile/$uid") },
             isOwnReview = isOwnReview,
+            canModerateDelete = !isOwnReview && appState.isModerator,
             onVoteHelpful = onVoteHelpful,
             onVoteUnhelpful = onVoteUnhelpful,
             onReportClick = onReportClick,
             onDeleteClick = onDeleteClick,
             onBlockUser = onBlockUser,
+            onIssueTimeoutClick = if (!isOwnReview && appState.isModerator && authorId.isNotBlank()) {
+                { uid -> appState.openIssueTimeoutForUserId(uid) }
+            } else null,
+            onModerateUserClick = if (!isOwnReview && (appState.isModerator || appState.canEditCatalog || appState.canAdminister) && authorId.isNotBlank()) {
+                { uid -> appState.navigate("/staff/users/$uid/moderation") }
+            } else null,
             modifier = Modifier.fillMaxWidth()
         )
         return
@@ -552,17 +560,25 @@ private fun EntityFirstReviewCard(
         )
 
         // Bottom: User's Star Rating & Review
+        val authorId = review.relationships?.users?.data?.firstOrNull()?.id.orEmpty()
         ReviewCard(
             review = review,
             isSpoilerDismissed = appState.showSpoilersByDefault || appState.dismissedSpoilers[review.id] == true,
             onDismissSpoiler = { appState.dismissedSpoilers[review.id] = true },
-            onAuthorClick = { authorId -> appState.navigate("/profile/$authorId") },
+            onAuthorClick = { uid -> appState.navigate("/profile/$uid") },
             isOwnReview = isOwnReview,
+            canModerateDelete = !isOwnReview && appState.isModerator,
             onVoteHelpful = onVoteHelpful,
             onVoteUnhelpful = onVoteUnhelpful,
             onReportClick = onReportClick,
             onDeleteClick = onDeleteClick,
             onBlockUser = onBlockUser,
+            onIssueTimeoutClick = if (!isOwnReview && appState.isModerator && authorId.isNotBlank()) {
+                { uid -> appState.openIssueTimeoutForUserId(uid) }
+            } else null,
+            onModerateUserClick = if (!isOwnReview && (appState.isModerator || appState.canEditCatalog || appState.canAdminister) && authorId.isNotBlank()) {
+                { uid -> appState.navigate("/staff/users/$uid/moderation") }
+            } else null,
             modifier = Modifier.fillMaxWidth()
         )
     }

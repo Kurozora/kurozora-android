@@ -66,6 +66,7 @@ import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.FamilyRestroom
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.LibraryMusic
@@ -494,6 +495,17 @@ private fun AccountSettingsSubScreen(
         Preference.PreferenceGroup(
             title = stringResource(R.string.settings_group_account_security),
             preferenceItems = buildList {
+                if (appState.activeTimeout != null) {
+                    add(
+                        Preference.PreferenceItem.TextPreference(
+                            key = SettingsPrefKeys.ACCOUNT_TIMEOUT,
+                            title = stringResource(R.string.timeout_details_title_self),
+                            subtitle = stringResource(R.string.timeout_banner_tap_for_details),
+                            icon = Icons.Outlined.Gavel,
+                            onClick = { appState.navigate("/account/timeout") },
+                        )
+                    )
+                }
                 if (appState.needsEmailVerification) {
                     add(
                         Preference.PreferenceItem.TextPreference(

@@ -25,6 +25,7 @@ data class ProfileState(
     val isBlocked: Boolean = false,
     val isBlockUpdating: Boolean = false,
     val actionError: String? = null,
+    val timedOutErrorToken: Long = 0L,
     val achievementsPage: PagedState<Achievement> = PagedState(),
     val followersPage: PagedState<User> = PagedState(),
     val followingPage: PagedState<User> = PagedState(),

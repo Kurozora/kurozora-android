@@ -33,6 +33,7 @@ import kurozorakit.data.models.show.Show
 import kurozorakit.data.models.user.User
 import kurozorakit.data.models.user.achievement.Achievement
 import kurozorakit.shared.Result
+import kurozorakit.shared.isAccountTimedOut
 
 /**
  * `ProfileViewModel` wired directly to `kurozorakit-android` `User` models.
@@ -876,7 +877,8 @@ class ProfileViewModel(
                                 user = prevUser,
                                 isFollowing = prevFollowing,
                                 isFollowUpdating = false,
-                                actionError = ErrorMessageProvider.getMessage(res.error),
+                                actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                                timedOutErrorToken = if (res.error.isAccountTimedOut) System.nanoTime() else cur.timedOutErrorToken,
                             )
                         }
                     }
@@ -899,7 +901,12 @@ class ProfileViewModel(
             )
         ) {
             is Result.Success -> null
-            is Result.Error -> ErrorMessageProvider.getMessage(res.error)
+            is Result.Error -> {
+                if (res.error.isAccountTimedOut) {
+                    _state.update { it.copy(timedOutErrorToken = System.nanoTime()) }
+                }
+                ErrorMessageProvider.getDetailedMessage(res.error)
+            }
         }
     }
 
@@ -962,12 +969,17 @@ class ProfileViewModel(
                                 user = prevUser,
                                 isBlocked = prevBlocked,
                                 isBlockUpdating = false,
-                                actionError = ErrorMessageProvider.getMessage(res.error),
+                                actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                                timedOutErrorToken = if (res.error.isAccountTimedOut) System.nanoTime() else cur.timedOutErrorToken,
                             )
                         }
                     }
                 }
             }
         }
+    }
+
+    fun consumeTimedOutError() {
+        _state.update { it.copy(timedOutErrorToken = 0L) }
     }
 }

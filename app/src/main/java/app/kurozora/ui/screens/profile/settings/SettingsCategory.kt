@@ -151,6 +151,7 @@ object SettingsPrefKeys {
     const val ACCOUNT_DISPLAY_NAME = "account_display_name"
     const val ACCOUNT_BIO = "account_bio"
     const val ACCOUNT_EMAIL_VERIFICATION = "account_email_verification"
+    const val ACCOUNT_TIMEOUT = "account_timeout"
     const val ACCOUNT_USERNAME_EMAIL = "account_username_email"
     const val ACCOUNT_PASSWORD_RESET = "account_password_reset"
     const val ACCOUNT_2FA = "account_2fa"

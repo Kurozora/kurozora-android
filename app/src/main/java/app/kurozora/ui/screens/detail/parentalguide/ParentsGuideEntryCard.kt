@@ -29,6 +29,8 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.Visibility
@@ -80,6 +82,9 @@ internal fun ParentalGuideEntryRow(
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onReportClick: () -> Unit,
+    canModerateDelete: Boolean = false,
+    onIssueTimeoutClick: ((userId: String) -> Unit)? = null,
+    onModerateUserClick: ((userId: String) -> Unit)? = null,
 ) {
     val colors = LocalKurozoraColors.current
     val haptics = rememberKurozoraHaptics()
@@ -523,7 +528,8 @@ internal fun ParentalGuideEntryRow(
                                     onDeleteClick()
                                 }
                             )
-                        } else {
+                        }
+                        if (!isOwnEntry) {
                             DropdownMenuItem(
                                 text = {
                                     Text(
@@ -546,6 +552,78 @@ internal fun ParentalGuideEntryRow(
                                     onReportClick()
                                 }
                             )
+                            if (canModerateDelete) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.action_delete),
+                                            color = colors.dangerRed,
+                                            fontSize = 13.sp
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Delete,
+                                            contentDescription = null,
+                                            tint = colors.dangerRed,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        isMenuOpen = false
+                                        haptics.tap()
+                                        onDeleteClick()
+                                    }
+                                )
+                            }
+                            if (onIssueTimeoutClick != null && attrs.userID.isNotBlank()) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.timeout_issue_title),
+                                            color = colors.dangerRed,
+                                            fontSize = 13.sp
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Gavel,
+                                            contentDescription = null,
+                                            tint = colors.dangerRed,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        isMenuOpen = false
+                                        haptics.tap()
+                                        onIssueTimeoutClick(attrs.userID)
+                                    }
+                                )
+                            }
+                            if (onModerateUserClick != null && attrs.userID.isNotBlank()) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.mod_user_screen_title),
+                                            color = colors.textPrimary,
+                                            fontSize = 13.sp
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Shield,
+                                            contentDescription = null,
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        isMenuOpen = false
+                                        haptics.tap()
+                                        onModerateUserClick(attrs.userID)
+                                    }
+                                )
+                            }
                         }
                     }
                 }

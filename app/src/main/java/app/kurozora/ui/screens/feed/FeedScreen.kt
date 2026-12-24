@@ -74,6 +74,7 @@ import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
 import kotlinx.coroutines.launch
 import kurozorakit.data.models.feed.message.FeedMessage
+import app.kurozora.ui.screens.moderation.canIssueTimeoutAgainst
 
 private val FeedReportReasons = listOf(
     "Spam or advertising",
@@ -117,6 +118,15 @@ fun FeedScreen(
     LaunchedEffect(initialMessageId) {
         if (!initialMessageId.isNullOrBlank()) {
             viewModel.openMessageById(initialMessageId)
+        }
+    }
+
+    LaunchedEffect(state.timedOutErrorToken) {
+        if (state.timedOutErrorToken != 0L) {
+            viewModel.consumeTimedOutError()
+            appState.handleAccountTimedOutError(
+                kurozorakit.shared.KurozoraError.ApiError(code = "40023", message = "")
+            )
         }
     }
 
@@ -520,6 +530,7 @@ fun FeedScreen(
                     FeedMessageCard(
                         message = msg,
                         isOwnMessage = isOwn,
+                        canModerateDelete = !isOwn && appState.isModerator,
                         showSpoilersByDefault = appState.showSpoilersByDefault,
                         onOpenThread = { viewModel.openRepliesSheet(msg) },
                         onAuthorClick = { userId -> appState.navigate("/profile/$userId") },
@@ -544,7 +555,7 @@ fun FeedScreen(
                         onPinClick = if (isOwn) {
                             { viewModel.togglePin(msg.id) }
                         } else null,
-                        onDeleteClick = if (isOwn) {
+                        onDeleteClick = if (isOwn || appState.isModerator) {
                             { viewModel.requestDeleteMessage(msg) }
                         } else null,
                         onShareClick = {
@@ -556,6 +567,12 @@ fun FeedScreen(
                         },
                         onBlockUser = if (!isOwn && appState.isAuthenticated) {
                             { userId, username -> pendingBlockTarget = userId to username }
+                        } else null,
+                        onIssueTimeoutClick = if (!isOwn && canIssueTimeoutAgainst(appState.currentUser, author)) {
+                            { targetAuthor -> appState.activeIssueTimeoutTarget = targetAuthor }
+                        } else null,
+                        onModerateUserClick = if (!isOwn && (appState.isModerator || appState.canEditCatalog || appState.canAdminister)) {
+                            { uid -> appState.navigate("/staff/users/$uid/moderation") }
                         } else null,
                     )
                 }
@@ -839,6 +856,7 @@ private fun FeedRepliesThreadModal(
                     FeedMessageCard(
                         message = parent,
                         isOwnMessage = isOwnParent,
+                        canModerateDelete = !isOwnParent && appState.isModerator,
                         showSpoilersByDefault = appState.showSpoilersByDefault,
                         onAuthorClick = { uid ->
                             viewModel.closeRepliesSheet()
@@ -867,7 +885,7 @@ private fun FeedRepliesThreadModal(
                         onPinClick = if (isOwnParent) {
                             { viewModel.togglePin(parent.id) }
                         } else null,
-                        onDeleteClick = if (isOwnParent) {
+                        onDeleteClick = if (isOwnParent || appState.isModerator) {
                             { viewModel.requestDeleteMessage(parent) }
                         } else null,
                         onShareClick = {
@@ -880,6 +898,12 @@ private fun FeedRepliesThreadModal(
                         },
                         onBlockUser = if (!isOwnParent && appState.isAuthenticated) {
                             { uid, name -> onRequestBlockUser(uid, name) }
+                        } else null,
+                        onIssueTimeoutClick = if (!isOwnParent && canIssueTimeoutAgainst(appState.currentUser, parentAuthor)) {
+                            { targetAuthor -> appState.activeIssueTimeoutTarget = targetAuthor }
+                        } else null,
+                        onModerateUserClick = if (!isOwnParent && (appState.isModerator || appState.canEditCatalog || appState.canAdminister)) {
+                            { uid -> appState.navigate("/staff/users/$uid/moderation") }
                         } else null,
                     )
                 }
@@ -924,6 +948,7 @@ private fun FeedRepliesThreadModal(
                             FeedMessageCard(
                                 message = reply,
                                 isOwnMessage = isOwnReply,
+                                canModerateDelete = !isOwnReply && appState.isModerator,
                                 showSpoilersByDefault = appState.showSpoilersByDefault,
                                 showParentEmbed = false,
                                 modifier = Modifier.padding(start = 12.dp),
@@ -952,7 +977,7 @@ private fun FeedRepliesThreadModal(
                                         viewModel.openComposer(ComposerMode.EDIT, reply)
                                     }
                                 } else null,
-                                onDeleteClick = if (isOwnReply) {
+                                onDeleteClick = if (isOwnReply || appState.isModerator) {
                                     { viewModel.requestDeleteMessage(reply) }
                                 } else null,
                                 onShareClick = {
@@ -965,6 +990,12 @@ private fun FeedRepliesThreadModal(
                                 },
                                 onBlockUser = if (!isOwnReply && appState.isAuthenticated) {
                                     { uid, name -> onRequestBlockUser(uid, name) }
+                                } else null,
+                                onIssueTimeoutClick = if (!isOwnReply && canIssueTimeoutAgainst(appState.currentUser, replyAuthor)) {
+                                    { targetAuthor -> appState.activeIssueTimeoutTarget = targetAuthor }
+                                } else null,
+                                onModerateUserClick = if (!isOwnReply && (appState.isModerator || appState.canEditCatalog || appState.canAdminister)) {
+                                    { uid -> appState.navigate("/staff/users/$uid/moderation") }
                                 } else null,
                             )
                         }

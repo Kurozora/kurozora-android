@@ -1042,6 +1042,7 @@ class LibraryOutbox(
     private fun classifyError(error: KurozoraError): OutboxErrorKind = when (error) {
         is KurozoraError.RateLimitError -> OutboxErrorKind.RATE_LIMIT
         is KurozoraError.AuthenticationError -> OutboxErrorKind.AUTH
+        is KurozoraError.ForbiddenError,
         is KurozoraError.ValidationError,
         is KurozoraError.NotFoundError -> OutboxErrorKind.PERMANENT_4XX
         is KurozoraError.ApiError -> {

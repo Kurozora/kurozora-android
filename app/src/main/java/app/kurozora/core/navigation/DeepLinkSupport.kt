@@ -134,6 +134,7 @@ object KurozoraDeepLinkParser {
         "/stickers",
         "/contributions",
         "/profile/contributions",
+        "/account/timeout",
     )
 
     private val TRUSTED_INTERNAL_PREFIXES = listOf(

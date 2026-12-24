@@ -109,6 +109,10 @@ import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.ui.screens.detail.BlockUserConfirmationDialog
 import app.kurozora.ui.screens.detail.ReportReviewModal
 import app.kurozora.ui.screens.detail.UserReportReasons
+import app.kurozora.ui.screens.moderation.TimeoutBanner
+import app.kurozora.ui.screens.moderation.TimeoutDetailsTarget
+import app.kurozora.ui.screens.moderation.activeTimeout
+import app.kurozora.ui.screens.moderation.canIssueTimeoutAgainst
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
@@ -158,6 +162,20 @@ fun ProfileScreen(
     var reportingFeedMessage by remember { mutableStateOf<FeedMessage?>(null) }
     var pendingBlockTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var isBlockingUser by remember { mutableStateOf(false) }
+
+    LaunchedEffect(appState.timeoutRevision) {
+        if (appState.timeoutRevision > 0) {
+            viewModel.refresh(userId)
+        }
+    }
+    LaunchedEffect(state.timedOutErrorToken) {
+        if (state.timedOutErrorToken != 0L) {
+            viewModel.consumeTimedOutError()
+            appState.handleAccountTimedOutError(
+                kurozorakit.shared.KurozoraError.ApiError(code = "40023", message = "")
+            )
+        }
+    }
 
     if (state.isLoading && state.user == null) {
         ShimmerDetailBanner()
@@ -1025,6 +1043,12 @@ fun ProfileScreen(
                             } else {
                                 null
                             },
+                            onIssueTimeoutClick = if (!isOwnMsg && canIssueTimeoutAgainst(appState.currentUser, msg.relationships.users.data.firstOrNull())) {
+                                { targetAuthor -> appState.activeIssueTimeoutTarget = targetAuthor }
+                            } else null,
+                            onModerateUserClick = if (!isOwnMsg && (appState.isModerator || appState.canEditCatalog || appState.canAdminister)) {
+                                { uid -> appState.navigate("/staff/users/$uid/moderation") }
+                            } else null,
                         )
                     }
                 }
@@ -1281,6 +1305,54 @@ private fun ProfileHeader(
                                     }
                                 }
                             )
+                            val targetTimeout = user.activeTimeout
+                            if (appState.isModerator && targetTimeout != null) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.timeout_details_title_admin),
+                                            color = colors.dangerRed,
+                                            fontSize = 13.sp,
+                                        )
+                                    },
+                                    onClick = {
+                                        isProfileMoreMenuOpen = false
+                                        appState.activeTimeoutDetailsTarget = TimeoutDetailsTarget.Staff(
+                                            user = user,
+                                            timeout = targetTimeout,
+                                        )
+                                    }
+                                )
+                            } else if (canIssueTimeoutAgainst(appState.currentUser, user)) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.timeout_issue_title),
+                                            color = colors.dangerRed,
+                                            fontSize = 13.sp,
+                                        )
+                                    },
+                                    onClick = {
+                                        isProfileMoreMenuOpen = false
+                                        appState.activeIssueTimeoutTarget = user
+                                    }
+                                )
+                            }
+                            if (appState.isModerator || appState.canEditCatalog || appState.canAdminister) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.mod_user_screen_title),
+                                            color = colors.textPrimary,
+                                            fontSize = 13.sp,
+                                        )
+                                    },
+                                    onClick = {
+                                        isProfileMoreMenuOpen = false
+                                        appState.navigate("/staff/users/${user.id}/moderation")
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -1487,6 +1559,34 @@ private fun ProfileHeader(
                     }
                 }
             }
+        }
+
+        val visibleProfileTimeout = if (isOwnProfile) {
+            appState.activeTimeout ?: user.activeTimeout
+        } else if (appState.isModerator) {
+            user.activeTimeout
+        } else {
+            null
+        }
+        if (visibleProfileTimeout != null) {
+            TimeoutBanner(
+                timeout = visibleProfileTimeout,
+                subtitle = visibleProfileTimeout.attributes.reasonLabel.ifBlank { null },
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                onClick = {
+                    appState.activeTimeoutDetailsTarget = if (isOwnProfile) {
+                        TimeoutDetailsTarget.Self(visibleProfileTimeout)
+                    } else {
+                        TimeoutDetailsTarget.Staff(user = user, timeout = visibleProfileTimeout)
+                    }
+                },
+                onExpired = {
+                    if (isOwnProfile) {
+                        appState.triggerTimeoutRefreshAsync()
+                    }
+                    viewModel.refresh(user.id)
+                },
+            )
         }
 
         HorizontalDivider(color = colors.borderPrimary)

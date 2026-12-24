@@ -45,6 +45,7 @@ data class FeedState(
     val isDeleting: Boolean = false,
     val actionBanner: String? = null,
     val actionError: String? = null,
+    val timedOutErrorToken: Long = 0L,
     val isRefreshing: Boolean = false,
 ) {
     val activePaged: PagedState<FeedMessage>

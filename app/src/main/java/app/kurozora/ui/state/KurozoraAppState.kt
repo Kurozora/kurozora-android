@@ -39,7 +39,14 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.AndroidAppIconManager
 import app.kurozora.core.settings.SessionCleanupUtils
 import app.kurozora.core.settings.SettingsManager
+import app.kurozora.ui.screens.moderation.TimeoutDetailsTarget
+import app.kurozora.ui.screens.moderation.activeTimeout as activeUserTimeout
+import app.kurozora.ui.screens.moderation.isAdmin as isUserAdmin
+import app.kurozora.ui.screens.moderation.isModerator as isUserModerator
 import app.kurozora.ui.screens.profile.settings.decodeSavedAccountUser
+import kurozorakit.data.models.user.timeout.Timeout
+import kurozorakit.data.models.user.timeout.TimeoutResponse
+import kurozorakit.shared.isAccountTimedOut
 import app.kurozora.ui.screens.search.SearchViewModel
 import app.kurozora.widget.WidgetSyncBridge
 import java.util.Locale
@@ -191,6 +198,28 @@ class KurozoraAppState(
     val isStaffAccount: Boolean
         get() = isAuthenticated && currentUser?.attributes?.role != null
 
+    val isModerator: Boolean
+        get() = isAuthenticated && (currentUser?.isUserModerator == true)
+
+    val isAdmin: Boolean
+        get() = isAuthenticated && (currentUser?.isUserAdmin == true)
+
+    val canModerateUsers: Boolean
+        get() = isModerator
+
+    val activeTimeout: Timeout?
+        get() = if (isAuthenticated) currentUser?.activeUserTimeout else null
+
+    val isTimedOut: Boolean
+        get() = activeTimeout != null
+
+    var timeoutRevision by mutableIntStateOf(0)
+        private set
+
+    fun notifyTimeoutMutated() {
+        timeoutRevision += 1
+    }
+
     // --- User Contribution & Catalog Editing Permissions ---
     val canContribute: Boolean
         get() = isAuthenticated && (currentUser?.attributes?.canContribute == true)
@@ -211,7 +240,7 @@ class KurozoraAppState(
 
     /** True when the Contributions Hub contains items beyond "Your Contributions". */
     val hasContributionHubExtraItems: Boolean
-        get() = canReviewContributions || canEditCatalog || canAdminister
+        get() = canReviewContributions || canEditCatalog || canAdminister || isModerator
 
     /** Canonical Contributions landing route for Settings / Drawer smart routing. */
     val contributionsLandingRoute: String
@@ -540,6 +569,80 @@ class KurozoraAppState(
     var isSearchTipsModalOpen by mutableStateOf(false)
     var activeShareUrl by mutableStateOf<Pair<String, String>?>(null)
     var activeMediaLightbox by mutableStateOf<MediaLightboxState?>(null)
+    var activeTimeoutDetailsTarget by mutableStateOf<TimeoutDetailsTarget?>(null)
+    var activeIssueTimeoutTarget by mutableStateOf<User?>(null)
+    var timeoutBannerEventToken by mutableLongStateOf(0L)
+        private set
+
+    fun consumeTimeoutBannerEvent() {
+        timeoutBannerEventToken = 0L
+    }
+
+    fun openSelfTimeoutDetails() {
+        val current = activeTimeout
+        if (current != null) {
+            activeTimeoutDetailsTarget = TimeoutDetailsTarget.Self(current)
+        } else {
+            triggerTimeoutRefreshAsync(openDetailsIfActive = true)
+        }
+    }
+
+    fun applyUpdatedSelfTimeout(updated: Timeout) {
+        val existing = currentUser ?: return
+        val nextUser = existing.copy(
+            relationships = (existing.relationships ?: User.Relationships()).copy(
+                timeout = TimeoutResponse(data = listOf(updated)),
+            ),
+        )
+        currentUser = nextUser
+        accountManager?.updateCurrentUser(nextUser, null)
+        notifyTimeoutMutated()
+    }
+
+    suspend fun refreshCurrentUserTimeout(): Timeout? {
+        val kit = kurozoraKit ?: return activeTimeout
+        if (!isAuthenticated || !hasActiveSessionToken()) return null
+        val expectedAccountId = accountManager?.activeAccount?.value?.id ?: currentUserId
+        return when (val res = kit.user().getMyProfile()) {
+            is Result.Success -> {
+                val stillActiveId = accountManager?.activeAccount?.value?.id ?: currentUserId
+                if (!isAuthenticated || (expectedAccountId.isNotBlank() && stillActiveId != expectedAccountId)) {
+                    return null
+                }
+                val user = res.data.data.firstOrNull()
+                if (user != null) {
+                    applyAuthenticatedUser(user)
+                    notifyTimeoutMutated()
+                    user.activeUserTimeout
+                } else {
+                    activeTimeout
+                }
+            }
+            is Result.Error -> activeTimeout
+        }
+    }
+
+    fun triggerTimeoutRefreshAsync(openDetailsIfActive: Boolean = false) {
+        val coroutineScope = scope ?: return
+        coroutineScope.launch {
+            val latest = refreshCurrentUserTimeout()
+            if (openDetailsIfActive && latest != null) {
+                activeTimeoutDetailsTarget = TimeoutDetailsTarget.Self(latest)
+            }
+        }
+    }
+
+    /**
+     * Handles HTTP `423 Locked` (`40023`) from any write action: never signs the user out,
+     * never relies on the backend's empty `detail` string, refreshes `GET /v1/me`, and
+     * signals the shell to display an actionable banner linking to [TimeoutDetailsModal].
+     */
+    fun handleAccountTimedOutError(error: KurozoraError): Boolean {
+        if (!error.isAccountTimedOut) return false
+        timeoutBannerEventToken = System.nanoTime()
+        triggerTimeoutRefreshAsync(openDetailsIfActive = false)
+        return true
+    }
 
     fun openMediaLightbox(
         items: List<MediaLightboxItem>,
@@ -677,6 +780,10 @@ class KurozoraAppState(
         privateNotesByTarget.clear()
         reportedReviewIds.clear()
         blockedUserIds.clear()
+        activeTimeoutDetailsTarget = null
+        activeIssueTimeoutTarget = null
+        timeoutBannerEventToken = 0L
+        timeoutRevision = 0
     }
 
     /**
@@ -1463,7 +1570,10 @@ class KurozoraAppState(
                 details = cleanDetails,
             )
             if (result is Result.Error) {
-                return ErrorMessageProvider.getMessage(result.error)
+                if (handleAccountTimedOutError(result.error)) {
+                    return ErrorMessageProvider.getDetailedMessage(result.error)
+                }
+                return ErrorMessageProvider.getDetailedMessage(result.error)
             }
         }
         reportedReviewIds[reviewId] = reason
@@ -1472,6 +1582,47 @@ class KurozoraAppState(
             message = "Thank you. Review #$reviewId has been reported ($reason)."
         )
         return null
+    }
+
+    /**
+     * Toggles a review's Community Pick (`is_elevated`) flag for moderators (`can:moderate`).
+     * Handles HTTP `423` timeouts cleanly via [handleAccountTimedOutError].
+     */
+    suspend fun toggleElevateReviewAsync(reviewId: String): String? {
+        val kit = kurozoraKit ?: return "Not connected."
+        if (!isModerator) return "You do not have permission to perform this action."
+        return when (val result = kit.review().elevateReview(reviewId)) {
+            is Result.Success -> null
+            is Result.Error -> {
+                handleAccountTimedOutError(result.error)
+                ErrorMessageProvider.getDetailedMessage(result.error)
+            }
+        }
+    }
+
+    /**
+     * Loads a user profile by ID and opens [IssueTimeoutSheet] if the target can be timed out.
+     */
+    fun openIssueTimeoutForUserId(userId: String) {
+        val cleanId = userId.trim()
+        val kit = kurozoraKit ?: return
+        val coroutineScope = scope ?: return
+        if (!isModerator || cleanId.isBlank() || cleanId == currentUserId) return
+        coroutineScope.launch {
+            when (val res = kit.auth().getUserProfile(cleanId)) {
+                is Result.Success -> {
+                    val user = res.data.data.firstOrNull()
+                    if (user != null && app.kurozora.ui.screens.moderation.canIssueTimeoutAgainst(currentUser, user)) {
+                        activeIssueTimeoutTarget = user
+                    } else {
+                        navigate("/staff/users/$cleanId/moderation")
+                    }
+                }
+                is Result.Error -> {
+                    presentAlert("Moderation", ErrorMessageProvider.getDetailedMessage(res.error))
+                }
+            }
+        }
     }
 
     fun reportReview(reviewId: String, reason: String, details: String? = null) {
@@ -1599,7 +1750,7 @@ class KurozoraAppState(
                 "/sign-in"
             }
         }
-        "/profile/settings/sessions", "/settings/sessions", "/profile/settings/blocked", "/settings/blocked", "/notifications", "/recap", "/explore/recap", "/sign-up/child", "/kotodama/daily", "/kotodama/archive", "/kotodama/me/stats", "/kotodama/stats" -> {
+        "/profile/settings/sessions", "/settings/sessions", "/profile/settings/blocked", "/settings/blocked", "/account/timeout", "/notifications", "/recap", "/explore/recap", "/sign-up/child", "/kotodama/daily", "/kotodama/archive", "/kotodama/me/stats", "/kotodama/stats" -> {
             if (isAuthenticated) {
                 normalized
             } else {
@@ -1732,6 +1883,14 @@ class KurozoraAppState(
     }
 
     fun navigateBack(): Boolean {
+        if (activeIssueTimeoutTarget != null) {
+            activeIssueTimeoutTarget = null
+            return true
+        }
+        if (activeTimeoutDetailsTarget != null) {
+            activeTimeoutDetailsTarget = null
+            return true
+        }
         if (activeMediaLightbox != null) {
             activeMediaLightbox = null
             return true

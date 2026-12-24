@@ -22,6 +22,7 @@ import kurozorakit.data.models.feed.message.FeedMessage
 import kurozorakit.data.models.feed.message.FeedMessageRequest
 import kurozorakit.shared.KurozoraError
 import kurozorakit.shared.Result
+import kurozorakit.shared.isAccountTimedOut
 
 /**
  * `FeedViewModel` wired directly to `kurozorakit-android` `FeedRepository`.
@@ -330,12 +331,14 @@ class FeedViewModel(
                         }
                     }
                     is Result.Error -> {
+                        val timedOut = res.error.isAccountTimedOut
                         _state.update {
                             it.copy(
                                 composer = it.composer.copy(
                                     isPosting = false,
-                                    errorMessage = ErrorMessageProvider.getMessage(res.error),
-                                )
+                                    errorMessage = ErrorMessageProvider.getDetailedMessage(res.error),
+                                ),
+                                timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
                             )
                         }
                     }
@@ -396,12 +399,14 @@ class FeedViewModel(
                     }
                 }
                 is Result.Error -> {
+                    val timedOut = res.error.isAccountTimedOut
                     _state.update {
                         it.copy(
                             composer = it.composer.copy(
                                 isPosting = false,
-                                errorMessage = ErrorMessageProvider.getMessage(res.error),
-                            )
+                                errorMessage = ErrorMessageProvider.getDetailedMessage(res.error),
+                            ),
+                            timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
                         )
                     }
                 }
@@ -437,8 +442,12 @@ class FeedViewModel(
                 }
                 is Result.Error -> {
                     updateMessageAcrossLists(messageId) { snapshot }
+                    val timedOut = res.error.isAccountTimedOut
                     _state.update {
-                        it.copy(actionError = ErrorMessageProvider.getMessage(res.error))
+                        it.copy(
+                            actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                            timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
+                        )
                     }
                 }
             }
@@ -466,8 +475,12 @@ class FeedViewModel(
                 }
                 is Result.Error -> {
                     updateMessageAcrossLists(messageId) { snapshot }
+                    val timedOut = res.error.isAccountTimedOut
                     _state.update {
-                        it.copy(actionError = ErrorMessageProvider.getMessage(res.error))
+                        it.copy(
+                            actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                            timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
+                        )
                     }
                 }
             }
@@ -511,7 +524,13 @@ class FeedViewModel(
                 }
                 is Result.Error -> {
                     updateMessageAcrossLists(messageId) { snapshot }
-                    _state.update { it.copy(actionError = ErrorMessageProvider.getMessage(res.error)) }
+                    val timedOut = res.error.isAccountTimedOut
+                    _state.update {
+                        it.copy(
+                            actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                            timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
+                        )
+                    }
                 }
             }
         }
@@ -550,11 +569,13 @@ class FeedViewModel(
                     }
                 }
                 is Result.Error -> {
+                    val timedOut = res.error.isAccountTimedOut
                     _state.update {
                         it.copy(
                             deletingMessage = null,
                             isDeleting = false,
-                            actionError = ErrorMessageProvider.getMessage(res.error),
+                            actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                            timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
                         )
                     }
                 }
@@ -589,7 +610,12 @@ class FeedViewModel(
                 }
                 null
             }
-            is Result.Error -> ErrorMessageProvider.getMessage(res.error)
+            is Result.Error -> {
+                if (res.error.isAccountTimedOut) {
+                    _state.update { it.copy(timedOutErrorToken = System.nanoTime()) }
+                }
+                ErrorMessageProvider.getDetailedMessage(res.error)
+            }
         }
     }
 
@@ -617,8 +643,17 @@ class FeedViewModel(
                 }
                 null
             }
-            is Result.Error -> ErrorMessageProvider.getMessage(res.error)
+            is Result.Error -> {
+                if (res.error.isAccountTimedOut) {
+                    _state.update { it.copy(timedOutErrorToken = System.nanoTime()) }
+                }
+                ErrorMessageProvider.getDetailedMessage(res.error)
+            }
         }
+    }
+
+    fun consumeTimedOutError() {
+        _state.update { it.copy(timedOutErrorToken = 0L) }
     }
 
     fun clearBanners() {
@@ -792,10 +827,12 @@ class FeedViewModel(
                     }
                 }
                 is Result.Error -> {
+                    val timedOut = res.error.isAccountTimedOut
                     _state.update {
                         it.copy(
                             isPostingReply = false,
-                            replyError = ErrorMessageProvider.getMessage(res.error),
+                            replyError = ErrorMessageProvider.getDetailedMessage(res.error),
+                            timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
                         )
                     }
                 }

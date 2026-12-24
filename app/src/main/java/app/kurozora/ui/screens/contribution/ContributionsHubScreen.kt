@@ -21,9 +21,16 @@ import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.HistoryEdu
 import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.ui.platform.LocalContext
+import app.kurozora.core.settings.AndroidAppIconManager
+import app.kurozora.core.util.ExternalLinkUtils
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -52,6 +59,11 @@ fun ContributionsHubScreen(
     appState: KurozoraAppState,
 ) {
     val colors = LocalKurozoraColors.current
+    val context = LocalContext.current
+    val openModWeb: (String) -> Unit = { url ->
+        AndroidAppIconManager.suppressNextBackgroundApply()
+        ExternalLinkUtils.openExternalUrl(context, url)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -160,6 +172,50 @@ fun ContributionsHubScreen(
                                         title = stringResource(R.string.contrib_deleted_entries_title),
                                         subtitle = stringResource(R.string.contrib_deleted_entries_subtitle),
                                         onClick = { appState.navigate("/staff/deleted") },
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+
+            if (appState.isModerator) {
+                item(key = "hub_moderation_section") {
+                    HubSectionCard(
+                        title = stringResource(R.string.mod_hub_section_title),
+                        rows = buildList {
+                            add(
+                                HubRowSpec(
+                                    icon = Icons.Default.Flag,
+                                    title = stringResource(R.string.mod_hub_reports_title),
+                                    subtitle = stringResource(R.string.mod_hub_web_subtitle),
+                                    onClick = { openModWeb("https://kurozora.app/staff/reports") },
+                                ),
+                            )
+                            add(
+                                HubRowSpec(
+                                    icon = Icons.Default.Gavel,
+                                    title = stringResource(R.string.mod_hub_appeals_title),
+                                    subtitle = stringResource(R.string.mod_hub_web_subtitle),
+                                    onClick = { openModWeb("https://kurozora.app/staff/appeals") },
+                                ),
+                            )
+                            add(
+                                HubRowSpec(
+                                    icon = Icons.Default.Shield,
+                                    title = stringResource(R.string.mod_hub_content_title),
+                                    subtitle = stringResource(R.string.mod_hub_web_subtitle),
+                                    onClick = { openModWeb("https://kurozora.app/staff/moderation/reviews") },
+                                ),
+                            )
+                            if (appState.canAdminister) {
+                                add(
+                                    HubRowSpec(
+                                        icon = Icons.Default.History,
+                                        title = stringResource(R.string.mod_hub_staff_log_title),
+                                        subtitle = stringResource(R.string.mod_hub_web_subtitle),
+                                        onClick = { openModWeb("https://kurozora.app/staff/log") },
                                     ),
                                 )
                             }

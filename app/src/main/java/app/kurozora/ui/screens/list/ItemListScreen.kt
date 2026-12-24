@@ -994,12 +994,19 @@ private fun RenderItemListEntry(
                 isSpoilerDismissed = appState.showSpoilersByDefault || appState.dismissedSpoilers[item.id] == true,
                 onDismissSpoiler = { appState.dismissedSpoilers[item.id] = true },
                 isOwnReview = isOwn,
+                canModerateDelete = !isOwn && appState.isModerator,
                 onVoteHelpful = { onVoteReview(item.id, true) },
                 onVoteUnhelpful = { onVoteReview(item.id, false) },
                 onEditClick = { onEditReview(item) },
                 onDeleteClick = { onDeleteReview(item.id) },
                 onReportClick = { onReportReview(item) },
                 onBlockUser = if (!isOwn && appState.isAuthenticated) onBlockUser else null,
+                onIssueTimeoutClick = if (!isOwn && appState.isModerator && authorId.isNotBlank()) {
+                    { uid -> appState.openIssueTimeoutForUserId(uid) }
+                } else null,
+                onModerateUserClick = if (!isOwn && (appState.isModerator || appState.canEditCatalog || appState.canAdminister) && authorId.isNotBlank()) {
+                    { uid -> appState.navigate("/staff/users/$uid/moderation") }
+                } else null,
                 onAuthorClick = { id -> if (id.isNotBlank()) appState.navigate("/profile/$id") },
                 modifier = Modifier.fillMaxWidth()
             )

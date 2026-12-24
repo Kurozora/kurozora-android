@@ -249,6 +249,7 @@ fun SecondaryDetailReviewsSection(
                             isSpoilerDismissed = appState.showSpoilersByDefault || appState.dismissedSpoilers[rev.id] == true,
                             onDismissSpoiler = { appState.dismissedSpoilers[rev.id] = true },
                             isOwnReview = isOwn,
+                            canModerateDelete = !isOwn && appState.isModerator,
                             expandMode = ReviewExpandMode.BottomSheet,
                             onAuthorClick = { id -> if (id.isNotBlank()) appState.navigate("/profile/$id") },
                             onVoteHelpful = {
@@ -306,6 +307,20 @@ fun SecondaryDetailReviewsSection(
                             onBlockUser = if (!isOwn && appState.isAuthenticated) {
                                 { userId, username -> pendingBlockTarget = userId to username }
                             } else null,
+                            onElevateToggleClick = if (appState.isModerator) {
+                                {
+                                    scope.launch {
+                                        val err = appState.toggleElevateReviewAsync(rev.id)
+                                        if (err != null) appState.presentAlert("Moderation", err) else onRefreshReviews()
+                                    }
+                                }
+                            } else null,
+                            onIssueTimeoutClick = if (!isOwn && appState.isModerator && authorId.isNotBlank()) {
+                                { uid -> appState.openIssueTimeoutForUserId(uid) }
+                            } else null,
+                            onModerateUserClick = if (!isOwn && (appState.isModerator || appState.canEditCatalog || appState.canAdminister) && authorId.isNotBlank()) {
+                                { uid -> appState.navigate("/staff/users/$uid/moderation") }
+                            } else null,
                         )
                     }
                 }
@@ -326,6 +341,7 @@ fun SecondaryDetailReviewsSection(
                         isSpoilerDismissed = appState.showSpoilersByDefault || appState.dismissedSpoilers[rev.id] == true,
                         onDismissSpoiler = { appState.dismissedSpoilers[rev.id] = true },
                         isOwnReview = isOwn,
+                        canModerateDelete = !isOwn && appState.isModerator,
                         onAuthorClick = { id -> if (id.isNotBlank()) appState.navigate("/profile/$id") },
                         onVoteHelpful = {
                             if (appState.isAuthenticated || appState.isMockKitMode) {

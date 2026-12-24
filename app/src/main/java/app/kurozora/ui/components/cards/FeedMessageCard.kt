@@ -30,9 +30,12 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Shield
+import kurozorakit.data.models.user.User
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.DropdownMenu
@@ -95,11 +98,14 @@ fun FeedMessageCard(
     onReportClick: () -> Unit,
     modifier: Modifier = Modifier,
     isOwnMessage: Boolean = false,
+    canModerateDelete: Boolean = false,
     onOpenThread: (() -> Unit)? = null,
     onEditClick: (() -> Unit)? = null,
     onPinClick: (() -> Unit)? = null,
     onDeleteClick: (() -> Unit)? = null,
     onBlockUser: ((userId: String, username: String) -> Unit)? = null,
+    onIssueTimeoutClick: ((User) -> Unit)? = null,
+    onModerateUserClick: ((userId: String) -> Unit)? = null,
     showDivider: Boolean = true,
     showSpoilersByDefault: Boolean = false,
     showParentEmbed: Boolean = true,
@@ -328,7 +334,7 @@ fun FeedMessageCard(
                         },
                         onClick = { showMoreMenu = false; onShareClick() },
                     )
-                    if (isOwnMessage && onDeleteClick != null) {
+                    if ((isOwnMessage || canModerateDelete) && onDeleteClick != null) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_delete), color = Color(0xFFF87171), fontSize = 13.sp) },
                             leadingIcon = {
@@ -341,7 +347,8 @@ fun FeedMessageCard(
                             },
                             onClick = { showMoreMenu = false; onDeleteClick() },
                         )
-                    } else if (!isOwnMessage) {
+                    }
+                    if (!isOwnMessage) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.action_report), color = Color(0xFFF87171), fontSize = 13.sp) },
                             leadingIcon = {
@@ -368,6 +375,40 @@ fun FeedMessageCard(
                                 onClick = {
                                     showMoreMenu = false
                                     onBlockUser(authorId, authorDisplayName)
+                                },
+                            )
+                        }
+                        if (author != null && onIssueTimeoutClick != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.timeout_issue_title), color = Color(0xFFF87171), fontSize = 13.sp) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Gavel,
+                                        contentDescription = null,
+                                        tint = Color(0xFFF87171),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onIssueTimeoutClick(author)
+                                },
+                            )
+                        }
+                        if (onModerateUserClick != null && authorId.isNotBlank()) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.mod_user_screen_title), color = colors.textPrimary, fontSize = 13.sp) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Shield,
+                                        contentDescription = null,
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onModerateUserClick(authorId)
                                 },
                             )
                         }
