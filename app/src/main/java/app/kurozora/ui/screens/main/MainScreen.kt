@@ -560,6 +560,8 @@ fun MainScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 appState.syncPendingLauncherIconState()
+                // Realtime events are missed while the socket is down in the background.
+                appState.scheduleUnreadCountRefresh(delayMs = 0L)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

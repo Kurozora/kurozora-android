@@ -458,7 +458,6 @@ fun KurozoraAdaptiveShell(
             bridge.moderationEvents.collect { event ->
                 when (event) {
                     ModerationRealtimeEvent.TIMED_OUT -> {
-                        appState.unreadNotificationsCount += 1
                         appState.refreshCurrentUserTimeout()
                         shellBannerState?.show(
                             AppStatusBarItem(
@@ -473,13 +472,23 @@ fun KurozoraAdaptiveShell(
                         )
                     }
                     ModerationRealtimeEvent.TIMEOUT_EXPIRED -> {
-                        appState.unreadNotificationsCount += 1
                         appState.refreshCurrentUserTimeout()
                         shellBannerState?.showSuccess(
                             shellResources.getString(R.string.timeout_ended_banner)
                         )
                     }
                 }
+            }
+        }
+
+        // Badge + list stay in step with every notification type, including reads and deletes
+        // made on another device (the moderation collector above only drives the banners).
+        LaunchedEffect(appState.isAuthenticated, appState.currentUserId) {
+            if (!appState.isAuthenticated) return@LaunchedEffect
+            val bridge = runCatching { GlobalContext.getOrNull()?.getOrNull<LibraryRealtimeBridge>() }.getOrNull()
+                ?: return@LaunchedEffect
+            bridge.notificationChanges.collect { change ->
+                appState.onNotificationRealtimeChange(change)
             }
         }
 

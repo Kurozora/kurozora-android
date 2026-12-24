@@ -67,7 +67,10 @@ import app.kurozora.ui.theme.KurozoraColorTokens
 import app.kurozora.ui.theme.KurozoraThemes
 import app.kurozora.ui.theme.ThemeController
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import app.kurozora.core.local.sync.NotificationRealtimeChange
 import kurozorakit.api.AccountUser
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.BlockStatus
@@ -124,6 +127,9 @@ data class SubscriptionSheetPayload(
     val tipJarEnabled: Boolean = true
 )
 
+/** Wait after the last realtime notification event before re-reading the unread count. */
+internal const val UNREAD_REFRESH_DEBOUNCE_MS = 750L
+
 /**
  * Central reactive UI state holder working directly with `kurozorakit.data.models.*` SDK types.
  *
@@ -169,6 +175,15 @@ class KurozoraAppState(
         accountManager?.currentUser?.value?.attributes?.biography.orEmpty()
     )
     var unreadNotificationsCount by mutableIntStateOf(0)
+
+    /**
+     * Bumped on every realtime notification change so an open notifications list can reload.
+     * Starts at 0, which means "no change seen yet".
+     */
+    var notificationsRevision by mutableIntStateOf(0)
+        private set
+
+    private var unreadCountRefreshJob: Job? = null
 
     val isCurrentUserSubscribed: Boolean
         get() = currentUser?.attributes?.isSubscribed == true
@@ -704,11 +719,48 @@ class KurozoraAppState(
             }
         }
 
+        refreshUnreadNotificationsCount()
+    }
+
+    /**
+     * Re-reads the unread count from `GET /v1/me/notifications`, which returns every notification
+     * of the user (the route is not paginated), so the count is exact. Keeps the old value on errors.
+     */
+    suspend fun refreshUnreadNotificationsCount() {
+        val kit = kurozoraKit ?: return
+        if (!isAuthenticated || !hasActiveSessionToken()) return
+        val expectedAccountId = accountManager?.activeAccount?.value?.id ?: currentUserId
         val notifResult = kit.user().getMyNotifications()
+        val stillActiveId = accountManager?.activeAccount?.value?.id ?: currentUserId
+        if (!isAuthenticated || stillActiveId != expectedAccountId) return
         if (notifResult is Result.Success) {
             unreadNotificationsCount = notifResult.data.data.count {
                 it.attributes.readStatus != ReadStatus.read
             }
+        }
+    }
+
+    /**
+     * Applies a realtime notification change: a new notification shows on the badge at once,
+     * then a debounced re-read settles the exact count (also for reads and deletes made elsewhere).
+     */
+    fun onNotificationRealtimeChange(change: NotificationRealtimeChange) {
+        if (!isAuthenticated) return
+        if (change == NotificationRealtimeChange.RECEIVED) {
+            unreadNotificationsCount += 1
+        }
+        notificationsRevision += 1
+        scheduleUnreadCountRefresh()
+    }
+
+    /** Debounced [refreshUnreadNotificationsCount], so a burst of events costs one request. */
+    fun scheduleUnreadCountRefresh(delayMs: Long = UNREAD_REFRESH_DEBOUNCE_MS) {
+        val coroutineScope = scope ?: return
+        if (!isAuthenticated) return
+        unreadCountRefreshJob?.cancel()
+        unreadCountRefreshJob = coroutineScope.launch {
+            delay(delayMs)
+            refreshUnreadNotificationsCount()
         }
     }
 
@@ -769,6 +821,8 @@ class KurozoraAppState(
     }
 
     fun clearUserMutationCaches() {
+        unreadCountRefreshJob?.cancel()
+        unreadCountRefreshJob = null
         unreadNotificationsCount = 0
         localLibrary.clear()
         favoritedIds.clear()

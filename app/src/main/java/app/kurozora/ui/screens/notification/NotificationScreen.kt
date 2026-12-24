@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +89,14 @@ fun NotificationScreen(
     LaunchedEffect(appState.isAuthenticated) {
         if (appState.isAuthenticated) {
             viewModel.fetchNotifications()
+        }
+    }
+
+    // Reload the open list when a notification arrives, or is read/deleted on another device.
+    val revisionAtEntry = remember { appState.notificationsRevision }
+    LaunchedEffect(appState.notificationsRevision) {
+        if (appState.notificationsRevision != revisionAtEntry && appState.isAuthenticated) {
+            viewModel.reloadAfterRealtimeChange()
         }
     }
 

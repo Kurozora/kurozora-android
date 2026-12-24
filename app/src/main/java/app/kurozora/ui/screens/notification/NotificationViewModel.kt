@@ -40,6 +40,12 @@ class NotificationViewModel(
 
     fun refresh() = fetchNotifications(isRefresh = true, forceRefresh = true)
 
+    /** Quiet reload (no pull-to-refresh spinner) after a realtime change; skipped during multi-select. */
+    fun reloadAfterRealtimeChange() {
+        if (_state.value.isSelectMode) return
+        fetchNotifications(forceRefresh = true)
+    }
+
     fun fetchNotifications(isRefresh: Boolean = false, forceRefresh: Boolean = false) {
         if (!hasSession()) {
             lastLoadedScope = null

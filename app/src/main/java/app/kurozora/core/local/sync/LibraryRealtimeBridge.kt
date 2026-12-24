@@ -42,6 +42,28 @@ internal fun classifyModerationNotificationEvent(
 }
 
 /**
+ * A change to the signed-in user's notifications, pushed on `private-users.{id}`.
+ * The badge count is re-read from the server after each change, so these carry no ids.
+ */
+enum class NotificationRealtimeChange {
+    /** A new notification arrived (any type, moderation included). */
+    RECEIVED,
+
+    /** Notifications were marked read or unread on another device or session. */
+    READ_STATE_CHANGED,
+
+    /** Notifications were deleted on another device or session. */
+    DELETED,
+}
+
+internal fun classifyNotificationChange(event: UserNotificationEvent): NotificationRealtimeChange? = when (event) {
+    is UserNotificationEvent.NotificationReceived -> NotificationRealtimeChange.RECEIVED
+    is UserNotificationEvent.NotificationRead -> NotificationRealtimeChange.READ_STATE_CHANGED
+    is UserNotificationEvent.NotificationDeleted -> NotificationRealtimeChange.DELETED
+    else -> null
+}
+
+/**
  * Snapshot of an active server-side library import job reported via Laravel Reverb.
  */
 data class LibraryImportProgress(
@@ -76,6 +98,9 @@ class LibraryRealtimeBridge(
 
     private val _moderationEvents = MutableSharedFlow<ModerationRealtimeEvent>(extraBufferCapacity = 8)
     val moderationEvents: SharedFlow<ModerationRealtimeEvent> = _moderationEvents.asSharedFlow()
+
+    private val _notificationChanges = MutableSharedFlow<NotificationRealtimeChange>(extraBufferCapacity = 16)
+    val notificationChanges: SharedFlow<NotificationRealtimeChange> = _notificationChanges.asSharedFlow()
 
     private var activeAccountId: String? = null
     private var activeScope: CoroutineScope? = null
@@ -151,7 +176,7 @@ class LibraryRealtimeBridge(
                     }
 
                     is UserNotificationEvent.NotificationRead,
-                    is UserNotificationEvent.NotificationDeleted -> Unit
+                    is UserNotificationEvent.NotificationDeleted -> onNotificationEvent(event)
                 }
             }
         }
@@ -166,8 +191,15 @@ class LibraryRealtimeBridge(
     }
 
     fun onNotificationReceived(event: UserNotificationEvent.NotificationReceived) {
+        onNotificationEvent(event)
         val parsed = classifyModerationNotificationEvent(event) ?: return
         _moderationEvents.tryEmit(parsed)
+    }
+
+    /** Pure-JVM testable entrypoint for `notification.created/read/deleted` events. */
+    fun onNotificationEvent(event: UserNotificationEvent) {
+        val change = classifyNotificationChange(event) ?: return
+        _notificationChanges.tryEmit(change)
     }
 
     internal fun classifyModerationEvent(
