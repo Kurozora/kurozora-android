@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.main
 
+import app.kurozora.core.billing.BillingCoordinator
+import app.kurozora.core.billing.SyncReason
 import app.kurozora.ui.R
 import app.kurozora.core.i18n.AndroidAppStrings
 import app.kurozora.core.i18n.AppStrings
@@ -556,12 +558,21 @@ fun MainScreen(
 
     val baseContext = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    // Creating the coordinator starts per-account purchase syncing (docs/play-billing-plan.md §6.2).
+    val billingCoordinator = remember { GlobalContext.getOrNull()?.getOrNull<BillingCoordinator>() }
+    val billingScope = rememberCoroutineScope()
+    LaunchedEffect(billingCoordinator, appState) {
+        // Entitlements only come from the backend: reload /v1/me after it granted a purchase.
+        billingCoordinator?.entitlementsChanged?.collect { appState.syncAuthenticatedUserFromKit() }
+    }
     DisposableEffect(lifecycleOwner, appState) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 appState.syncPendingLauncherIconState()
                 // Realtime events are missed while the socket is down in the background.
                 appState.scheduleUnreadCountRefresh(delayMs = 0L)
+                // Purchases may have completed while away (pending payment approved, app killed mid-purchase).
+                billingCoordinator?.let { billingScope.launch { it.sync(SyncReason.APP_RESUMED) } }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

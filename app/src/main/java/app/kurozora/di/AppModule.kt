@@ -1,7 +1,15 @@
 package app.kurozora.di
 
 import app.kurozora.core.billing.FakeBillingGateway
+import app.kurozora.core.billing.FakePurchaseVerifier
+import app.kurozora.core.billing.PendingPurchaseStore
+import app.kurozora.core.billing.PurchaseVerifier
+import app.kurozora.core.billing.UnavailablePurchaseVerifier
+import app.kurozora.core.billing.VerificationScheduler
+import app.kurozora.core.billing.WorkManagerVerificationScheduler
 import app.kurozora.core.billing.BillingGatewayFactory
+import app.kurozora.core.billing.BillingAccount
+import app.kurozora.core.billing.BillingCoordinator
 import app.kurozora.core.billing.BillingGateway
 import app.kurozora.core.i18n.AndroidAppStrings
 import app.kurozora.core.i18n.AppStrings
@@ -117,6 +125,7 @@ import app.kurozora.ui.screens.welcome.WelcomeViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kurozorakit.api.AccountUser
 import kurozorakit.api.Platform
@@ -213,6 +222,26 @@ val appModule = module {
     single<BillingGateway> {
         if (get<AppConfig>().useMockKit) FakeBillingGateway() else BillingGatewayFactory.create(androidContext())
     }
+    // Until the SDK can verify Play purchases (plan §4, S1), live builds sell nothing.
+    single<PurchaseVerifier> {
+        if (get<AppConfig>().useMockKit) FakePurchaseVerifier(get<BillingGateway>() as? FakeBillingGateway) else UnavailablePurchaseVerifier()
+    }
+    single { PendingPurchaseStore(get()) }
+    single<VerificationScheduler> { WorkManagerVerificationScheduler(androidContext()) }
+    single {
+        val accountManager = get<AccountManager>()
+        BillingCoordinator(
+            gateway = get(),
+            verifier = get(),
+            pendingStore = get(),
+            scheduler = get(),
+            accounts = combine(accountManager.activeAccount, accountManager.currentUser) { active, user ->
+                val uuid = user?.uuid?.takeIf { it.isNotBlank() }
+                if (active == null || active.token.isBlank() || uuid == null) null else BillingAccount(active.id, uuid)
+            },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        )
+    }
     single<KeyValueStore> { SharedPreferencesKeyValueStore(androidContext()) }
     single {
         SettingsManager(
@@ -234,6 +263,8 @@ val appModule = module {
                         runCatching { get<LibraryOutbox>().clearAccount(cleanId) }
                         runCatching { get<LibraryStore>().clearAccount(cleanId) }
                         runCatching { get<WatchedEpisodesStore>().clearAccount(cleanId) }
+                        // Play keeps the purchases; they are picked up again on the next sign-in.
+                        runCatching { get<PendingPurchaseStore>().retainTokens(cleanId, emptySet()) }
                     }
                 }
             }
