@@ -2435,4 +2435,12 @@
         <item quantity="one">Bekleyen %1$d değişiklik eşitlenemedi. Otomatik olarak yeniden denenecek.</item>
         <item quantity="other">Bekleyen %1$d değişiklik eşitlenemedi. Otomatik olarak yeniden denenecek.</item>
     </plurals>
+    <string name="billing_error_unavailable">Satın alma bu cihazda ya da Kurozora\'nın bu sürümünde kullanılamıyor.</string>
+    <string name="billing_error_service">Google Play şu anda yanıt vermiyor. Birazdan tekrar dene.</string>
+    <string name="billing_error_network">İnternet bağlantını kontrol edip tekrar dene.</string>
+    <string name="billing_error_already_owned">Buna zaten sahipsin. Hesabına eklemek için Satın Almaları Eşitle\'yi kullan.</string>
+    <string name="billing_error_item_unavailable">Bu ürün şu anda kullanılamıyor.</string>
+    <string name="billing_error_payment_declined">Ödemen reddedildi. Google Play\'deki ödeme yöntemini kontrol et.</string>
+    <string name="billing_error_ineligible">Bu teklif için uygun değilsin.</string>
+    <string name="billing_error_generic">Satın alma sırasında bir sorun oluştu. Tekrar dene.</string>
 </resources>

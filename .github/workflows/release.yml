@@ -47,7 +47,7 @@ jobs:
           KUROZORA_KEYSTORE_PASSWORD: ${{ secrets.KUROZORA_KEYSTORE_PASSWORD }}
           KUROZORA_KEY_ALIAS: ${{ secrets.KUROZORA_KEY_ALIAS }}
           KUROZORA_KEY_PASSWORD: ${{ secrets.KUROZORA_KEY_PASSWORD }}
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:bundleRelease :app:assembleRelease --no-configuration-cache
+        run: ./gradlew :app:testPlayDebugUnitTest :app:testFossDebugUnitTest :app:lintPlayDebug :app:bundlePlayRelease :app:assemblePlayRelease :app:assembleFossRelease --no-configuration-cache
 
       - name: Clean up temporary keystore
         if: always()
@@ -57,10 +57,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kurozora-release-aab
-          path: app/build/outputs/bundle/release/*.aab
+          path: app/build/outputs/bundle/playRelease/*.aab
 
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: kurozora-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: |
+            app/build/outputs/apk/play/release/*.apk
+            app/build/outputs/apk/foss/release/*.apk

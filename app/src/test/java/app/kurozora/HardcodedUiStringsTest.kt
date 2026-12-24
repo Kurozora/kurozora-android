@@ -55,6 +55,8 @@ class HardcodedUiStringsTest {
         "ui/screens/welcome/WelcomeScreen.kt" to "Kurozora API v\$apiVer",
         "ui/screens/welcome/WelcomeScreen.kt" to "Kurozora: ✓",
         "widget/KurozoraScheduleWidget.kt" to "KUROZORA",
+        // Product name in the offline mock catalog; real names come from Google Play.
+        "core/billing/FakeBillingGateway.kt" to "Kurozora+",
         // The custom theme editor is hidden on purpose (AGENTS.md 4.4 #2).
         "ui/state/KurozoraAppState.kt" to "Live custom theme created in /theme-store/create",
         "ui/state/KurozoraAppState.kt" to "Your custom color palette",

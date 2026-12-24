@@ -38,5 +38,5 @@ jobs:
       - name: Validate Gradle wrapper
         uses: gradle/wrapper-validation-action@v2
 
-      - name: Run unit tests, Lint, and assemble debug APK
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-configuration-cache
+      - name: Run unit tests, Lint, and assemble debug APKs (play + foss)
+        run: ./gradlew :app:testPlayDebugUnitTest :app:testFossDebugUnitTest :app:lintPlayDebug :app:assembleDebug --no-configuration-cache

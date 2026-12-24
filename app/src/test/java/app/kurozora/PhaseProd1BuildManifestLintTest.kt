@@ -145,7 +145,14 @@ class PhaseProd1BuildManifestLintTest {
         val buildGradle = File(findAppDir(), "build.gradle.kts").readText()
         assertTrue(buildGradle.contains("applicationId = \"app.kurozora.android\""))
         assertTrue(buildGradle.contains("namespace = \"app.kurozora.ui\""))
-        assertFalse("Play distribution product flavors should not be configured", buildGradle.contains("flavorDimensions"))
+        // Distribution flavors exist only to keep Google Play Billing out of the F-Droid build
+        // (docs/play-billing-plan.md §11/1): exactly "play" and "foss", billing on play only.
+        assertTrue("Distribution flavor dimension must be configured", buildGradle.contains("flavorDimensions += \"distribution\""))
+        assertTrue(buildGradle.contains("create(\"play\")"))
+        assertTrue(buildGradle.contains("create(\"foss\")"))
+        assertFalse("Old direct-download flavor must not come back", buildGradle.contains("create(\"direct\")"))
+        assertTrue("Billing Library must be play-only", buildGradle.contains("\"playImplementation\"(\"com.android.billingclient:billing-ktx:"))
+        assertFalse("Billing Library must never be a plain implementation dependency", buildGradle.contains("    implementation(\"com.android.billingclient"))
         assertFalse("IS_PLAY_STORE_BUILD should not be configured", buildGradle.contains("IS_PLAY_STORE_BUILD"))
         assertTrue(buildGradle.contains("SENTRY_DSN"))
         assertTrue(buildGradle.contains("io.sentry:sentry-android:"))

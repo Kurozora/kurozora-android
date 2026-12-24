@@ -2439,4 +2439,12 @@
         <item quantity="one">No se pudo sincronizar %1$d cambio pendiente. Se reintentará automáticamente.</item>
         <item quantity="other">No se pudieron sincronizar %1$d cambios pendientes. Se reintentará automáticamente.</item>
     </plurals>
+    <string name="billing_error_unavailable">Las compras no están disponibles en este dispositivo ni en esta versión de Kurozora.</string>
+    <string name="billing_error_service">Google Play no responde ahora mismo. Inténtalo de nuevo en un momento.</string>
+    <string name="billing_error_network">Comprueba tu conexión a internet e inténtalo de nuevo.</string>
+    <string name="billing_error_already_owned">Ya tienes esto. Usa Sincronizar compras para añadirlo a tu cuenta.</string>
+    <string name="billing_error_item_unavailable">Este artículo no está disponible ahora mismo.</string>
+    <string name="billing_error_payment_declined">Se rechazó tu pago. Revisa tu método de pago en Google Play.</string>
+    <string name="billing_error_ineligible">No cumples los requisitos para esta oferta.</string>
+    <string name="billing_error_generic">Algo salió mal con la compra. Inténtalo de nuevo.</string>
 </resources>

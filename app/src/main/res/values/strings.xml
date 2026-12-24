@@ -2436,4 +2436,12 @@
         <item quantity="one">Could not sync %1$d pending change. It will retry automatically.</item>
         <item quantity="other">Could not sync %1$d pending changes. They will retry automatically.</item>
     </plurals>
+    <string name="billing_error_unavailable">Purchases aren’t available on this device or in this version of Kurozora.</string>
+    <string name="billing_error_service">Google Play isn’t responding right now. Try again in a moment.</string>
+    <string name="billing_error_network">Check your internet connection and try again.</string>
+    <string name="billing_error_already_owned">You already own this. Use Sync Purchases to add it to your account.</string>
+    <string name="billing_error_item_unavailable">This item isn’t available right now.</string>
+    <string name="billing_error_payment_declined">Your payment was declined. Check your payment method in Google Play.</string>
+    <string name="billing_error_ineligible">You’re not eligible for this offer.</string>
+    <string name="billing_error_generic">Something went wrong with the purchase. Try again.</string>
 </resources>

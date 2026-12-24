@@ -2407,4 +2407,12 @@
     <plurals name="offline_sync_failed">
         <item quantity="other">保留中の変更%1$d件を同期できませんでした。自動的に再試行します。</item>
     </plurals>
+    <string name="billing_error_unavailable">このデバイスまたはこのバージョンのKurozoraでは購入できません。</string>
+    <string name="billing_error_service">Google Playが応答していません。しばらくしてからもう一度お試しください。</string>
+    <string name="billing_error_network">インターネット接続を確認して、もう一度お試しください。</string>
+    <string name="billing_error_already_owned">すでに購入済みです。「購入を同期」でアカウントに反映できます。</string>
+    <string name="billing_error_item_unavailable">この商品は現在ご利用いただけません。</string>
+    <string name="billing_error_payment_declined">お支払いが拒否されました。Google Playのお支払い方法をご確認ください。</string>
+    <string name="billing_error_ineligible">このオファーの対象外です。</string>
+    <string name="billing_error_generic">購入中に問題が発生しました。もう一度お試しください。</string>
 </resources>

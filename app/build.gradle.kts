@@ -120,6 +120,20 @@ android {
         }
     }
 
+    // Distribution channels: "play" ships Google Play Billing; "foss" (F-Droid) has no proprietary
+    // billing code and shows purchases as unavailable. See docs/play-billing-plan.md.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("play") {
+            dimension = "distribution"
+            isDefault = true
+            buildConfigField("String", "DISTRIBUTION", "\"play\"")
+        }
+        create("foss") {
+            dimension = "distribution"
+            buildConfigField("String", "DISTRIBUTION", "\"foss\"")
+        }
+    }
     androidResources {
         localeFilters += listOf("en", "tr", "ja", "es", "de", "fr", "ar")
         noCompress += listOf("webp", "png")
@@ -233,6 +247,8 @@ dependencies {
     implementation("androidx.room:room-ktx:2.8.4")
     ksp("androidx.room:room-compiler:2.8.4")
 
+    // Google Play Billing (play flavor only; never in the F-Droid build)
+    "playImplementation"("com.android.billingclient:billing-ktx:9.2.1")
     // Crash Reporting (initialized conditionally when SENTRY_DSN is configured and user opted in)
     implementation("io.sentry:sentry-android:8.12.0")
 

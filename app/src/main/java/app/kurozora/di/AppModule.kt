@@ -1,5 +1,8 @@
 package app.kurozora.di
 
+import app.kurozora.core.billing.FakeBillingGateway
+import app.kurozora.core.billing.BillingGatewayFactory
+import app.kurozora.core.billing.BillingGateway
 import app.kurozora.core.i18n.AndroidAppStrings
 import app.kurozora.core.i18n.AppStrings
 import android.content.Context
@@ -206,6 +209,10 @@ fun provideKurozoraKit(
 val appModule = module {
     // Core SDK & Platform Infrastructure
     single { AppConfig() }
+    // Store billing: Google Play in the "play" flavor, unavailable in "foss" (F-Droid), in-memory in mock mode.
+    single<BillingGateway> {
+        if (get<AppConfig>().useMockKit) FakeBillingGateway() else BillingGatewayFactory.create(androidContext())
+    }
     single<KeyValueStore> { SharedPreferencesKeyValueStore(androidContext()) }
     single {
         SettingsManager(

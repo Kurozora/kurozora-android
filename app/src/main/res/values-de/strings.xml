@@ -2436,4 +2436,12 @@
         <item quantity="one">%1$d ausstehende Änderung konnte nicht synchronisiert werden. Es wird automatisch erneut versucht.</item>
         <item quantity="other">%1$d ausstehende Änderungen konnten nicht synchronisiert werden. Es wird automatisch erneut versucht.</item>
     </plurals>
+    <string name="billing_error_unavailable">Käufe sind auf diesem Gerät oder in dieser Kurozora-Version nicht verfügbar.</string>
+    <string name="billing_error_service">Google Play antwortet gerade nicht. Versuche es gleich noch einmal.</string>
+    <string name="billing_error_network">Prüfe deine Internetverbindung und versuche es erneut.</string>
+    <string name="billing_error_already_owned">Du besitzt das bereits. Nutze „Käufe synchronisieren“, um es deinem Konto hinzuzufügen.</string>
+    <string name="billing_error_item_unavailable">Dieser Artikel ist gerade nicht verfügbar.</string>
+    <string name="billing_error_payment_declined">Deine Zahlung wurde abgelehnt. Prüfe deine Zahlungsmethode in Google Play.</string>
+    <string name="billing_error_ineligible">Du bist für dieses Angebot nicht berechtigt.</string>
+    <string name="billing_error_generic">Beim Kauf ist etwas schiefgelaufen. Versuche es erneut.</string>
 </resources>
