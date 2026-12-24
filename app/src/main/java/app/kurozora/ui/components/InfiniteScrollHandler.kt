@@ -1,5 +1,7 @@
 package app.kurozora.ui.components
 
+import app.kurozora.ui.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -127,7 +129,7 @@ fun PaginationFooter(
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = "Loading more...",
+                    text = stringResource(R.string.common_loading_more),
                     color = colors.textSecondary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
@@ -161,7 +163,7 @@ fun PaginationFooter(
                         .padding(horizontal = 16.dp, vertical = 7.dp)
                 ) {
                     Text(
-                        text = "Retry",
+                        text = stringResource(R.string.action_retry),
                         color = colors.btnTintedText,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -177,7 +179,7 @@ fun PaginationFooter(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "You've reached the end",
+                    text = stringResource(R.string.common_end_of_list),
                     color = colors.textSecondary.copy(alpha = 0.7f),
                     fontSize = 12.sp
                 )

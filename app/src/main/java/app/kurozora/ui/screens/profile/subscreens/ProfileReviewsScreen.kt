@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.profile.subscreens
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -140,7 +141,7 @@ fun ProfileReviewsScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ProfileSubScreenTopBar(
-                        title = "Reviews",
+                        title = stringResource(R.string.profile_reviews),
                         countBadge = "${state.resolvedTotalCount} Reviews",
                         subtitle = state.ownerDisplayName.takeIf { it.isNotBlank() },
                         onBack = { handleBack() }
@@ -192,7 +193,7 @@ fun ProfileReviewsScreen(
                         ) {
                             Text(err, color = Color(0xFFFCA5A5), fontSize = 12.sp, modifier = Modifier.weight(1f))
                             Text(
-                                text = "Dismiss",
+                                text = stringResource(R.string.action_dismiss),
                                 color = colors.tint,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -234,7 +235,7 @@ fun ProfileReviewsScreen(
                             "No ${state.selectedFilter.label.lowercase()} reviews found on loaded pages."
                         }
                         FannedPosterEmptyState(
-                            title = "No Reviews",
+                            title = stringResource(R.string.profile_reviews_empty),
                             subtitle = subtitle
                         )
                     }
@@ -322,6 +323,8 @@ fun ProfileReviewsScreen(
     reportingReview?.let { target ->
         val authorName = target.relationships?.users?.data?.firstOrNull()?.attributes?.username
             ?: state.ownerDisplayName.ifBlank { "Kurozora Member" }
+        val reportSubmittedTitle = stringResource(R.string.report_submitted_title)
+        val reportSubmittedMessage = stringResource(R.string.review_report_submitted_message)
         ReportReviewModal(
             authorDisplayName = authorName,
             onDismiss = { reportingReview = null },
@@ -333,8 +336,8 @@ fun ProfileReviewsScreen(
                 )
                 if (err == null) {
                     appState.presentAlert(
-                        title = "Report Submitted",
-                        message = "Thank you. Review #${target.id} has been reported ($reason)."
+                        title = reportSubmittedTitle,
+                        message = reportSubmittedMessage,
                     )
                 }
                 err

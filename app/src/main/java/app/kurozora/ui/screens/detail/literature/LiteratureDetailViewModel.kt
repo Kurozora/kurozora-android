@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.detail.literature
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.actions.UserActionHandler
@@ -45,6 +47,7 @@ class LiteratureDetailViewModel(
     private val itemBatchFetcher: ItemBatchFetcher,
     private val userActionHandler: UserActionHandler? = null,
     private val accountManager: AccountManager? = null,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val _state = MutableStateFlow<LiteratureDetailState>(LiteratureDetailState.Loading)
     val state: StateFlow<LiteratureDetailState> = _state.asStateFlow()
@@ -102,11 +105,11 @@ class LiteratureDetailViewModel(
                 title = attrs.title,
                 originalTitle = attrs.originalTitle,
                 tagline = attrs.tagline,
-                synopsis = attrs.synopsis?.takeIf { it.isNotBlank() } ?: "No synopsis available yet.",
+                synopsis = attrs.synopsis?.takeIf { it.isNotBlank() } ?: strings.get(R.string.detail_no_synopsis),
                 mediaType = attrs.type.name,
                 tvRating = attrs.tvRating.name,
                 airingStatus = attrs.status.name,
-                episodesOrChapters = if (attrs.chapterCount > 0) "${attrs.chapterCount} Chapters" else "TBA",
+                episodesOrChapters = if (attrs.chapterCount > 0) strings.quantity(R.plurals.detail_chapter_count, attrs.chapterCount, attrs.chapterCount) else "",
                 duration = attrs.duration.ifBlank { "—" },
                 seasonAndYear = attrs.publicationSeason ?: attrs.status.name,
                 studioName = attrs.studio.orEmpty(),
@@ -123,7 +126,7 @@ class LiteratureDetailViewModel(
                 accentColorHex = attrs.poster?.textColor1,
                 nextReleaseLabel = listOfNotNull(attrs.publicationDay, attrs.publicationTime)
                     .filter { it.isNotBlank() }
-                    .joinToString(" at ")
+                    .joinToString(strings.get(R.string.detail_day_time_separator))
                     .ifBlank { null },
                 nextReleaseEpochSeconds = attrs.nextPublicationAt?.atStartOfDayIn(TimeZone.UTC)?.epochSeconds,
                 infos = buildList {
@@ -134,8 +137,8 @@ class LiteratureDetailViewModel(
                     add(
                         InfoCard(
                             title = "Chapters",
-                            value = if (attrs.chapterCount > 0) "${attrs.chapterCount}" else "TBA",
-                            subtitle = if (attrs.pageCount > 0) "${formatNumber(attrs.pageCount)} Pages" else ""
+                            value = if (attrs.chapterCount > 0) "${attrs.chapterCount}" else strings.get(R.string.detail_tba),
+                            subtitle = if (attrs.pageCount > 0) strings.quantity(R.plurals.detail_page_count, attrs.pageCount, formatNumber(attrs.pageCount)) else ""
                         )
                     )
                     if (attrs.volumeCount > 0) {
@@ -148,7 +151,7 @@ class LiteratureDetailViewModel(
                                 value = attrs.duration,
                                 subtitle = attrs.durationTotal
                                     .takeIf { it.isNotBlank() && it != attrs.duration }
-                                    ?.let { "Total: $it" }
+                                    ?.let { strings.get(R.string.detail_total_duration, it) }
                                     .orEmpty()
                             )
                         )
@@ -160,7 +163,7 @@ class LiteratureDetailViewModel(
                             InfoCard(
                                 title = "Published",
                                 value = pubStart,
-                                subtitle = pubEnd?.let { "to $it" } ?: attrs.publicationSeason.orEmpty()
+                                subtitle = pubEnd?.let { strings.get(R.string.detail_date_range_end, it) } ?: attrs.publicationSeason.orEmpty()
                             )
                         )
                     } else {

@@ -19,6 +19,7 @@ import app.kurozora.ui.screens.profile.settings.SettingsCategory
 import app.kurozora.ui.screens.profile.settings.SettingsPrefKeys
 import app.kurozora.ui.screens.profile.settings.buildSettingsSearchIndex
 import app.kurozora.ui.screens.profile.settings.filterSettingsSearch
+import app.kurozora.test.ResourceStrings
 import app.kurozora.ui.state.KurozoraAppState
 import kotlinx.coroutines.runBlocking
 import kurozorakit.data.models.song.Song
@@ -361,12 +362,12 @@ class PhaseU4MusicServicesTest {
         assertEquals(SettingsCategory.PLAYBACK, SettingsCategory.fromSlug("songs"))
 
         val index = buildSettingsSearchIndex(isAuthenticated = true)
-        val spotifyHits = filterSettingsSearch(index, "spotify")
+        val spotifyHits = filterSettingsSearch(index, "spotify", ResourceStrings.English)
         assertTrue(spotifyHits.any { it.key == SettingsPrefKeys.PLAYBACK_MUSIC_MODE })
         assertTrue(spotifyHits.any { it.key == SettingsPrefKeys.PLAYBACK_MUSIC_SERVICE })
         assertTrue(spotifyHits.any { it.key == SettingsPrefKeys.PLAYBACK_PREVIEW_SOURCE })
 
-        val fullSongHits = filterSettingsSearch(index, "full song")
+        val fullSongHits = filterSettingsSearch(index, "full song", ResourceStrings.English)
         assertTrue(fullSongHits.all { it.category == SettingsCategory.PLAYBACK })
         assertTrue(fullSongHits.any { it.key == SettingsPrefKeys.PLAYBACK_MUSIC_MODE })
     }

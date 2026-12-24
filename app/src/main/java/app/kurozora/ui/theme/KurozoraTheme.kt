@@ -1,5 +1,7 @@
 package app.kurozora.ui.theme
 
+import app.kurozora.ui.R
+import androidx.annotation.StringRes
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -183,14 +185,17 @@ data class KurozoraColorTokens(
     val musicFallbackBg: Color = Color(0xFFA660B2), // listen-CrFxoBvA.js #A660B2
     val dangerRed: Color = Color(0xFFEF4444),       // hover:bg-red-500 / red-600
     val successGreen: Color = Color(0xFF22C55E),    // Online / Currently Airing badge
-    val kotodamaPresent: Color = Color(0xFFA550CC)  // .kotodama-tile-present
+    val kotodamaPresent: Color = Color(0xFFA550CC), // .kotodama-tile-present
+    /** Localized description for built-in themes; `0` means use [description] as is. */
+    @param:StringRes val descriptionRes: Int = 0,
 )
 
 object KurozoraThemes {
     val KurozoraDefault = KurozoraColorTokens(
         id = "kurozora",
         name = "Kurozora",
-        description = "Default signature dark slate & orange theme observed on https://kurozora.app.",
+        description = "",
+        descriptionRes = R.string.theme_desc_kurozora,
         isLight = false,
         isPremium = false,
         tint = Color(0xFFFF9300),
@@ -212,7 +217,8 @@ object KurozoraThemes {
     val DayLight = KurozoraColorTokens(
         id = "day",
         name = "Day",
-        description = "Crisp light mode theme from /theme-store.",
+        description = "",
+        descriptionRes = R.string.theme_desc_day,
         isLight = true,
         isPremium = false,
         tint = Color(0xFFFF9300),
@@ -234,7 +240,8 @@ object KurozoraThemes {
     val NightDark = KurozoraColorTokens(
         id = "night",
         name = "Night",
-        description = "Deep midnight theme from /theme-store.",
+        description = "",
+        descriptionRes = R.string.theme_desc_night,
         isLight = false,
         isPremium = false,
         tint = Color(0xFFFF9300),
@@ -256,7 +263,8 @@ object KurozoraThemes {
     val BlackOLED = KurozoraColorTokens(
         id = "black",
         name = "Black",
-        description = "True OLED black theme from /theme-store.",
+        description = "",
+        descriptionRes = R.string.theme_desc_oled,
         isLight = false,
         isPremium = true,
         tint = Color(0xFFFF9300),
@@ -278,7 +286,8 @@ object KurozoraThemes {
     val Grass = KurozoraColorTokens(
         id = "grass",
         name = "Grass",
-        description = "Nature emerald theme from /theme-store.",
+        description = "",
+        descriptionRes = R.string.theme_desc_grass,
         isLight = false,
         isPremium = true,
         tint = Color(0xFF34D399),
@@ -300,7 +309,8 @@ object KurozoraThemes {
     val Sky = KurozoraColorTokens(
         id = "sky",
         name = "Sky",
-        description = "Calm azure sky theme from /theme-store.",
+        description = "",
+        descriptionRes = R.string.theme_desc_sky,
         isLight = false,
         isPremium = true,
         tint = Color(0xFF38BDF8),
@@ -322,7 +332,8 @@ object KurozoraThemes {
     val Sakura = KurozoraColorTokens(
         id = "sakura",
         name = "Sakura",
-        description = "Cherry blossom pink theme from /theme-store.",
+        description = "",
+        descriptionRes = R.string.theme_desc_sakura,
         isLight = false,
         isPremium = true,
         tint = Color(0xFFF472B6),

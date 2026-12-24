@@ -3,6 +3,7 @@ package app.kurozora
 import app.kurozora.ui.screens.profile.settings.SettingsPrefKeys
 import app.kurozora.ui.screens.profile.settings.buildSettingsSearchIndex
 import app.kurozora.ui.screens.profile.settings.filterSettingsSearch
+import app.kurozora.test.ResourceStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,11 +50,11 @@ class PhaseBBScrobbleDiscordAndCustomThemeHideTest {
                 val combined = buildString {
                     append(entry.key)
                     append(' ')
-                    append(entry.title)
+                    append(entry.title(ResourceStrings.English))
                     append(' ')
-                    append(entry.subtitle)
+                    append(entry.subtitle(ResourceStrings.English))
                     append(' ')
-                    append(entry.groupTitle)
+                    append(entry.groupTitle(ResourceStrings.English))
                     append(' ')
                     append(entry.keywords.joinToString(" "))
                 }.lowercase()
@@ -67,7 +68,7 @@ class PhaseBBScrobbleDiscordAndCustomThemeHideTest {
             }
 
             listOf("scrobble", "discord", "rich presence", "rpc", "Create Custom Theme").forEach { query ->
-                val hits = filterSettingsSearch(index, query)
+                val hits = filterSettingsSearch(index, query, ResourceStrings.English)
                 assertTrue(
                     "Expected zero search hits for '$query' (isAuthenticated=$isAuthenticated), found: ${hits.map { it.key }}",
                     hits.isEmpty(),

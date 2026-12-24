@@ -4,6 +4,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
+import app.kurozora.core.i18n.AndroidAppStrings
+import app.kurozora.ui.R
 
 /**
  * Manages the Android notification channel for Episode Broadcast Reminders.
@@ -15,15 +17,15 @@ object EpisodeNotificationChannel {
     fun ensureCreated(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        val existing = manager.getNotificationChannel(CHANNEL_EPISODE_REMINDERS)
-        if (existing != null) return
-
+        // Re-registering an existing channel only refreshes its name and description, so this
+        // keeps the system settings label in the language picked in Kurozora.
+        val strings = AndroidAppStrings(context)
         val channel = NotificationChannel(
             CHANNEL_EPISODE_REMINDERS,
-            "Episode Broadcast Reminders",
+            strings.get(R.string.notification_channel_reminders_name),
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Alerts when your reminded anime episodes are about to air."
+            description = strings.get(R.string.notification_channel_reminders_description)
             enableVibration(true)
             setShowBadge(true)
         }

@@ -118,11 +118,18 @@ fun ParentsGuideScreen(
     val entryDeletedMessage = stringResource(R.string.pg_entry_deleted)
     val entryUpdatedMessage = stringResource(R.string.pg_entry_updated)
 
-    fun requireAuthOrNavigate(actionLabel: String): Boolean {
+    val signInRequiredTitle = stringResource(R.string.auth_sign_in_required)
+    val signInRequiredMessage = stringResource(R.string.auth_sign_in_cta)
+    val reportSubmittedTitle = stringResource(R.string.report_submitted_title)
+    val reportSubmittedMessage = stringResource(R.string.pg_report_submitted_message)
+    val entrySubmittedTitle = stringResource(R.string.pg_entry_submitted_title)
+    val entrySubmittedMessageTemplate = stringResource(R.string.pg_entry_submitted_message)
+
+    fun requireAuthOrNavigate(@Suppress("UNUSED_PARAMETER") actionLabel: String): Boolean {
         if (appState.isAuthenticated || appState.isMockKitMode) return true
         appState.presentAlert(
-            title = "Sign In Required",
-            message = "Sign in with your Kurozora Account to $actionLabel."
+            title = signInRequiredTitle,
+            message = signInRequiredMessage,
         )
         appState.navigate("/sign-in")
         return false
@@ -792,7 +799,7 @@ fun ParentsGuideScreen(
             reportingGuideEntry?.let { entry ->
                 ReportReviewModal(
                     authorDisplayName = entry.attributes.category.displayName,
-                    title = "Report Parents Guide Entry",
+                    title = stringResource(R.string.pg_report_entry_title),
                     reasons = ParentalGuideReportReasons,
                     onDismiss = { reportingGuideEntry = null },
                     onSubmit = { reason, details ->
@@ -803,8 +810,8 @@ fun ParentsGuideScreen(
                         )
                         if (err == null) {
                             appState.presentAlert(
-                                title = "Report Submitted",
-                                message = "Thank you. This Parents Guide entry has been reported ($reason)."
+                                title = reportSubmittedTitle,
+                                message = reportSubmittedMessage,
                             )
                         }
                         err
@@ -822,8 +829,8 @@ fun ParentsGuideScreen(
                         val err = viewModel.submitEntry(request)
                         if (err == null) {
                             appState.presentAlert(
-                                title = "Entry Submitted",
-                                message = "Thank you for contributing to ${current.entityTitle}’s Parents Guide."
+                                title = entrySubmittedTitle,
+                                message = entrySubmittedMessageTemplate.format(current.entityTitle),
                             )
                         }
                         err

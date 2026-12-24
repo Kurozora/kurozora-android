@@ -1,5 +1,8 @@
 package app.kurozora.widget
 
+import app.kurozora.core.i18n.AndroidAppStrings
+import app.kurozora.core.util.currentAppLocale
+import app.kurozora.ui.R
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -99,6 +102,7 @@ private fun KurozoraScheduleWidgetContent(
 ) {
     val size = LocalSize.current
     val isExpanded = size.height >= 180.dp
+    val strings = AndroidAppStrings(context)
 
     val bgPrimary = Color(snapshot.bgPrimaryArgb)
     val bgSecondary = Color(snapshot.bgSecondaryArgb)
@@ -142,7 +146,7 @@ private fun KurozoraScheduleWidgetContent(
                     maxLines = 1,
                 )
                 Text(
-                    text = "Today · ${snapshot.dateLabel.ifBlank { "Schedule" }}",
+                    text = strings.get(R.string.widget_today_label, snapshot.dateLabel.ifBlank { strings.get(R.string.widget_schedule) }),
                     style = TextStyle(
                         color = textPrimary,
                         fontSize = 14.sp,
@@ -185,7 +189,7 @@ private fun KurozoraScheduleWidgetContent(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "No broadcasts cached yet",
+                        text = strings.get(R.string.widget_empty_title),
                         style = TextStyle(
                             color = textPrimary,
                             fontSize = 13.sp,
@@ -195,7 +199,7 @@ private fun KurozoraScheduleWidgetContent(
                     )
                     Spacer(modifier = GlanceModifier.height(4.dp))
                     Text(
-                        text = "Tap to open Today’s Schedule",
+                        text = strings.get(R.string.widget_empty_cta),
                         style = TextStyle(
                             color = tintProvider,
                             fontSize = 11.sp,
@@ -230,7 +234,7 @@ private fun KurozoraScheduleWidgetContent(
                         Column(modifier = GlanceModifier.fillMaxWidth()) {
                             Spacer(modifier = GlanceModifier.height(4.dp))
                             Text(
-                                text = "UP NEXT REMINDERS",
+                                text = strings.get(R.string.widget_up_next_reminders).uppercase(currentAppLocale()),
                                 style = TextStyle(
                                     color = tintProvider,
                                     fontSize = 10.sp,

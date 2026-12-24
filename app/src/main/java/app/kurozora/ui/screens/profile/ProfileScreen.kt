@@ -607,7 +607,7 @@ fun ProfileScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             BackToProfileBar(
-                                label = "Back to $displayName",
+                                label = stringResource(R.string.profile_back_to, displayName),
                                 onBack = { navigateBackToProfile() }
                             )
                             Row(
@@ -1661,7 +1661,7 @@ internal fun CatalogSearchToolbarRow(
             contentAlignment = Alignment.CenterStart
         ) {
             if (query.isEmpty()) {
-                Text("I’m searching for…", color = colors.textSecondary, fontSize = 13.sp)
+                Text(stringResource(R.string.nav_search_placeholder), color = colors.textSecondary, fontSize = 13.sp)
             }
             BasicTextField(
                 value = query,
@@ -1675,7 +1675,7 @@ internal fun CatalogSearchToolbarRow(
 
         Icon(
             imageVector = Icons.AutoMirrored.Filled.HelpOutline,
-            contentDescription = "Search Tips",
+            contentDescription = stringResource(R.string.search_tips_title),
             tint = colors.textSecondary,
             modifier = Modifier
                 .size(20.dp)

@@ -156,7 +156,7 @@ fun AboutSettingsScreen(
                     widget = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = "Open external link",
+                            contentDescription = stringResource(R.string.about_open_external_link),
                             tint = colors.textSecondary,
                             modifier = Modifier.size(18.dp),
                         )
@@ -170,7 +170,7 @@ fun AboutSettingsScreen(
                     widget = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = "Open external link",
+                            contentDescription = stringResource(R.string.about_open_external_link),
                             tint = colors.textSecondary,
                             modifier = Modifier.size(18.dp),
                         )
@@ -181,7 +181,7 @@ fun AboutSettingsScreen(
         ),
         Preference.PreferenceItem.CustomPreference(
             key = SettingsPrefKeys.ABOUT_SOCIAL_BAR,
-            title = "Social Links",
+            title = stringResource(R.string.about_social_links),
             content = {
                 Column(
                     modifier = Modifier

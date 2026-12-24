@@ -239,7 +239,7 @@ fun ChartsScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No ${activeTab.label.lowercase()} chart entries available.",
+                            text = stringResource(R.string.charts_empty),
                             color = colors.textSecondary,
                             fontSize = 14.sp
                         )

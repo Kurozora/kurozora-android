@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.reminder
 
+import app.kurozora.core.util.currentAppLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -429,7 +430,7 @@ fun ReminderScreen(
                                 .clickable { appState.navigate("/sign-in") }
                                 .padding(horizontal = 22.dp, vertical = 10.dp)
                         ) {
-                            Text("SIGN IN", color = colors.btnTintedText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.nav_sign_in).uppercase(currentAppLocale()), color = colors.btnTintedText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -549,7 +550,7 @@ private fun RemoveReminderBadge(
     ) {
         Icon(
             imageVector = Icons.Default.NotificationsOff,
-            contentDescription = "Remove Reminder",
+            contentDescription = stringResource(R.string.reminder_remove_cd),
             tint = colors.tint,
             modifier = Modifier.size(15.dp)
         )

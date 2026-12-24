@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.profile.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -51,14 +54,22 @@ import app.kurozora.ui.theme.LocalKurozoraColors
  */
 data class SettingsSearchResult(
     val key: String,
-    val title: String,
-    val subtitle: String,
+    @param:StringRes val titleRes: Int,
+    @param:StringRes val subtitleRes: Int,
     val category: SettingsCategory,
-    val groupTitle: String,
+    @param:StringRes val groupTitleRes: Int,
+    /** Extra English synonyms, matched in addition to the localized title, subtitle and group. */
     val keywords: List<String> = emptyList(),
 ) {
-    val breadcrumb: String
-        get() = "${category.title} > $groupTitle"
+    fun title(resolve: (Int) -> String): String = resolve(titleRes)
+
+    fun subtitle(resolve: (Int) -> String): String = resolve(subtitleRes)
+
+    fun groupTitle(resolve: (Int) -> String): String = resolve(groupTitleRes)
+
+    /** `Category > Group` breadcrumb in the language [resolve] reads strings from. */
+    fun breadcrumb(resolve: (Int) -> String): String =
+        "${resolve(category.titleRes)} > ${resolve(groupTitleRes)}"
 }
 
 /**
@@ -72,10 +83,10 @@ fun buildSettingsSearchIndex(
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_GUEST_SIGN_IN,
-                title = "Sign In or Create Account",
-                subtitle = "Sign in to sync your library, profile, sessions, and reminders",
+                titleRes = R.string.settings_search_title_sign_in_or_create_account,
+                subtitleRes = R.string.settings_search_sub_sign_in_to_sync_your_library_profile_ses,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account",
+                groupTitleRes = R.string.settings_cat_account,
                 keywords = listOf("login", "sign in", "sign up", "register", "auth"),
             )
         )
@@ -83,170 +94,170 @@ fun buildSettingsSearchIndex(
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_DISPLAY_NAME,
-                title = "Display Name",
-                subtitle = "Update your public Kurozora profile name",
+                titleRes = R.string.settings_display_name,
+                subtitleRes = R.string.settings_search_sub_update_your_public_kurozora_profile_name,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Profile",
+                groupTitleRes = R.string.settings_group_profile,
                 keywords = listOf("nickname", "name", "profile"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_BIO,
-                title = "Biography",
-                subtitle = "Edit the bio shown on your profile",
+                titleRes = R.string.settings_biography,
+                subtitleRes = R.string.settings_search_sub_edit_the_bio_shown_on_your_profile,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Profile",
+                groupTitleRes = R.string.settings_group_profile,
                 keywords = listOf("bio", "about me", "description", "profile"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_EMAIL_VERIFICATION,
-                title = "Confirm Your Email Address",
-                subtitle = "Verify your email address or resend the verification link",
+                titleRes = R.string.settings_confirm_email_title,
+                subtitleRes = R.string.settings_search_sub_verify_your_email_address_or_resend_the_,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("verify", "email", "confirm", "resend", "verification"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_USERNAME_EMAIL,
-                title = "Personal Information",
-                subtitle = "Update your @username, email address, and verification status",
+                titleRes = R.string.personal_info_title,
+                subtitleRes = R.string.settings_search_sub_update_your_username_email_address_and_v,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("email", "username", "handle", "personal info", "pending email"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_PASSWORD_RESET,
-                title = "Change Password",
-                subtitle = "Update your password or send a password reset link",
+                titleRes = R.string.change_password_title,
+                subtitleRes = R.string.settings_search_sub_update_your_password_or_send_a_password_,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("password", "change password", "reset", "security", "forgot"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_2FA,
-                title = "Two-Factor Authentication",
-                subtitle = "Set up an authenticator app and manage recovery codes",
+                titleRes = R.string.settings_two_factor,
+                subtitleRes = R.string.settings_search_sub_set_up_an_authenticator_app_and_manage_r,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("2fa", "mfa", "totp", "security", "two factor", "recovery codes", "authenticator"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_PASSKEYS,
-                title = "Passkeys",
-                subtitle = "Manage passwordless passkeys for sign-in and identity confirmation",
+                titleRes = R.string.passkeys_title,
+                subtitleRes = R.string.settings_search_sub_manage_passwordless_passkeys_for_sign_in,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("passkey", "passkeys", "webauthn", "fido", "biometric", "passwordless"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_APP_LOCK,
-                title = "App Lock",
-                subtitle = "Require fingerprint, face unlock, or screen lock to open Kurozora",
+                titleRes = R.string.settings_app_lock_title,
+                subtitleRes = R.string.settings_search_sub_require_fingerprint_face_unlock_or_scree,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("app lock", "biometric", "fingerprint", "face", "pin", "privacy", "security"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_APP_LOCK_TIMEOUT,
-                title = "Auto-Lock Timer",
-                subtitle = "Choose how soon App Lock engages after leaving the app",
+                titleRes = R.string.settings_app_lock_timeout_title,
+                subtitleRes = R.string.settings_search_sub_choose_how_soon_app_lock_engages_after_l,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("app lock", "timeout", "timer", "auto lock", "immediately"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_SWITCHER,
-                title = "Switch Saved Account",
-                subtitle = "Switch between accounts saved on this device or add another",
+                titleRes = R.string.settings_search_title_switch_saved_account,
+                subtitleRes = R.string.settings_search_sub_switch_between_accounts_saved_on_this_de,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("multi account", "accounts", "switch", "add account"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_SESSIONS,
-                title = "Active Sessions",
-                subtitle = "Review and sign out active devices and tokens",
+                titleRes = R.string.settings_active_sessions,
+                subtitleRes = R.string.settings_search_sub_review_and_sign_out_active_devices_and_t,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("sessions", "devices", "tokens", "security"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_CONTRIBUTIONS,
-                title = "Contributions",
-                subtitle = "Suggest catalog edits, follow your contributions, and review changes",
+                titleRes = R.string.contrib_hub_title,
+                subtitleRes = R.string.settings_search_sub_suggest_catalog_edits_follow_your_contri,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("contributions", "contribute", "edit", "catalog", "review", "staff", "suggest"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_BLOCKED,
-                title = "Blocked Accounts",
-                subtitle = "Manage and unblock blocked users",
+                titleRes = R.string.settings_blocked_accounts,
+                subtitleRes = R.string.settings_search_sub_manage_and_unblock_blocked_users,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("blocked", "unblock", "block list", "mute"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_CHILD,
-                title = "Create Child Account",
-                subtitle = "Create a managed child account for kids 12 and younger",
+                titleRes = R.string.settings_create_child_account,
+                subtitleRes = R.string.settings_search_sub_create_a_managed_child_account_for_kids_,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("child", "family", "kids", "parental"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_FAMILY_WEB,
-                title = "Manage Family",
-                subtitle = "Manage family members and child settings",
+                titleRes = R.string.settings_manage_family,
+                subtitleRes = R.string.settings_search_sub_manage_family_members_and_child_settings,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Account & Security",
+                groupTitleRes = R.string.settings_group_account_security,
                 keywords = listOf("family", "group", "invite"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_SIGN_OUT,
-                title = "Sign Out",
-                subtitle = "Revoke this session token and return to guest mode",
+                titleRes = R.string.nav_sign_out,
+                subtitleRes = R.string.settings_search_sub_revoke_this_session_token_and_return_to_,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Session & Danger Zone",
+                groupTitleRes = R.string.settings_group_session_danger,
                 keywords = listOf("logout", "sign out", "exit"),
             )
         )
         add(
             SettingsSearchResult(
                 key = SettingsPrefKeys.ACCOUNT_DELETE_ACCOUNT,
-                title = "Delete Account",
-                subtitle = "Permanently delete your Kurozora account and all data",
+                titleRes = R.string.settings_delete_account,
+                subtitleRes = R.string.settings_account_delete_account_sub,
                 category = SettingsCategory.ACCOUNT,
-                groupTitle = "Session & Danger Zone",
+                groupTitleRes = R.string.settings_group_session_danger,
                 keywords = listOf("delete account", "remove account", "danger"),
             )
         )
@@ -256,80 +267,80 @@ fun buildSettingsSearchIndex(
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.APPEARANCE_THEME_CAROUSEL,
-            title = "App Theme",
-            subtitle = "Choose a built-in Kurozora theme preset",
+            titleRes = R.string.settings_app_theme,
+            subtitleRes = R.string.settings_search_sub_choose_a_built_in_kurozora_theme_preset,
             category = SettingsCategory.APPEARANCE,
-            groupTitle = "Theme",
+            groupTitleRes = R.string.settings_group_theme,
             keywords = listOf("theme", "dark", "light", "sakura", "day", "night", "color"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.APPEARANCE_THEME_STORE,
-            title = "Theme Store",
-            subtitle = "Browse and download official community themes",
+            titleRes = R.string.settings_theme_store,
+            subtitleRes = R.string.settings_search_sub_browse_and_download_official_community_t,
             category = SettingsCategory.APPEARANCE,
-            groupTitle = "Theme",
+            groupTitleRes = R.string.settings_group_theme,
             keywords = listOf("theme store", "download", "themes", "palette"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.APPEARANCE_APP_ICON,
-            title = "App Icon",
-            subtitle = "Choose both your Android launcher icon and in-app Kurozora icon (78 icons)",
+            titleRes = R.string.settings_app_icon,
+            subtitleRes = R.string.settings_search_sub_choose_both_your_android_launcher_icon_a,
             category = SettingsCategory.APPEARANCE,
-            groupTitle = "Theme",
+            groupTitleRes = R.string.settings_group_theme,
             keywords = listOf("icon", "app icon", "launcher", "logo", "emblem"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.APPEARANCE_SHOW_SPOILERS,
-            title = "Show Spoilers by Default",
-            subtitle = "Automatically reveal spoiler-tagged reviews and feed posts",
+            titleRes = R.string.settings_show_spoilers,
+            subtitleRes = R.string.settings_search_sub_automatically_reveal_spoiler_tagged_revi,
             category = SettingsCategory.APPEARANCE,
-            groupTitle = "Display",
+            groupTitleRes = R.string.settings_group_display,
             keywords = listOf("spoiler", "spoilers", "blur", "reveal", "reviews"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.APPEARANCE_HAPTICS,
-            title = "Haptic Feedback",
-            subtitle = "Gently vibrate on library, favorite, and slider interactions",
+            titleRes = R.string.settings_haptic_feedback,
+            subtitleRes = R.string.settings_search_sub_gently_vibrate_on_library_favorite_and_s,
             category = SettingsCategory.APPEARANCE,
-            groupTitle = "Display",
+            groupTitleRes = R.string.settings_group_display,
             keywords = listOf("haptic", "haptics", "vibration", "tactile"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.APPEARANCE_IMAGE_CROSSFADE,
-            title = "Image Crossfade Transitions",
-            subtitle = "Smoothly fade in artwork and posters as they load",
+            titleRes = R.string.settings_image_crossfade,
+            subtitleRes = R.string.settings_search_sub_smoothly_fade_in_artwork_and_posters_as_,
             category = SettingsCategory.APPEARANCE,
-            groupTitle = "Display",
+            groupTitleRes = R.string.settings_group_display,
             keywords = listOf("crossfade", "animation", "images", "coil", "fade"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.APPEARANCE_LANGUAGE,
-            title = "App Language",
-            subtitle = "Select your preferred display language",
+            titleRes = R.string.settings_app_language,
+            subtitleRes = R.string.settings_search_sub_select_your_preferred_display_language,
             category = SettingsCategory.APPEARANCE,
-            groupTitle = "Display",
+            groupTitleRes = R.string.settings_group_display,
             keywords = listOf("language", "locale", "english", "japanese", "turkish"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.APPEARANCE_TIMEZONE,
-            title = "Timezone",
-            subtitle = "Adapt broadcast schedules and countdowns to your timezone",
+            titleRes = R.string.settings_timezone,
+            subtitleRes = R.string.settings_search_sub_adapt_broadcast_schedules_and_countdowns,
             category = SettingsCategory.APPEARANCE,
-            groupTitle = "Display",
+            groupTitleRes = R.string.settings_group_display,
             keywords = listOf("timezone", "time", "clock", "schedule", "utc"),
         )
     )
@@ -338,90 +349,90 @@ fun buildSettingsSearchIndex(
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.LIBRARY_DEFAULT_TAB,
-            title = "Default Library Tab",
-            subtitle = "Choose Anime, Manga, or Games when opening Library",
+            titleRes = R.string.settings_default_library_tab,
+            subtitleRes = R.string.settings_search_sub_choose_anime_manga_or_games_when_opening,
             category = SettingsCategory.LIBRARY,
-            groupTitle = "Display Defaults",
+            groupTitleRes = R.string.settings_browse_display_group,
             keywords = listOf("default tab", "anime", "manga", "games", "library"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.LIBRARY_DEFAULT_VIEW_MODE,
-            title = "Default View Mode",
-            subtitle = "Choose Compact grid, Overlay grid, or List layout for Library, Favorites, and Reminders",
+            titleRes = R.string.settings_default_view_mode,
+            subtitleRes = R.string.settings_search_sub_choose_compact_grid_overlay_grid_or_list,
             category = SettingsCategory.LIBRARY,
-            groupTitle = "Display Defaults",
+            groupTitleRes = R.string.settings_browse_display_group,
             keywords = listOf("view mode", "compact", "overlay", "big", "list", "layout"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.LIBRARY_GRID_COLUMNS,
-            title = "Default Grid Columns",
-            subtitle = "Set how many cards appear per row in Library grid view",
+            titleRes = R.string.settings_default_grid_columns,
+            subtitleRes = R.string.settings_search_sub_set_how_many_cards_appear_per_row_in_lib,
             category = SettingsCategory.LIBRARY,
-            groupTitle = "Display Defaults",
+            groupTitleRes = R.string.settings_browse_display_group,
             keywords = listOf("grid", "columns", "size", "cards", "per row"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.LIBRARY_RATING_STYLE,
-            title = "Rating Style",
-            subtitle = "Choose Quick Reaction, Standard, or Detailed Review input",
+            titleRes = R.string.settings_rating_style,
+            subtitleRes = R.string.settings_search_sub_choose_quick_reaction_standard_or_detail,
             category = SettingsCategory.LIBRARY,
-            groupTitle = "Tracking & Episodes",
+            groupTitleRes = R.string.settings_group_tracking_episodes,
             keywords = listOf("rating", "stars", "review", "score"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.LIBRARY_HIDE_FILLERS,
-            title = "Hide Filler Episodes by Default",
-            subtitle = "Filter out filler episodes automatically on season pages",
+            titleRes = R.string.settings_hide_fillers,
+            subtitleRes = R.string.settings_search_sub_filter_out_filler_episodes_automatically,
             category = SettingsCategory.LIBRARY,
-            groupTitle = "Tracking & Episodes",
+            groupTitleRes = R.string.settings_group_tracking_episodes,
             keywords = listOf("filler", "fillers", "episodes", "canon", "season"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.LIBRARY_IMPORT_XML,
-            title = "Import Library (MAL / Kitsu XML)",
-            subtitle = "Import an XML export file from MyAnimeList or Kitsu",
+            titleRes = R.string.settings_import_library_xml,
+            subtitleRes = R.string.settings_search_sub_import_an_xml_export_file_from_myanimeli,
             category = SettingsCategory.LIBRARY,
-            groupTitle = "Manage Library",
+            groupTitleRes = R.string.settings_group_manage_library,
             keywords = listOf("xml", "import", "mal", "myanimelist", "kitsu", "migrate"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.LIBRARY_DELETE_LIBRARY,
-            title = "Delete Library",
-            subtitle = "Permanently clear tracked Anime, Manga, or Games library",
+            titleRes = R.string.settings_delete_library,
+            subtitleRes = R.string.settings_search_sub_permanently_clear_tracked_anime_manga_or,
             category = SettingsCategory.LIBRARY,
-            groupTitle = "Manage Library",
+            groupTitleRes = R.string.settings_group_manage_library,
             keywords = listOf("clear library", "delete library", "erase", "danger"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.LIBRARY_EXPORT_REMINDERS_ICS,
-            title = "Export Reminders Calendar (.ics)",
-            subtitle = "Download your episode reminders as an iCalendar .ics file",
+            titleRes = R.string.settings_export_reminders_ics,
+            subtitleRes = R.string.settings_search_sub_download_your_episode_reminders_as_an_ic,
             category = SettingsCategory.LIBRARY,
-            groupTitle = "Reminders",
+            groupTitleRes = R.string.settings_group_reminders,
             keywords = listOf("ics", "ical", "calendar", "export", "reminders"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.LIBRARY_EMBEDS,
-            title = "Library Embeds",
-            subtitle = "Show your library on other websites",
+            titleRes = R.string.embeds_title,
+            subtitleRes = R.string.embeds_settings_sub,
             category = SettingsCategory.LIBRARY,
-            groupTitle = "Manage Library",
+            groupTitleRes = R.string.settings_group_manage_library,
             keywords = listOf("embed", "widget", "website", "iframe", "share library"),
         )
     )
@@ -430,50 +441,50 @@ fun buildSettingsSearchIndex(
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.BROWSE_DEFAULT_VIEW_MODE,
-            title = "Default Browse Card View",
-            subtitle = "Choose Auto, Compact grid, Overlay grid, or List for Search, Seasons, and Browse lists",
+            titleRes = R.string.settings_browse_default_view_mode,
+            subtitleRes = R.string.settings_search_sub_choose_auto_compact_grid_overlay_grid_or,
             category = SettingsCategory.BROWSE,
-            groupTitle = "Display Defaults",
+            groupTitleRes = R.string.settings_browse_display_group,
             keywords = listOf("view mode", "browse", "compact", "overlay", "big", "list", "card", "layout"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.BROWSE_GRID_COLUMNS,
-            title = "Default Browse Grid Columns",
-            subtitle = "Choose Auto or 2 to 5 cards per row on Browse, Search, and Season grids",
+            titleRes = R.string.settings_browse_grid_columns,
+            subtitleRes = R.string.settings_search_sub_choose_auto_or_2_to_5_cards_per_row_on_b,
             category = SettingsCategory.BROWSE,
-            groupTitle = "Display Defaults",
+            groupTitleRes = R.string.settings_browse_display_group,
             keywords = listOf("grid", "columns", "browse", "cards", "per row", "size"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.BROWSE_TV_RATING,
-            title = "Preferred TV Rating",
-            subtitle = "Filter catalog titles by your preferred age rating",
+            titleRes = R.string.settings_tv_rating,
+            subtitleRes = R.string.settings_search_sub_filter_catalog_titles_by_your_preferred_,
             category = SettingsCategory.BROWSE,
-            groupTitle = "Browse & Content",
+            groupTitleRes = R.string.settings_cat_browse,
             keywords = listOf("tv rating", "age", "nsfw", "r18", "pg12", "filter"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.BROWSE_SEARCH_SCOPE,
-            title = "Default Search Scope",
-            subtitle = "Search all of Kurozora or My Library by default",
+            titleRes = R.string.settings_default_search_scope,
+            subtitleRes = R.string.settings_search_sub_search_all_of_kurozora_or_my_library_by_,
             category = SettingsCategory.BROWSE,
-            groupTitle = "Browse & Content",
+            groupTitleRes = R.string.settings_cat_browse,
             keywords = listOf("search scope", "kurozora", "library", "search"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.BROWSE_CLEAR_SEARCH_HISTORY,
-            title = "Clear Search History",
-            subtitle = "Remove recent search queries saved on this device",
+            titleRes = R.string.settings_clear_search_history,
+            subtitleRes = R.string.settings_search_sub_remove_recent_search_queries_saved_on_th,
             category = SettingsCategory.BROWSE,
-            groupTitle = "Browse & Content",
+            groupTitleRes = R.string.settings_cat_browse,
             keywords = listOf("search history", "recent searches", "clear"),
         )
     )
@@ -482,70 +493,70 @@ fun buildSettingsSearchIndex(
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.PLAYBACK_MUSIC_MODE,
-            title = "Default Playback Mode",
-            subtitle = "Choose 30s preview, in-app YouTube video, or preferred streaming app",
+            titleRes = R.string.settings_music_playback_mode,
+            subtitleRes = R.string.settings_search_sub_choose_30s_preview_in_app_youtube_video_,
             category = SettingsCategory.PLAYBACK,
-            groupTitle = "Music Playback",
+            groupTitleRes = R.string.settings_playback_music_group,
             keywords = listOf("music", "audio", "spotify", "apple music", "youtube", "youtube music", "deezer", "amazon", "preview", "full song"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.PLAYBACK_MUSIC_SERVICE,
-            title = "Preferred Music Service",
-            subtitle = "Choose Apple Music, Spotify, YouTube Music, YouTube, Deezer, or Amazon Music",
+            titleRes = R.string.settings_music_preferred_service,
+            subtitleRes = R.string.settings_search_sub_choose_apple_music_spotify_youtube_music,
             category = SettingsCategory.PLAYBACK,
-            groupTitle = "Music Playback",
+            groupTitleRes = R.string.settings_playback_music_group,
             keywords = listOf("music", "audio", "spotify", "apple music", "youtube", "youtube music", "deezer", "amazon", "preview", "full song"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.PLAYBACK_PREVIEW_SOURCE,
-            title = "Preview Audio Source",
-            subtitle = "Prioritize Apple Music or Deezer for 30-second in-app audio previews",
+            titleRes = R.string.settings_music_preview_source,
+            subtitleRes = R.string.settings_search_sub_prioritize_apple_music_or_deezer_for_30_,
             category = SettingsCategory.PLAYBACK,
-            groupTitle = "Music Playback",
+            groupTitleRes = R.string.settings_playback_music_group,
             keywords = listOf("music", "audio", "spotify", "apple music", "youtube", "youtube music", "deezer", "amazon", "preview", "full song"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.PLAYBACK_TRAILER_AUTOPLAY,
-            title = "Auto-Play Trailers",
-            subtitle = "Start playing anime trailers automatically when opened",
+            titleRes = R.string.settings_trailer_autoplay,
+            subtitleRes = R.string.settings_search_sub_start_playing_anime_trailers_automatical,
             category = SettingsCategory.PLAYBACK,
-            groupTitle = "Trailers",
+            groupTitleRes = R.string.settings_group_trailers,
             keywords = listOf("trailer", "trailers", "autoplay", "video", "youtube"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.PLAYBACK_WARN_CELLULAR,
-            title = "Warn Before Trailers on Cellular Data",
-            subtitle = "Ask for confirmation before streaming trailers on metered networks",
+            titleRes = R.string.settings_warn_cellular,
+            subtitleRes = R.string.settings_search_sub_ask_for_confirmation_before_streaming_tr,
             category = SettingsCategory.PLAYBACK,
-            groupTitle = "Trailers",
+            groupTitleRes = R.string.settings_group_trailers,
             keywords = listOf("cellular", "metered", "mobile data", "trailer", "warning"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.PLAYBACK_LYRICS_ROMAJI,
-            title = "Show Romaji Lyrics by Default",
-            subtitle = "Display romanized readings in the synchronized lyrics player",
+            titleRes = R.string.settings_lyrics_romaji,
+            subtitleRes = R.string.settings_search_sub_display_romanized_readings_in_the_synchr,
             category = SettingsCategory.PLAYBACK,
-            groupTitle = "Music & Synced Lyrics",
+            groupTitleRes = R.string.settings_group_music_lyrics,
             keywords = listOf("lyrics", "romaji", "music", "songs"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.PLAYBACK_LYRICS_TRANSLATION,
-            title = "Default Lyrics Translation",
-            subtitle = "Choose the default translation language for synced lyrics",
+            titleRes = R.string.settings_lyrics_translation,
+            subtitleRes = R.string.settings_search_sub_choose_the_default_translation_language_,
             category = SettingsCategory.PLAYBACK,
-            groupTitle = "Music & Synced Lyrics",
+            groupTitleRes = R.string.settings_group_music_lyrics,
             keywords = listOf("lyrics", "translation", "subtitles", "music"),
         )
     )
@@ -554,60 +565,60 @@ fun buildSettingsSearchIndex(
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.NOTIFICATIONS_EPISODE_REMINDERS,
-            title = "Episode Broadcast Reminders",
-            subtitle = "Get notified when your reminded anime episodes are about to air",
+            titleRes = R.string.settings_episode_reminders,
+            subtitleRes = R.string.settings_search_sub_get_notified_when_your_reminded_anime_ep,
             category = SettingsCategory.NOTIFICATIONS,
-            groupTitle = "Episode Broadcast Reminders",
+            groupTitleRes = R.string.settings_episode_reminders,
             keywords = listOf("episode", "broadcast", "reminders", "alerts", "airing", "notifications", "schedule"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.NOTIFICATIONS_REMINDER_TIMING,
-            title = "Reminder Timing",
-            subtitle = "Choose how early to notify before an episode airs (at air time, 15m, 30m, 1h)",
+            titleRes = R.string.settings_reminder_timing,
+            subtitleRes = R.string.settings_search_sub_choose_how_early_to_notify_before_an_epi,
             category = SettingsCategory.NOTIFICATIONS,
-            groupTitle = "Episode Broadcast Reminders",
+            groupTitleRes = R.string.settings_episode_reminders,
             keywords = listOf("timing", "lead time", "before", "minutes", "broadcast", "reminders"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.NOTIFICATIONS_SYNC_REMINDERS_NOW,
-            title = "Sync Reminders Now",
-            subtitle = "Refresh upcoming episode reminder alerts from your Kurozora account",
+            titleRes = R.string.settings_sync_reminders_now,
+            subtitleRes = R.string.settings_search_sub_refresh_upcoming_episode_reminder_alerts,
             category = SettingsCategory.NOTIFICATIONS,
-            groupTitle = "Episode Broadcast Reminders",
+            groupTitleRes = R.string.settings_episode_reminders,
             keywords = listOf("sync", "reminders", "refresh", "alerts", "scheduled"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.NOTIFICATIONS_UNREAD_BADGE,
-            title = "Show Unread Badge in Top Bar",
-            subtitle = "Display an unread indicator dot on the Notifications bell",
+            titleRes = R.string.settings_unread_badge,
+            subtitleRes = R.string.settings_search_sub_display_an_unread_indicator_dot_on_the_n,
             category = SettingsCategory.NOTIFICATIONS,
-            groupTitle = "Notifications",
+            groupTitleRes = R.string.settings_cat_notifications,
             keywords = listOf("badge", "unread", "dot", "bell", "notifications"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.NOTIFICATIONS_ANDROID_CHANNELS,
-            title = "Manage Android Notification Channels",
-            subtitle = "Open Android system notification settings for Kurozora",
+            titleRes = R.string.settings_android_channels,
+            subtitleRes = R.string.settings_search_sub_open_android_system_notification_setting,
             category = SettingsCategory.NOTIFICATIONS,
-            groupTitle = "Notifications",
+            groupTitleRes = R.string.settings_cat_notifications,
             keywords = listOf("channels", "android", "system", "alerts", "push"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.NOTIFICATIONS_OPEN_INBOX,
-            title = "Open Notifications",
-            subtitle = "View your Kurozora notification inbox",
+            titleRes = R.string.settings_open_notifications,
+            subtitleRes = R.string.settings_search_sub_view_your_kurozora_notification_inbox,
             category = SettingsCategory.NOTIFICATIONS,
-            groupTitle = "Notifications",
+            groupTitleRes = R.string.settings_cat_notifications,
             keywords = listOf("inbox", "notifications", "messages"),
         )
     )
@@ -616,60 +627,60 @@ fun buildSettingsSearchIndex(
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.DATA_STORAGE_BAR,
-            title = "Device Storage",
-            subtitle = "View available internal storage on this device",
+            titleRes = R.string.settings_device_storage,
+            subtitleRes = R.string.settings_search_sub_view_available_internal_storage_on_this_,
             category = SettingsCategory.DATA_STORAGE,
-            groupTitle = "Storage Usage",
+            groupTitleRes = R.string.settings_group_storage_usage,
             keywords = listOf("storage", "disk", "space", "available"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.DATA_CLEAR_IMAGE_CACHE,
-            title = "Clear Image Cache",
-            subtitle = "Free up disk and memory space used by cached artwork",
+            titleRes = R.string.settings_clear_image_cache,
+            subtitleRes = R.string.settings_search_sub_free_up_disk_and_memory_space_used_by_ca,
             category = SettingsCategory.DATA_STORAGE,
-            groupTitle = "Storage Usage",
+            groupTitleRes = R.string.settings_group_storage_usage,
             keywords = listOf("cache", "coil", "image cache", "clear", "disk", "memory"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.DATA_SYNC_OFFLINE_QUEUE,
-            title = "Sync Now",
-            subtitle = "Manually replay queued offline library, favorite, reminder, and episode actions",
+            titleRes = R.string.settings_sync_now,
+            subtitleRes = R.string.settings_search_sub_manually_replay_queued_offline_library_f,
             category = SettingsCategory.DATA_STORAGE,
-            groupTitle = "Offline Sync",
+            groupTitleRes = R.string.settings_group_offline_sync,
             keywords = listOf("sync", "sync now", "offline", "queue", "replay"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.DATA_OFFLINE_QUEUE,
-            title = "Pending Offline Actions",
-            subtitle = "Inspect or clear queued offline library and favorite syncs",
+            titleRes = R.string.settings_pending_offline_actions,
+            subtitleRes = R.string.settings_search_sub_inspect_or_clear_queued_offline_library_,
             category = SettingsCategory.DATA_STORAGE,
-            groupTitle = "Offline Sync",
+            groupTitleRes = R.string.settings_group_offline_sync,
             keywords = listOf("offline", "queue", "sync", "pending"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.DATA_TRANSLATION_WIFI_ONLY,
-            title = "Download translation models on Wi-Fi only",
-            subtitle = "Avoid using cellular data when downloading offline language packs",
+            titleRes = R.string.settings_translation_wifi_only,
+            subtitleRes = R.string.settings_translation_wifi_only_sub,
             category = SettingsCategory.DATA_STORAGE,
-            groupTitle = "On-Device Translation",
+            groupTitleRes = R.string.settings_translation_section,
             keywords = listOf("translation", "translate", "wifi", "wi-fi", "models", "ml kit", "offline", "language"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.DATA_TRANSLATION_MODELS,
-            title = "Downloaded Translation Models",
-            subtitle = "Manage and delete offline ML Kit translation language models",
+            titleRes = R.string.settings_translation_models_title,
+            subtitleRes = R.string.settings_search_sub_manage_and_delete_offline_ml_kit_transla,
             category = SettingsCategory.DATA_STORAGE,
-            groupTitle = "On-Device Translation",
+            groupTitleRes = R.string.settings_translation_section,
             keywords = listOf("translation", "translate", "models", "language pack", "delete", "offline", "ml kit"),
         )
     )
@@ -678,60 +689,60 @@ fun buildSettingsSearchIndex(
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ADVANCED_CRASH_REPORTING,
-            title = "Crash Reporting",
-            subtitle = "Send anonymous crash diagnostics without personal data to help fix bugs",
+            titleRes = R.string.settings_crash_reporting,
+            subtitleRes = R.string.settings_crash_reporting_sub,
             category = SettingsCategory.ADVANCED,
-            groupTitle = "Advanced",
+            groupTitleRes = R.string.settings_cat_advanced,
             keywords = listOf("crash", "sentry", "diagnostics", "reporting", "errors", "privacy", "telemetry"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ADVANCED_LOG_LEVEL,
-            title = "SDK Log Level",
-            subtitle = "Set minimum KurozoraKit log verbosity captured in memory",
+            titleRes = R.string.settings_sdk_log_level,
+            subtitleRes = R.string.settings_search_sub_set_minimum_kurozorakit_log_verbosity_ca,
             category = SettingsCategory.ADVANCED,
-            groupTitle = "Advanced",
+            groupTitleRes = R.string.settings_cat_advanced,
             keywords = listOf("log", "log level", "verbose", "debug", "sdk"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ADVANCED_SHARE_LOGS,
-            title = "Share Sanitized Debug Logs",
-            subtitle = "Export token-redacted SDK logs via Android Share Sheet",
+            titleRes = R.string.settings_share_debug_logs,
+            subtitleRes = R.string.settings_search_sub_export_token_redacted_sdk_logs_via_andro,
             category = SettingsCategory.ADVANCED,
-            groupTitle = "Advanced",
+            groupTitleRes = R.string.settings_cat_advanced,
             keywords = listOf("logs", "share", "debug", "export", "sanitized"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ADVANCED_CLEAR_LOGS,
-            title = "Clear Debug Logs",
-            subtitle = "Empty the in-memory sanitized SDK log buffer",
+            titleRes = R.string.settings_clear_debug_logs,
+            subtitleRes = R.string.settings_search_sub_empty_the_in_memory_sanitized_sdk_log_bu,
             category = SettingsCategory.ADVANCED,
-            groupTitle = "Advanced",
+            groupTitleRes = R.string.settings_cat_advanced,
             keywords = listOf("clear logs", "debug", "buffer"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ADVANCED_COPY_DIAGNOSTICS,
-            title = "Copy Device & App Diagnostics",
-            subtitle = "Copy version, Android OS, device model, and API info to clipboard",
+            titleRes = R.string.settings_copy_diagnostics,
+            subtitleRes = R.string.settings_search_sub_copy_version_android_os_device_model_and,
             category = SettingsCategory.ADVANCED,
-            groupTitle = "Advanced",
+            groupTitleRes = R.string.settings_cat_advanced,
             keywords = listOf("diagnostics", "clipboard", "copy", "device", "bug report"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ADVANCED_RESET_PREFS,
-            title = "Reset Local Preferences",
-            subtitle = "Restore display, library, playback, and theme defaults without signing out",
+            titleRes = R.string.settings_reset_local_prefs,
+            subtitleRes = R.string.settings_search_sub_restore_display_library_playback_and_the,
             category = SettingsCategory.ADVANCED,
-            groupTitle = "Advanced",
+            groupTitleRes = R.string.settings_cat_advanced,
             keywords = listOf("reset", "defaults", "restore", "preferences"),
         )
     )
@@ -740,70 +751,70 @@ fun buildSettingsSearchIndex(
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.EXTRAS_KUROZORA_PLUS,
-            title = "Kurozora+",
-            subtitle = "Explore Kurozora+ membership perks and features",
+            titleRes = R.string.settings_kurozora_plus,
+            subtitleRes = R.string.settings_search_sub_explore_kurozora_membership_perks_and_fe,
             category = SettingsCategory.EXTRAS,
-            groupTitle = "Extras",
+            groupTitleRes = R.string.settings_group_extras,
             keywords = listOf("kurozora+", "plus", "subscription", "pro", "premium"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.EXTRAS_TIP_JAR,
-            title = "Tip Jar",
-            subtitle = "Support Kurozora development with a one-time tip",
+            titleRes = R.string.settings_tip_jar,
+            subtitleRes = R.string.settings_search_sub_support_kurozora_development_with_a_one_,
             category = SettingsCategory.EXTRAS,
-            groupTitle = "Extras",
+            groupTitleRes = R.string.settings_group_extras,
             keywords = listOf("tip", "tip jar", "donate", "support"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.EXTRAS_STICKERS,
-            title = "Kuro-chan Stickers",
-            subtitle = "Browse adorable Kuro-chan sticker packs",
+            titleRes = R.string.settings_stickers,
+            subtitleRes = R.string.settings_search_sub_browse_adorable_kuro_chan_sticker_packs,
             category = SettingsCategory.EXTRAS,
-            groupTitle = "Extras",
+            groupTitleRes = R.string.settings_group_extras,
             keywords = listOf("stickers", "kuro-chan", "mascot"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.EXTRAS_PATREON,
-            title = "Patreon",
-            subtitle = "Support Kurozora on Patreon",
+            titleRes = R.string.settings_search_title_patreon,
+            subtitleRes = R.string.settings_search_sub_support_kurozora_on_patreon,
             category = SettingsCategory.EXTRAS,
-            groupTitle = "Support Us",
+            groupTitleRes = R.string.settings_group_support_us,
             keywords = listOf("patreon", "donate", "support"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.EXTRAS_KOFI,
-            title = "Ko-Fi",
-            subtitle = "Buy the Kurozora team a coffee on Ko-Fi",
+            titleRes = R.string.settings_search_title_ko_fi,
+            subtitleRes = R.string.settings_search_sub_buy_the_kurozora_team_a_coffee_on_ko_fi,
             category = SettingsCategory.EXTRAS,
-            groupTitle = "Support Us",
+            groupTitleRes = R.string.settings_group_support_us,
             keywords = listOf("kofi", "ko-fi", "coffee", "donate"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.EXTRAS_OPEN_COLLECTIVE,
-            title = "Open Collective",
-            subtitle = "Transparent community funding via Open Collective",
+            titleRes = R.string.settings_search_title_open_collective,
+            subtitleRes = R.string.settings_search_sub_transparent_community_funding_via_open_c,
             category = SettingsCategory.EXTRAS,
-            groupTitle = "Support Us",
+            groupTitleRes = R.string.settings_group_support_us,
             keywords = listOf("open collective", "funding", "sponsor"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.EXTRAS_PAYPAL,
-            title = "PayPal",
-            subtitle = "Support Kurozora directly via PayPal",
+            titleRes = R.string.settings_search_title_paypal,
+            subtitleRes = R.string.settings_search_sub_support_kurozora_directly_via_paypal,
             category = SettingsCategory.EXTRAS,
-            groupTitle = "Support Us",
+            groupTitleRes = R.string.settings_group_support_us,
             keywords = listOf("paypal", "donate", "support"),
         )
     )
@@ -812,72 +823,74 @@ fun buildSettingsSearchIndex(
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ABOUT_VERSION,
-            title = "Version",
-            subtitle = "Tap to copy full device & app diagnostics",
+            titleRes = R.string.settings_about_version,
+            subtitleRes = R.string.settings_search_sub_tap_to_copy_full_device_app_diagnostics,
             category = SettingsCategory.ABOUT,
-            groupTitle = "About",
+            groupTitleRes = R.string.settings_cat_about,
             keywords = listOf("version", "build", "api", "diagnostics"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ABOUT_PRIVACY_POLICY,
-            title = "Privacy Policy",
-            subtitle = "Read how Kurozora protects your data",
+            titleRes = R.string.settings_about_privacy_policy,
+            subtitleRes = R.string.settings_search_sub_read_how_kurozora_protects_your_data,
             category = SettingsCategory.ABOUT,
-            groupTitle = "Legal",
+            groupTitleRes = R.string.settings_group_legal,
             keywords = listOf("privacy", "policy", "legal", "gdpr"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ABOUT_TERMS_OF_USE,
-            title = "Terms of Use",
-            subtitle = "Read the Kurozora Terms of Use",
+            titleRes = R.string.settings_about_terms_of_use,
+            subtitleRes = R.string.settings_search_sub_read_the_kurozora_terms_of_use,
             category = SettingsCategory.ABOUT,
-            groupTitle = "Legal",
+            groupTitleRes = R.string.settings_group_legal,
             keywords = listOf("terms", "tos", "legal", "rules"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ABOUT_CONTACT,
-            title = "Contact Support",
-            subtitle = "Get help or send feedback to the Kurozora team",
+            titleRes = R.string.settings_about_contact,
+            subtitleRes = R.string.settings_search_sub_get_help_or_send_feedback_to_the_kurozor,
             category = SettingsCategory.ABOUT,
-            groupTitle = "Kurozora",
+            groupTitleRes = R.string.app_name,
             keywords = listOf("contact", "support", "help", "email", "feedback"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ABOUT_SERVER_STATUS,
-            title = "Server Status",
-            subtitle = "Check live Kurozora API and website uptime",
+            titleRes = R.string.settings_about_server_status,
+            subtitleRes = R.string.settings_search_sub_check_live_kurozora_api_and_website_upti,
             category = SettingsCategory.ABOUT,
-            groupTitle = "Kurozora",
+            groupTitleRes = R.string.app_name,
             keywords = listOf("status", "server", "uptime", "outage"),
         )
     )
     add(
         SettingsSearchResult(
             key = SettingsPrefKeys.ABOUT_DEVELOPER_API,
-            title = "Developer & API",
-            subtitle = "Documentation for the Kurozora API and SDKs",
+            titleRes = R.string.settings_about_developer_api,
+            subtitleRes = R.string.settings_search_sub_documentation_for_the_kurozora_api_and_s,
             category = SettingsCategory.ABOUT,
-            groupTitle = "Kurozora",
+            groupTitleRes = R.string.app_name,
             keywords = listOf("developer", "api", "docs", "sdk"),
         )
     )
 }
 
 /**
- * Pure JVM-testable filter matching every whitespace-separated query token against
- * title, subtitle, category title, group title, and keywords (case-insensitive).
+ * Pure JVM-testable filter matching every whitespace-separated query token against the
+ * localized title, subtitle, category title and group title (read through [resolve]) plus the
+ * English keywords, case-insensitively.
  */
 fun filterSettingsSearch(
     index: List<SettingsSearchResult>,
     query: String,
+    resolve: (Int) -> String,
 ): List<SettingsSearchResult> {
     val clean = query.trim().lowercase()
     if (clean.isEmpty()) return emptyList()
@@ -886,13 +899,13 @@ fun filterSettingsSearch(
 
     return index.filter { entry ->
         val searchable = buildString {
-            append(entry.title.lowercase())
+            append(entry.title(resolve).lowercase())
             append(' ')
-            append(entry.subtitle.lowercase())
+            append(entry.subtitle(resolve).lowercase())
             append(' ')
-            append(entry.category.title.lowercase())
+            append(resolve(entry.category.titleRes).lowercase())
             append(' ')
-            append(entry.groupTitle.lowercase())
+            append(entry.groupTitle(resolve).lowercase())
             if (entry.keywords.isNotEmpty()) {
                 append(' ')
                 append(entry.keywords.joinToString(" ").lowercase())
@@ -900,8 +913,8 @@ fun filterSettingsSearch(
         }
         tokens.all { token -> searchable.contains(token) }
     }.sortedWith(
-        compareByDescending<SettingsSearchResult> { it.title.lowercase().startsWith(clean) }
-            .thenByDescending { it.title.lowercase().contains(clean) }
+        compareByDescending<SettingsSearchResult> { it.title(resolve).lowercase().startsWith(clean) }
+            .thenByDescending { it.title(resolve).lowercase().contains(clean) }
             .thenBy { it.category.ordinal }
     )
 }
@@ -921,18 +934,10 @@ fun SettingsSearchScreen(
     val focusRequester = remember { FocusRequester() }
     var query by rememberSaveable { mutableStateOf("") }
     val searchIndex = remember(isAuthenticated) { buildSettingsSearchIndex(isAuthenticated) }
-    val localizedCategoryTitles = SettingsCategory.entries.associateWith { it.localizedTitle() }
-    val results = remember(searchIndex, query, localizedCategoryTitles) {
-        val base = filterSettingsSearch(searchIndex, query)
-        if (base.isNotEmpty() || query.isBlank()) {
-            base
-        } else {
-            val clean = query.trim().lowercase()
-            searchIndex.filter { entry ->
-                localizedCategoryTitles[entry.category]?.lowercase()?.contains(clean) == true
-            }
-        }
-    }
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val resolve: (Int) -> String = remember(context, configuration) { { id -> context.getString(id) } }
+    val results = remember(searchIndex, query, resolve) { filterSettingsSearch(searchIndex, query, resolve) }
 
     LaunchedEffect(Unit) {
         runCatching { focusRequester.requestFocus() }
@@ -1048,7 +1053,6 @@ fun SettingsSearchScreen(
                         items = results,
                         key = { "${it.category.slug}_${it.key}" },
                     ) { result ->
-                        val catTitle = localizedCategoryTitles[result.category] ?: result.category.title
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1057,14 +1061,14 @@ fun SettingsSearchScreen(
                             verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Text(
-                                text = result.title,
+                                text = result.title(resolve),
                                 color = colors.textPrimary,
                                 fontSize = 16.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "$catTitle > ${result.groupTitle}",
+                                text = result.breadcrumb(resolve),
                                 color = colors.textSecondary,
                                 fontSize = 12.sp,
                                 maxLines = 1,

@@ -1,5 +1,7 @@
 package app.kurozora.ui.components.cards
 
+import app.kurozora.ui.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -117,7 +119,7 @@ fun AchievementCard(
                 if (!isAchieved) {
                     Icon(
                         imageVector = Icons.Default.Lock,
-                        contentDescription = "Locked",
+                        contentDescription = stringResource(R.string.achievement_locked),
                         tint = colors.textSecondary,
                         modifier = Modifier.size(24.dp),
                     )

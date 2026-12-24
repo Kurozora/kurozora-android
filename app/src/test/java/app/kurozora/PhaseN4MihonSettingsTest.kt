@@ -12,6 +12,7 @@ import app.kurozora.ui.screens.profile.settings.SettingsPrefKeys
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
 import app.kurozora.ui.screens.profile.settings.buildSettingsSearchIndex
 import app.kurozora.ui.screens.profile.settings.filterSettingsSearch
+import app.kurozora.test.ResourceStrings
 import app.kurozora.ui.screens.search.SearchViewModel
 import app.kurozora.ui.state.KurozoraAppState
 import kotlinx.coroutines.delay
@@ -78,51 +79,51 @@ class PhaseN4MihonSettingsTest {
 
         assertTrue(authIndex.any { it.key == SettingsPrefKeys.ACCOUNT_DISPLAY_NAME })
         assertTrue(authIndex.any { it.key == SettingsPrefKeys.ACCOUNT_BIO })
-        assertFalse(authIndex.any { it.title == "Upload Avatar" || it.title == "Upload Banner" })
-        assertTrue(filterSettingsSearch(authIndex, "Upload Avatar").isEmpty())
-        assertTrue(filterSettingsSearch(authIndex, "Upload Banner").isEmpty())
+        assertFalse(authIndex.any { it.title(ResourceStrings.English) == "Upload Avatar" || it.title(ResourceStrings.English) == "Upload Banner" })
+        assertTrue(filterSettingsSearch(authIndex, "Upload Avatar", ResourceStrings.English).isEmpty())
+        assertTrue(filterSettingsSearch(authIndex, "Upload Banner", ResourceStrings.English).isEmpty())
         val familyResult = authIndex.first { it.key == SettingsPrefKeys.ACCOUNT_FAMILY_WEB }
-        assertEquals("Manage Family", familyResult.title)
-        assertFalse(familyResult.title.contains("web", ignoreCase = true))
-        assertFalse(familyResult.subtitle.contains("web", ignoreCase = true))
-        assertFalse(familyResult.subtitle.contains("browser", ignoreCase = true))
+        assertEquals("Manage Family", familyResult.title(ResourceStrings.English))
+        assertFalse(familyResult.title(ResourceStrings.English).contains("web", ignoreCase = true))
+        assertFalse(familyResult.subtitle(ResourceStrings.English).contains("web", ignoreCase = true))
+        assertFalse(familyResult.subtitle(ResourceStrings.English).contains("browser", ignoreCase = true))
 
         // Blank query returns empty list
-        assertTrue(filterSettingsSearch(authIndex, "").isEmpty())
-        assertTrue(filterSettingsSearch(authIndex, "   ").isEmpty())
+        assertTrue(filterSettingsSearch(authIndex, "", ResourceStrings.English).isEmpty())
+        assertTrue(filterSettingsSearch(authIndex, "   ", ResourceStrings.English).isEmpty())
 
         // "spoiler" -> Appearance > Display
-        val spoilerHits = filterSettingsSearch(authIndex, "spoiler")
+        val spoilerHits = filterSettingsSearch(authIndex, "spoiler", ResourceStrings.English)
         val spoilerMatch = spoilerHits.firstOrNull { it.key == SettingsPrefKeys.APPEARANCE_SHOW_SPOILERS }
         assertNotNull("Expected spoiler preference match", spoilerMatch)
         assertEquals(SettingsCategory.APPEARANCE, spoilerMatch!!.category)
-        assertEquals("Appearance > Display", spoilerMatch.breadcrumb)
+        assertEquals("Appearance > Display", spoilerMatch.breadcrumb(ResourceStrings.English))
 
         // "cache" -> Data and Storage > Storage Usage
-        val cacheHits = filterSettingsSearch(authIndex, "cache")
+        val cacheHits = filterSettingsSearch(authIndex, "cache", ResourceStrings.English)
         val cacheMatch = cacheHits.firstOrNull { it.key == SettingsPrefKeys.DATA_CLEAR_IMAGE_CACHE }
         assertNotNull("Expected image cache match", cacheMatch)
         assertEquals(SettingsCategory.DATA_STORAGE, cacheMatch!!.category)
-        assertEquals("Data and Storage > Storage Usage", cacheMatch.breadcrumb)
+        assertEquals("Data and Storage > Storage Usage", cacheMatch.breadcrumb(ResourceStrings.English))
 
         // "trailer" -> Playback & Media > Trailers
-        val trailerHits = filterSettingsSearch(authIndex, "trailer")
-        assertTrue(trailerHits.any { it.key == SettingsPrefKeys.PLAYBACK_TRAILER_AUTOPLAY && it.breadcrumb == "Playback & Media > Trailers" })
-        assertTrue(trailerHits.any { it.key == SettingsPrefKeys.PLAYBACK_WARN_CELLULAR && it.breadcrumb == "Playback & Media > Trailers" })
+        val trailerHits = filterSettingsSearch(authIndex, "trailer", ResourceStrings.English)
+        assertTrue(trailerHits.any { it.key == SettingsPrefKeys.PLAYBACK_TRAILER_AUTOPLAY && it.breadcrumb(ResourceStrings.English) == "Playback & Media > Trailers" })
+        assertTrue(trailerHits.any { it.key == SettingsPrefKeys.PLAYBACK_WARN_CELLULAR && it.breadcrumb(ResourceStrings.English) == "Playback & Media > Trailers" })
 
         // "privacy" -> About > Legal
-        val privacyHits = filterSettingsSearch(authIndex, "privacy")
+        val privacyHits = filterSettingsSearch(authIndex, "privacy", ResourceStrings.English)
         val privacyMatch = privacyHits.firstOrNull { it.key == SettingsPrefKeys.ABOUT_PRIVACY_POLICY }
         assertNotNull("Expected privacy policy match", privacyMatch)
         assertEquals(SettingsCategory.ABOUT, privacyMatch!!.category)
-        assertEquals("About > Legal", privacyMatch.breadcrumb)
+        assertEquals("About > Legal", privacyMatch.breadcrumb(ResourceStrings.English))
 
         // "xml" -> Library > Manage Library
-        val xmlHits = filterSettingsSearch(authIndex, "xml")
+        val xmlHits = filterSettingsSearch(authIndex, "xml", ResourceStrings.English)
         val xmlMatch = xmlHits.firstOrNull { it.key == SettingsPrefKeys.LIBRARY_IMPORT_XML }
         assertNotNull("Expected XML library import match", xmlMatch)
         assertEquals(SettingsCategory.LIBRARY, xmlMatch!!.category)
-        assertEquals("Library > Manage Library", xmlMatch.breadcrumb)
+        assertEquals("Library > Manage Library", xmlMatch.breadcrumb(ResourceStrings.English))
 
         // Guest index still covers all 10 categories cleanly with Guest Sign In under Account
         val guestIndex = buildSettingsSearchIndex(isAuthenticated = false)

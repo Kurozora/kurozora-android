@@ -743,7 +743,7 @@ private fun UnifiedLinkingFallbackPreview() {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Unify 12 different services seamlessly",
+                text = stringResource(R.string.plus_showcase_services),
                 color = Color(0xFFD1D5DB),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
@@ -827,7 +827,7 @@ private fun CalendarFallbackPreview() {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "New Episode Reminder",
+                    text = stringResource(R.string.plus_showcase_reminder_title),
                     color = Color(0xFF9CA3AF),
                     fontSize = 10.sp,
                 )

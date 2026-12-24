@@ -1,5 +1,7 @@
 package app.kurozora.ui.state
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import android.content.Context
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -141,6 +143,7 @@ class KurozoraAppState(
     private val songAudioPlayerManager: SongAudioPlayerManager? = null,
     private val localSnapshotCache: LocalSnapshotCache? = null,
     private val offlineActionQueue: OfflineActionQueue? = null,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) {
 
     val isMockKitMode: Boolean
@@ -1154,8 +1157,8 @@ class KurozoraAppState(
     fun requireAuth(actionLabel: String): Boolean {
         if (isAuthenticated || isMockKitMode || kurozoraKit == null) return true
         presentAlert(
-            title = "Sign In Required",
-            message = "Sign in with your Kurozora Account to $actionLabel."
+            title = strings.get(R.string.auth_sign_in_required),
+            message = strings.get(R.string.auth_sign_in_cta),
         )
         navigate("/sign-in")
         return false
@@ -1578,8 +1581,8 @@ class KurozoraAppState(
         }
         reportedReviewIds[reviewId] = reason
         presentAlert(
-            title = "Report Submitted",
-            message = "Thank you. Review #$reviewId has been reported ($reason)."
+            title = strings.get(R.string.report_submitted_title),
+            message = strings.get(R.string.review_report_submitted_message),
         )
         return null
     }
@@ -1638,8 +1641,8 @@ class KurozoraAppState(
         } else {
             reportedReviewIds[reviewId] = reason
             presentAlert(
-                title = "Report Submitted",
-                message = "Thank you. Review #$reviewId has been reported ($reason)."
+                title = strings.get(R.string.report_submitted_title),
+                message = strings.get(R.string.review_report_submitted_message),
             )
         }
     }
@@ -1877,8 +1880,8 @@ class KurozoraAppState(
 
     private fun presentAuthGateAlert(route: String) {
         presentAlert(
-            title = "Sign In Required",
-            message = "Sign in with your Kurozora Account to access $route."
+            title = strings.get(R.string.auth_sign_in_required),
+            message = strings.get(R.string.auth_sign_in_cta),
         )
     }
 
@@ -2237,8 +2240,8 @@ class KurozoraAppState(
     fun selectTheme(theme: KurozoraColorTokens, showPremiumPrompt: Boolean = true) {
         if (theme.isPremium && showPremiumPrompt && !isCurrentUserSubscribed && !isCurrentUserPro) {
             presentSubscriptionSheet(
-                title = "Premium Theme: ${theme.name}",
-                message = "Unlock ${theme.name} and custom themes with Kurozora+ or a one-time Tip Jar purchase.",
+                title = strings.get(R.string.premium_theme_title, theme.name),
+                message = strings.get(R.string.premium_theme_message, theme.name),
                 tipJarEnabled = true
             )
         }
@@ -2256,8 +2259,8 @@ class KurozoraAppState(
     ) {
         if (icon.isPremium && showPremiumPrompt && !isCurrentUserSubscribed && !isCurrentUserPro) {
             presentSubscriptionSheet(
-                title = "Premium App Icon: ${icon.name}",
-                message = "Premium app icons require a Kurozora+ subscription.",
+                title = strings.get(R.string.premium_icon_title, icon.name),
+                message = strings.get(R.string.premium_icon_message),
                 tipJarEnabled = false
             )
         }

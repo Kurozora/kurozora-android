@@ -15,6 +15,7 @@ import app.kurozora.ui.screens.profile.settings.SettingsCategory
 import app.kurozora.ui.screens.profile.settings.SettingsPrefKeys
 import app.kurozora.ui.screens.profile.settings.buildSettingsSearchIndex
 import app.kurozora.ui.screens.profile.settings.filterSettingsSearch
+import app.kurozora.test.ResourceStrings
 import app.kurozora.ui.state.KurozoraAppState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -291,17 +292,17 @@ class PhaseT2OnDeviceTranslationTest {
 
         // Settings Search index includes both new On-Device Translation preferences under Data and Storage
         val index = buildSettingsSearchIndex(isAuthenticated = true)
-        val wifiMatches = filterSettingsSearch(index, "translation wifi")
+        val wifiMatches = filterSettingsSearch(index, "translation wifi", ResourceStrings.English)
         val wifiEntry = wifiMatches.firstOrNull { it.key == SettingsPrefKeys.DATA_TRANSLATION_WIFI_ONLY }
         assertNotNull("Expected translation Wi-Fi-only preference in settings search", wifiEntry)
         assertEquals(SettingsCategory.DATA_STORAGE, wifiEntry!!.category)
-        assertEquals("Data and Storage > On-Device Translation", wifiEntry.breadcrumb)
+        assertEquals("Data and Storage > On-Device Translation", wifiEntry.breadcrumb(ResourceStrings.English))
 
-        val modelsMatches = filterSettingsSearch(index, "translation models")
+        val modelsMatches = filterSettingsSearch(index, "translation models", ResourceStrings.English)
         val modelsEntry = modelsMatches.firstOrNull { it.key == SettingsPrefKeys.DATA_TRANSLATION_MODELS }
         assertNotNull("Expected downloaded translation models preference in settings search", modelsEntry)
         assertEquals(SettingsCategory.DATA_STORAGE, modelsEntry!!.category)
-        assertEquals("Data and Storage > On-Device Translation", modelsEntry.breadcrumb)
+        assertEquals("Data and Storage > On-Device Translation", modelsEntry.breadcrumb(ResourceStrings.English))
     }
 
     // -------------------------------------------------------------------------

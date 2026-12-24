@@ -166,7 +166,7 @@ fun LeaderboardScreen(
             ranked.isEmpty() -> {
                 item(key = "leaderboard_empty") {
                     Text(
-                        text = "No leaderboard entries available right now.",
+                        text = stringResource(R.string.leaderboard_empty),
                         color = colors.textSecondary,
                         fontSize = 14.sp,
                         modifier = Modifier.padding(20.dp)

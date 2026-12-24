@@ -177,7 +177,7 @@ fun SecondaryDetailReviewsSection(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         SectionHeaderRow(
-            title = "Ratings & Reviews",
+            title = stringResource(R.string.detail_ratings_reviews),
             subtitle = if (score > 0.0) "${String.format("%.1f", score)} out of 5" else null,
             seeAllText = if (mergedReviews.isNotEmpty()) "See All" else null,
             onSeeAllClick = if (mergedReviews.isNotEmpty()) {
@@ -226,7 +226,7 @@ fun SecondaryDetailReviewsSection(
             }
         } else if (mergedReviews.isEmpty()) {
             Text(
-                text = "No written reviews yet. Be the first to share your thoughts!",
+                text = stringResource(R.string.detail_no_written_reviews),
                 color = colors.textSecondary,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = horizontalCardPadding)
@@ -542,7 +542,7 @@ fun ExternalLinksChipRow(
                     )
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = "Open $label",
+                        contentDescription = stringResource(R.string.detail_open_link_cd, label),
                         tint = colors.tint,
                         modifier = Modifier.size(13.dp)
                     )

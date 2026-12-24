@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.subscription
 
+import app.kurozora.core.util.currentAppLocale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -303,7 +305,7 @@ internal fun GetAnimatedFallbackPreview() {
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = "Edit",
+                    text = stringResource(R.string.action_edit),
                     color = Color.White,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -332,7 +334,7 @@ internal fun ChangeIdentityFallbackPreview() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "USERNAME",
+                text = stringResource(R.string.auth_username).uppercase(currentAppLocale()),
                 color = Color(0xFFAFAFAF),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -416,7 +418,7 @@ internal fun CharacterLimitFallbackPreview(
                 }
             }
             Text(
-                text = "My anime theories are way too wild for 280 characters — now there is plenty of room for full episode breakdowns!",
+                text = stringResource(R.string.showcase_long_post_sample),
                 color = Color(0xFFE5E7EB),
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
@@ -486,7 +488,7 @@ internal fun ProBadgeShowcasePreview() {
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_badge_pro),
-                            contentDescription = "Pro Badge",
+                            contentDescription = stringResource(R.string.badge_pro_title),
                             tint = Color(0xFFFFB24D),
                             modifier = Modifier.size(14.dp),
                         )
@@ -558,7 +560,7 @@ internal fun SupportCommunityFallbackPreview() {
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             ) {
                 Text(
-                    text = "Thank You!",
+                    text = stringResource(R.string.showcase_thank_you),
                     color = Color(0xFF1F2937),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,

@@ -195,7 +195,7 @@ private fun RecapCardLayout(
         // 4. Top-End: Official Kurozora Emblem
         Image(
             painter = painterResource(R.drawable.kurozora_logo),
-            contentDescription = "Kurozora",
+            contentDescription = stringResource(R.string.app_name),
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .align(Alignment.TopEnd)

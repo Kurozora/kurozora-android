@@ -106,6 +106,72 @@ data class DetailInfoCardModel(
 )
 
 /**
+ * Information card titles are stable English keys (they also pick the icon and click action),
+ * so every key used by an [InfoCard] or [DetailInfoCardModel] must map to a string resource here.
+ */
+val detailInfoLabelRes: Map<String, Int> = mapOf(
+    "Age" to R.string.detail_info_age,
+    "Aired" to R.string.detail_info_aired,
+    "Artist" to R.string.detail_info_artist,
+    "Birth Date" to R.string.detail_info_birth_date,
+    "Blood Type" to R.string.detail_info_blood_type,
+    "Broadcast" to R.string.detail_info_broadcast,
+    "Chapters" to R.string.detail_info_chapters,
+    "Chart Rank" to R.string.detail_info_chart_rank,
+    "Copyright" to R.string.detail_info_copyright,
+    "Country of Origin" to R.string.detail_info_country_of_origin,
+    "Debut" to R.string.detail_info_debut,
+    "Deceased" to R.string.detail_info_deceased,
+    "Defunct" to R.string.detail_info_defunct,
+    "Duration" to R.string.detail_info_duration,
+    "Editions" to R.string.detail_info_editions,
+    "Episodes" to R.string.detail_info_episodes,
+    "Favorite Food" to R.string.detail_info_favorite_food,
+    "Founded" to R.string.detail_info_founded,
+    "Genres" to R.string.detail_info_genres,
+    "Headquarters" to R.string.detail_info_headquarters,
+    "Height" to R.string.detail_info_height,
+    "Languages" to R.string.detail_info_languages,
+    "Number" to R.string.detail_info_number,
+    "Original Title" to R.string.detail_info_original_title,
+    "Published" to R.string.detail_info_published,
+    "Rating" to R.string.detail_info_rating,
+    "Released" to R.string.detail_info_released,
+    "Source" to R.string.detail_info_source,
+    "Status" to R.string.detail_info_status,
+    "Streaming" to R.string.detail_info_streaming,
+    "Studio Type" to R.string.detail_info_studio_type,
+    "Synced Lyrics" to R.string.detail_info_synced_lyrics,
+    "TV Rating" to R.string.detail_info_tv_rating,
+    "Themes" to R.string.detail_info_themes,
+    "Type" to R.string.detail_info_type,
+    "Views" to R.string.detail_info_views,
+    "Volumes" to R.string.detail_info_volumes,
+    "Weight" to R.string.detail_info_weight,
+    "Zodiac" to R.string.detail_info_zodiac,
+    "Seasons" to R.string.detail_info_seasons,
+    "Pages" to R.string.detail_info_pages,
+    "Read Time" to R.string.detail_info_read_time,
+    "Playtime" to R.string.detail_info_playtime,
+    "Release" to R.string.detail_info_release,
+    "Season" to R.string.detail_info_season,
+    "Parents Guide" to R.string.detail_info_parents_guide,
+    "Country" to R.string.detail_info_country,
+    "Studio" to R.string.detail_info_studio,
+    "Measurements" to R.string.detail_info_measurements,
+    "Born" to R.string.detail_info_born,
+    "Episode Chart" to R.string.detail_info_episode_chart,
+    "Song Chart" to R.string.detail_info_song_chart,
+)
+
+/** Localized label for an information card key, falling back to the key itself. */
+@Composable
+fun localizedDetailInfoTitle(title: String): String =
+    detailInfoLabelRes.entries.firstOrNull { it.key.equals(title, ignoreCase = true) }
+        ?.let { stringResource(it.value) }
+        ?: title
+
+/**
  * Maps a stat label / key to its crisp Material icon.
  */
 fun detailStatIcon(iconKey: String): ImageVector = when {
@@ -230,8 +296,9 @@ fun DetailStatItem(
             .then(interactionModifier)
             .padding(horizontal = 4.dp, vertical = 4.dp)
     ) {
+        val localizedLabel = localizedDetailInfoTitle(stat.label)
         Text(
-            text = stat.label.uppercase(),
+            text = localizedLabel.uppercase(currentAppLocale()),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
             color = colors.textPrimary,
@@ -241,7 +308,7 @@ fun DetailStatItem(
         Spacer(Modifier.height(4.dp))
         Icon(
             imageVector = detailStatIcon(stat.iconKey),
-            contentDescription = stat.label,
+            contentDescription = localizedLabel,
             tint = colors.textPrimary,
             modifier = Modifier.size(18.dp)
         )
@@ -335,15 +402,16 @@ fun DetailInfoCardItem(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val localizedTitle = localizedDetailInfoTitle(item.title)
             Icon(
                 imageVector = detailInfoIcon(item.title),
-                contentDescription = item.title,
+                contentDescription = localizedTitle,
                 tint = colors.textSecondary,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = item.title,
+                text = localizedTitle,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = colors.textSecondary,

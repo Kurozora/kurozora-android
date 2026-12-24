@@ -100,7 +100,7 @@ fun EpisodeCard(
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                 ) {
                     Text(
-                        text = "FILLER",
+                        text = stringResource(R.string.episode_filler_badge).uppercase(currentAppLocale()),
                         color = colors.tint,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,

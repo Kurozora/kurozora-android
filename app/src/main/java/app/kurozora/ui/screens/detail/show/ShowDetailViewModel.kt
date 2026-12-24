@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.detail.show
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.actions.UserActionHandler
@@ -42,6 +44,7 @@ class ShowDetailViewModel(
     private val itemBatchFetcher: ItemBatchFetcher,
     private val userActionHandler: UserActionHandler? = null,
     private val accountManager: AccountManager? = null,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ShowDetailState>(ShowDetailState.Loading)
     val state: StateFlow<ShowDetailState> = _state.asStateFlow()
@@ -100,12 +103,12 @@ class ShowDetailViewModel(
                 title = attrs.title,
                 originalTitle = attrs.originalTitle,
                 tagline = attrs.tagline,
-                synopsis = attrs.synopsis?.takeIf { it.isNotBlank() } ?: "No synopsis available yet.",
+                synopsis = attrs.synopsis?.takeIf { it.isNotBlank() } ?: strings.get(R.string.detail_no_synopsis),
                 mediaType = attrs.type.name,
                 tvRating = attrs.tvRating.name,
                 airingStatus = attrs.status.name,
-                episodesOrChapters = if (attrs.episodeCount > 0) "${attrs.episodeCount} Episodes" else "TBA",
-                duration = attrs.duration.ifBlank { "24m" },
+                episodesOrChapters = if (attrs.episodeCount > 0) strings.quantity(R.plurals.detail_episode_count, attrs.episodeCount, attrs.episodeCount) else "",
+                duration = attrs.duration,
                 seasonAndYear = attrs.airSeason ?: attrs.status.name,
                 studioName = attrs.studio.orEmpty(),
                 primaryStudioId = rels?.studios?.data?.firstOrNull()?.id,
@@ -122,8 +125,8 @@ class ShowDetailViewModel(
                 accentColorHex = attrs.poster?.textColor1,
                 nextReleaseLabel = listOfNotNull(
                     attrs.airDay,
-                    attrs.airTime?.toString()?.substringAfter("T")?.take(5)?.let { "$it UTC" }
-                ).joinToString(" at ").ifBlank { null },
+                    attrs.airTime?.toString()?.substringAfter("T")?.take(5)?.let { strings.get(R.string.detail_time_utc, it) }
+                ).joinToString(strings.get(R.string.detail_day_time_separator)).ifBlank { null },
                 nextReleaseEpochSeconds = attrs.nextBroadcastAt?.epochSeconds,
                 infos = buildList {
                     add(InfoCard("Type", attrs.type.name, attrs.type.description))
@@ -133,9 +136,9 @@ class ShowDetailViewModel(
                     add(
                         InfoCard(
                             title = "Episodes",
-                            value = if (attrs.episodeCount > 0) "${attrs.episodeCount}" else "TBA",
+                            value = if (attrs.episodeCount > 0) "${attrs.episodeCount}" else strings.get(R.string.detail_tba),
                             subtitle = if (attrs.seasonCount > 0) {
-                                "${attrs.seasonCount} ${if (attrs.seasonCount == 1) "Season" else "Seasons"}"
+                                strings.quantity(R.plurals.detail_season_count, attrs.seasonCount, attrs.seasonCount)
                             } else ""
                         )
                     )
@@ -146,15 +149,15 @@ class ShowDetailViewModel(
                                 value = attrs.duration,
                                 subtitle = attrs.durationTotal
                                     .takeIf { it.isNotBlank() && it != attrs.duration }
-                                    ?.let { "Total: $it" }
+                                    ?.let { strings.get(R.string.detail_total_duration, it) }
                                     .orEmpty()
                             )
                         )
                     }
                     val broadcastValue = listOfNotNull(
                         attrs.airDay?.takeIf { it.isNotBlank() },
-                        attrs.airTime?.toString()?.substringAfter("T")?.take(5)?.let { "$it UTC" }
-                    ).joinToString(" at ")
+                        attrs.airTime?.toString()?.substringAfter("T")?.take(5)?.let { strings.get(R.string.detail_time_utc, it) }
+                    ).joinToString(strings.get(R.string.detail_day_time_separator))
                     if (broadcastValue.isNotBlank()) {
                         add(InfoCard("Broadcast", broadcastValue, attrs.airSeason.orEmpty()))
                     }
@@ -165,7 +168,7 @@ class ShowDetailViewModel(
                             InfoCard(
                                 title = "Aired",
                                 value = airedStart,
-                                subtitle = airedEnd?.let { "to $it" } ?: attrs.airSeason.orEmpty()
+                                subtitle = airedEnd?.let { strings.get(R.string.detail_date_range_end, it) } ?: attrs.airSeason.orEmpty()
                             )
                         )
                     } else {

@@ -1,5 +1,8 @@
 package app.kurozora.ui.screens.main
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AndroidAppStrings
+import app.kurozora.core.i18n.AppStrings
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -135,6 +138,8 @@ class MainViewModel(
     private val appContext: Context? = null,
 ) : ViewModel() {
 
+    private val strings: AppStrings = appContext?.let { AndroidAppStrings(it) } ?: AppStrings.ResourceIds
+
     val appState = KurozoraAppState(
         initialAuthenticated = appConfig.useMockKit || accountManager.hasActiveSession(),
         kurozoraKit = kurozoraKit,
@@ -146,6 +151,7 @@ class MainViewModel(
         songAudioPlayerManager = songAudioPlayerManager,
         localSnapshotCache = localSnapshotCache,
         offlineActionQueue = offlineActionQueue,
+        strings = strings,
     )
 
     val syncCompletedEvents: SharedFlow<Int>
@@ -182,8 +188,8 @@ class MainViewModel(
                     appState.reloadPreferencesFromSettings()
                     appState.resetNavigationForSessionChange()
                     appState.presentAlert(
-                        title = "Session Expired",
-                        message = "Your session has expired. Please sign in again.",
+                        title = strings.get(R.string.session_expired_title),
+                        message = strings.get(R.string.session_expired_message),
                     )
                     appState.navigate("/sign-in")
                 }

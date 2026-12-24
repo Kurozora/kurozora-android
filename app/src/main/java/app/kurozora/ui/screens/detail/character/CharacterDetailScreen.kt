@@ -161,6 +161,7 @@ fun CharacterDetailScreen(
         }
     }
 
+    val topCharactersLabel = stringResource(R.string.character_top_characters)
     val infoCards = remember(ch.id, attrs, locale) {
         buildList {
             add(DetailInfoCardModel("Debut", attrs.debut?.takeIf { it.isNotBlank() } ?: "—"))
@@ -186,7 +187,7 @@ fun CharacterDetailScreen(
                     DetailInfoCardModel(
                         title = "Chart Rank",
                         value = "#$rank",
-                        subtitle = "Top Characters",
+                        subtitle = topCharactersLabel,
                         onClick = { appState.navigate("/charts/characters") }
                     )
                 )

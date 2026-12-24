@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.trailers
 
+import app.kurozora.core.util.currentAppLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -274,7 +275,7 @@ fun TrailersScreen(
                                             .padding(horizontal = 14.dp, vertical = 8.dp)
                                     ) {
                                         Text(
-                                            text = "View Anime Details",
+                                            text = stringResource(R.string.trailers_view_details),
                                             color = colors.btnTintedText,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold
@@ -294,7 +295,7 @@ fun TrailersScreen(
                                             .padding(horizontal = 14.dp, vertical = 8.dp)
                                     ) {
                                         Text(
-                                            text = "Open in YouTube ↗",
+                                            text = stringResource(R.string.trailers_open_youtube),
                                             color = colors.textPrimary,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold
@@ -336,7 +337,7 @@ fun TrailersScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "More Anime Trailers",
+                        text = stringResource(R.string.trailers_more),
                         color = colors.textPrimary,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
@@ -424,7 +425,7 @@ fun TrailersScreen(
                                     .padding(horizontal = 16.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = "Retry",
+                                    text = stringResource(R.string.action_retry),
                                     color = colors.btnTintedText,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
@@ -446,7 +447,7 @@ fun TrailersScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No anime trailers available right now.",
+                                text = stringResource(R.string.trailers_empty),
                                 color = colors.textSecondary,
                                 fontSize = 14.sp,
                                 textAlign = TextAlign.Center
@@ -605,12 +606,12 @@ private fun DetailedAnimeTrailerCard(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Now Playing",
+                        contentDescription = stringResource(R.string.trailers_now_playing),
                         tint = Color.White,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "NOW PLAYING",
+                        text = stringResource(R.string.trailers_now_playing).uppercase(currentAppLocale()),
                         color = Color.White,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -628,7 +629,7 @@ private fun DetailedAnimeTrailerCard(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Play Trailer",
+                        contentDescription = stringResource(R.string.detail_play_trailer),
                         tint = Color.White,
                         modifier = Modifier.size(30.dp)
                     )

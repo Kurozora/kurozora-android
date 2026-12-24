@@ -345,7 +345,7 @@ fun ItemListScreen(
 
                 if (state.itemIds.isEmpty() && !state.isLoading) {
                     item(key = "empty-${source.cacheKey}") {
-                        EmptyListBanner(message = "No items available right now.")
+                        EmptyListBanner(message = stringResource(R.string.list_empty))
                     }
                 } else {
                     itemsIndexed(
@@ -520,7 +520,7 @@ fun ItemListScreen(
                             key = "empty-${source.cacheKey}",
                             span = { GridItemSpan(maxLineSpan) }
                         ) {
-                            EmptyListBanner(message = "No items available right now.")
+                            EmptyListBanner(message = stringResource(R.string.list_empty))
                         }
                     } else {
                         itemsIndexed(
@@ -727,12 +727,12 @@ private fun ItemListHeader(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = stringResource(R.string.action_back),
                     tint = colors.tint,
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = "Back to Details",
+                    text = stringResource(R.string.list_back_to_details),
                     color = colors.tint,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
@@ -1132,7 +1132,7 @@ private fun TrailerVideoCard(
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play Trailer",
+                    contentDescription = stringResource(R.string.detail_play_trailer),
                     tint = Color.White,
                     modifier = Modifier.size(30.dp)
                 )
@@ -1182,7 +1182,7 @@ private fun TrailerVideoCard(
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "View Title",
+                        text = stringResource(R.string.list_view_title),
                         color = colors.tint,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold

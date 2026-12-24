@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.random
 
+import app.kurozora.ui.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +41,7 @@ fun RandomRedirectScreen(
 ) {
     val colors = LocalKurozoraColors.current
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    val noItemsMessage = stringResource(R.string.random_no_items)
     var attempt by remember { mutableIntStateOf(0) }
     val normalizedType = mediaType.lowercase().ifBlank { "anime" }
 
@@ -68,7 +71,7 @@ fun RandomRedirectScreen(
                 if (chosenId != null) {
                     appState.navigateReplacingCurrent("$prefix/$chosenId")
                 } else {
-                    errorMessage = "No $normalizedType items available right now."
+                    errorMessage = noItemsMessage
                 }
             }
             is Result.Error -> {
@@ -95,7 +98,7 @@ fun RandomRedirectScreen(
             ) {
                 CircularProgressIndicator(color = colors.tint)
                 Text(
-                    text = "Picking a random ${normalizedType.replaceFirstChar { it.uppercase() }}...",
+                    text = stringResource(R.string.random_picking),
                     color = colors.textSecondary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium

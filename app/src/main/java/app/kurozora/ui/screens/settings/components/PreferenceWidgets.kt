@@ -697,7 +697,7 @@ fun EditTextPreferenceWidget(
                     )
                     if (isBlankError) {
                         Text(
-                            text = "Value cannot be empty.",
+                            text = stringResource(R.string.pref_value_required),
                             color = colors.dangerRed,
                             fontSize = 12.sp,
                         )
@@ -807,7 +807,7 @@ fun LogoHeader(
         ) {
             Image(
                 painter = painterResource(R.drawable.kurozora_logo),
-                contentDescription = "Kurozora",
+                contentDescription = stringResource(R.string.app_name),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.size(64.dp),
             )
@@ -932,7 +932,7 @@ fun AppThemeCarouselPreferenceWidget(
                             if (isSelected) {
                                 Icon(
                                     imageVector = Icons.Filled.CheckCircle,
-                                    contentDescription = "Selected Theme",
+                                    contentDescription = stringResource(R.string.pref_selected_theme),
                                     tint = theme.tint,
                                     modifier = Modifier.size(14.dp),
                                 )

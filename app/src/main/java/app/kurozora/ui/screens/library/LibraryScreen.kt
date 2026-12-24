@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.library
 
+import app.kurozora.core.util.currentAppLocale
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -291,10 +292,10 @@ fun LibraryScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.Search, contentDescription = "Search library", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.library_search_cd), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                                 if (state.query.isEmpty()) {
-                                    Text("Search your library…", color = colors.textSecondary, fontSize = 13.sp)
+                                    Text(stringResource(R.string.library_search_placeholder), color = colors.textSecondary, fontSize = 13.sp)
                                 }
                                 BasicTextField(
                                     value = state.query,
@@ -308,7 +309,7 @@ fun LibraryScreen(
                             if (state.query.isNotEmpty()) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear search",
+                                    contentDescription = stringResource(R.string.cd_clear_search),
                                     tint = colors.textSecondary,
                                     modifier = Modifier
                                         .size(18.dp)
@@ -334,7 +335,7 @@ fun LibraryScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Default.SwapVert, contentDescription = "Sort", tint = colors.tint, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.SwapVert, contentDescription = stringResource(R.string.library_sort), tint = colors.tint, modifier = Modifier.size(16.dp))
                                 Text(
                                     text = if (state.sortType == KKLibrary.SortType.NONE) "Sort" else state.sortType.stringValue,
                                     color = colors.textPrimary,
@@ -499,7 +500,7 @@ fun LibraryScreen(
                                 .clickable { appState.navigate("/sign-in") }
                                 .padding(horizontal = 22.dp, vertical = 10.dp)
                         ) {
-                            Text("SIGN IN", color = colors.btnTintedText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.nav_sign_in).uppercase(currentAppLocale()), color = colors.btnTintedText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -564,7 +565,7 @@ fun LibraryScreen(
                     ) {
                         Image(
                             painter = painterResource(emptyIllustrationRes),
-                            contentDescription = "Empty ${state.selectedKind.displayName} Library",
+                            contentDescription = stringResource(R.string.library_empty_illustration_cd),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .fillMaxWidth()

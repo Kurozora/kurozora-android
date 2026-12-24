@@ -246,6 +246,8 @@ fun SongDetailScreen(
         }
     }
 
+    val availableViaMoreMenu = stringResource(R.string.song_available_more_menu)
+    val topSongsLabel = stringResource(R.string.song_top_songs)
     val infoCards = remember(song.id, attrs, availablePlatforms, state.lyricsTracks.size) {
         buildList {
             if (attrs.artist.isNotBlank()) {
@@ -262,7 +264,7 @@ fun SongDetailScreen(
                     DetailInfoCardModel(
                         title = "Streaming",
                         value = availablePlatforms.joinToString(", "),
-                        subtitle = "Available via More menu"
+                        subtitle = availableViaMoreMenu
                     )
                 )
             }
@@ -283,7 +285,7 @@ fun SongDetailScreen(
                     DetailInfoCardModel(
                         title = "Chart Rank",
                         value = "#$rank",
-                        subtitle = "Top Songs",
+                        subtitle = topSongsLabel,
                         onClick = { appState.navigate("/charts/songs") }
                     )
                 )
@@ -905,7 +907,7 @@ private fun InlineSyncedLyricsCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CircularProgressIndicator(color = colors.tint, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                    Text("Fetching synced lyrics…", color = colors.textSecondary, fontSize = 12.sp)
+                    Text(stringResource(R.string.song_fetching_lyrics), color = colors.textSecondary, fontSize = 12.sp)
                 }
             }
             nonBlankLines.isNotEmpty() -> {
@@ -1029,7 +1031,7 @@ private fun InlineSyncedLyricsCard(
                     }
                     if (nonBlankLines.size > previewWindow.size) {
                         Text(
-                            text = "Tap \"Open Fullscreen\" to view all ${nonBlankLines.size} synced lines →",
+                            text = stringResource(R.string.song_lyrics_preview_more, nonBlankLines.size),
                             color = colors.tint,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,

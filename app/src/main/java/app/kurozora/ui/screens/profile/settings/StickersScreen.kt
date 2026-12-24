@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.profile.settings
 
+import androidx.annotation.StringRes
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -386,7 +387,7 @@ private fun StickerDetailDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = sticker.title,
+                    text = localizedStickerTitle(sticker),
                     color = colors.textPrimary,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -460,4 +461,40 @@ private fun StickerDetailDialog(
             }
         }
     }
+}
+
+/** Kuro-chan sticker names in the app language; the catalog keeps English names for the pack metadata. */
+@Composable
+internal fun localizedStickerTitle(sticker: StickerItem): String {
+    val res = stickerTitleRes(sticker.id)
+    return if (res != 0) stringResource(res) else sticker.title
+}
+
+@StringRes
+internal fun stickerTitleRes(id: String): Int = when (id) {
+    "heart" -> R.string.sticker_title_heart
+    "angry" -> R.string.sticker_title_angry
+    "confused" -> R.string.sticker_title_confused
+    "embarrassed" -> R.string.sticker_title_embarrassed
+    "excited" -> R.string.sticker_title_excited
+    "facepalm" -> R.string.sticker_title_facepalm
+    "flop" -> R.string.sticker_title_flop
+    "good-morning" -> R.string.sticker_title_good_morning
+    "good-night" -> R.string.sticker_title_good_night
+    "hehe" -> R.string.sticker_title_hehe
+    "holding-back-tears" -> R.string.sticker_title_holding_back_tears
+    "kawaii" -> R.string.sticker_title_kawaii
+    "meow" -> R.string.sticker_title_meow
+    "pout" -> R.string.sticker_title_pout
+    "salute" -> R.string.sticker_title_salute
+    "shock" -> R.string.sticker_title_shock
+    "shrug" -> R.string.sticker_title_shrug
+    "sob" -> R.string.sticker_title_sob
+    "tada" -> R.string.sticker_title_tada
+    "tehe" -> R.string.sticker_title_tehe
+    "thinking" -> R.string.sticker_title_thinking
+    "thirsty" -> R.string.sticker_title_thirsty
+    "thumbs-up" -> R.string.sticker_title_thumbs_up
+    "wow" -> R.string.sticker_title_wow
+    else -> 0
 }

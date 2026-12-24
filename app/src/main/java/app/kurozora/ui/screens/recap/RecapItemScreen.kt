@@ -666,7 +666,7 @@ private fun RecapGuestPreviewCard(
         ) {
             Image(
                 painter = painterResource(R.drawable.kurozora_recap_banner),
-                contentDescription = "Kurozora Re:CAP",
+                contentDescription = stringResource(R.string.recap_brand),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )

@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.detail.game
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.actions.UserActionHandler
@@ -43,6 +45,7 @@ class GameDetailViewModel(
     private val itemBatchFetcher: ItemBatchFetcher,
     private val userActionHandler: UserActionHandler? = null,
     private val accountManager: AccountManager? = null,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val _state = MutableStateFlow<GameDetailState>(GameDetailState.Loading)
     val state: StateFlow<GameDetailState> = _state.asStateFlow()
@@ -101,11 +104,11 @@ class GameDetailViewModel(
                 title = attrs.title,
                 originalTitle = attrs.originalTitle,
                 tagline = attrs.tagline,
-                synopsis = attrs.synopsis?.takeIf { it.isNotBlank() } ?: "No synopsis available yet.",
+                synopsis = attrs.synopsis?.takeIf { it.isNotBlank() } ?: strings.get(R.string.detail_no_synopsis),
                 mediaType = attrs.type.name,
                 tvRating = attrs.tvRating.name,
                 airingStatus = attrs.status.name,
-                episodesOrChapters = if (attrs.editionCount > 0) "${attrs.editionCount} Editions" else "Standard Edition",
+                episodesOrChapters = if (attrs.editionCount > 0) strings.quantity(R.plurals.detail_edition_count, attrs.editionCount, attrs.editionCount) else strings.get(R.string.detail_standard_edition),
                 duration = attrs.duration.ifBlank { "—" },
                 seasonAndYear = attrs.publicationSeason ?: attrs.status.name,
                 studioName = attrs.studio.orEmpty(),
@@ -134,7 +137,7 @@ class GameDetailViewModel(
                                 value = attrs.duration,
                                 subtitle = attrs.durationTotal
                                     .takeIf { it.isNotBlank() && it != attrs.duration }
-                                    ?.let { "Completionist: $it" }
+                                    ?.let { strings.get(R.string.detail_completionist_duration, it) }
                                     .orEmpty()
                             )
                         )

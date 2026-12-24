@@ -176,6 +176,7 @@ fun PersonDetailScreen(
         }
     }
 
+    val topPeopleLabel = stringResource(R.string.person_top_people)
     val infoCards = remember(person.id, attrs, birthDate, deceasedDate) {
         buildList {
             add(DetailInfoCardModel("Birth Date", birthDate ?: "—"))
@@ -189,7 +190,7 @@ fun PersonDetailScreen(
                     DetailInfoCardModel(
                         title = "Chart Rank",
                         value = "#$rank",
-                        subtitle = "Top People",
+                        subtitle = topPeopleLabel,
                         onClick = { appState.navigate("/charts/people") }
                     )
                 )
@@ -307,7 +308,7 @@ fun PersonDetailScreen(
 
         // 7. Clickable Official Websites / Social URLs
         ExternalLinksChipRow(
-            title = "Websites & Links",
+            title = stringResource(R.string.person_websites_links),
             urls = attrs.websiteURLs.orEmpty(),
             appState = appState
         )

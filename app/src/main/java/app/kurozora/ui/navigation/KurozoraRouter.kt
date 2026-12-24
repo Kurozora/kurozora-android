@@ -1,5 +1,7 @@
 package app.kurozora.ui.navigation
 
+import app.kurozora.ui.R
+import androidx.compose.ui.res.stringResource
 import app.kurozora.ui.screens.profile.settings.LibraryEmbedEditorScreen
 import app.kurozora.ui.screens.profile.settings.LibraryEmbedsScreen
 import app.kurozora.ui.screens.digest.DigestScreen
@@ -369,8 +371,8 @@ fun KurozoraRouter(
             segments[0] == "search" -> {
                 SearchScreen(
                     catalogType = "search",
-                    title = if (queryParamQ.isBlank()) "Search Kurozora" else "Search Results: \"$queryParamQ\"",
-                    subtitle = "Search anime, manga, games, episodes, songs, characters, people, studios & users",
+                    title = if (queryParamQ.isBlank()) stringResource(R.string.catalog_search_title) else stringResource(R.string.catalog_search_results_title, queryParamQ),
+                    subtitle = stringResource(R.string.catalog_search_subtitle),
                     initialQuery = queryParamQ,
                     appState = appState
                 )
@@ -379,7 +381,7 @@ fun KurozoraRouter(
             // 9. Anime Catalog, Sub-indexes & ShowDetailScreen (`/anime/{id}`)
             segments[0] == "anime" -> {
                 when (val second = segments.getOrNull(1)) {
-                    null -> SearchScreen(catalogType = "anime", title = "Anime", subtitle = "Browse all anime on Kurozora", appState = appState)
+                    null -> SearchScreen(catalogType = "anime", title = stringResource(R.string.catalog_anime_title), subtitle = stringResource(R.string.catalog_anime_subtitle), appState = appState)
                     "seasons" -> {
                         val yearSeg = segments.getOrNull(2)
                         val seasonSeg = segments.getOrNull(3)
@@ -396,8 +398,8 @@ fun KurozoraRouter(
                     )
                     "continuing" -> ItemListScreen(
                         source = ItemListSource.Catalog("anime"),
-                        title = "Continuing Anime",
-                        subtitle = "Continuing this season",
+                        title = stringResource(R.string.catalog_continuing_anime_title),
+                        subtitle = stringResource(R.string.catalog_continuing_anime_subtitle),
                         appState = appState
                     )
                     "trailers" -> TrailersScreen(
@@ -448,7 +450,7 @@ fun KurozoraRouter(
             // 10. Manga Catalog, Sub-indexes & LiteratureDetailScreen (`/manga/{id}`)
             segments[0] == "manga" -> {
                 when (val second = segments.getOrNull(1)) {
-                    null -> SearchScreen(catalogType = "manga", title = "Manga", subtitle = "Browse all manga & light novels on Kurozora", appState = appState)
+                    null -> SearchScreen(catalogType = "manga", title = stringResource(R.string.catalog_manga_title), subtitle = stringResource(R.string.catalog_manga_subtitle), appState = appState)
                     "seasons" -> {
                         val yearSeg = segments.getOrNull(2)
                         val seasonSeg = segments.getOrNull(3)
@@ -465,8 +467,8 @@ fun KurozoraRouter(
                     )
                     "continuing" -> ItemListScreen(
                         source = ItemListSource.Catalog("manga"),
-                        title = "Continuing Manga",
-                        subtitle = "Continuing literature series",
+                        title = stringResource(R.string.catalog_continuing_manga_title),
+                        subtitle = stringResource(R.string.catalog_continuing_manga_subtitle),
                         appState = appState
                     )
                     "adapted" -> ItemListScreen(
@@ -515,7 +517,7 @@ fun KurozoraRouter(
             // 11. Games Catalog, Sub-indexes & GameDetailScreen (`/games/{id}`)
             segments[0] == "games" -> {
                 when (val second = segments.getOrNull(1)) {
-                    null -> SearchScreen(catalogType = "games", title = "Games", subtitle = "Browse all games on Kurozora", appState = appState)
+                    null -> SearchScreen(catalogType = "games", title = stringResource(R.string.catalog_games_title), subtitle = stringResource(R.string.catalog_games_subtitle), appState = appState)
                     "seasons" -> {
                         val yearSeg = segments.getOrNull(2)
                         val seasonSeg = segments.getOrNull(3)
@@ -620,7 +622,7 @@ fun KurozoraRouter(
                 val songId = segments.getOrNull(1)
                 val sub = segments.getOrNull(2)?.lowercase()
                 when {
-                    songId == null -> SearchScreen(catalogType = "songs", title = "Songs", subtitle = "Anime & game openings, endings, and soundtracks", appState = appState)
+                    songId == null -> SearchScreen(catalogType = "songs", title = stringResource(R.string.catalog_songs_title), subtitle = stringResource(R.string.catalog_songs_subtitle), appState = appState)
                     sub == "anime" || sub == "shows" -> ItemListScreen(source = ItemListSource.SongShows(songId), title = queryParamTitle, appState = appState)
                     sub == "games" -> ItemListScreen(source = ItemListSource.SongGames(songId), title = queryParamTitle, appState = appState)
                     sub == "reviews" -> ItemListScreen(source = ItemListSource.SongReviews(songId), title = queryParamTitle, appState = appState)
@@ -633,7 +635,7 @@ fun KurozoraRouter(
                 val id = segments.getOrNull(1)
                 val sub = segments.getOrNull(2)?.lowercase()
                 when {
-                    id == null -> SearchScreen(catalogType = "characters", title = "Characters", subtitle = "Explore anime, manga & game characters", appState = appState)
+                    id == null -> SearchScreen(catalogType = "characters", title = stringResource(R.string.catalog_characters_title), subtitle = stringResource(R.string.catalog_characters_subtitle), appState = appState)
                     sub == "anime" || sub == "shows" -> ItemListScreen(source = ItemListSource.CharacterShows(id), title = queryParamTitle, appState = appState)
                     sub == "manga" || sub == "literatures" -> ItemListScreen(source = ItemListSource.CharacterLiteratures(id), title = queryParamTitle, appState = appState)
                     sub == "games" -> ItemListScreen(source = ItemListSource.CharacterGames(id), title = queryParamTitle, appState = appState)
@@ -649,7 +651,7 @@ fun KurozoraRouter(
                 val id = segments.getOrNull(1)
                 val sub = segments.getOrNull(2)?.lowercase()
                 when {
-                    id == null -> SearchScreen(catalogType = "people", title = "People", subtitle = "Voice actors, directors, mangaka & composers", appState = appState)
+                    id == null -> SearchScreen(catalogType = "people", title = stringResource(R.string.catalog_people_title), subtitle = stringResource(R.string.catalog_people_subtitle), appState = appState)
                     sub == "characters" -> ItemListScreen(source = ItemListSource.PersonCharacters(id), title = queryParamTitle, appState = appState)
                     sub == "episodes" -> ItemListScreen(source = ItemListSource.PersonEpisodes(id), title = queryParamTitle, appState = appState)
                     sub == "anime" || sub == "shows" -> ItemListScreen(source = ItemListSource.PersonShows(id), title = queryParamTitle, appState = appState)
@@ -665,7 +667,7 @@ fun KurozoraRouter(
                 val id = segments.getOrNull(1)
                 val sub = segments.getOrNull(2)?.lowercase()
                 when {
-                    id == null -> SearchScreen(catalogType = "studios", title = "Studios", subtitle = "Animation studios, publishers & game developers", appState = appState)
+                    id == null -> SearchScreen(catalogType = "studios", title = stringResource(R.string.catalog_studios_title), subtitle = stringResource(R.string.catalog_studios_subtitle), appState = appState)
                     sub == "anime" || sub == "shows" -> ItemListScreen(source = ItemListSource.StudioShows(id), title = queryParamTitle, appState = appState)
                     sub == "manga" || sub == "literatures" -> ItemListScreen(source = ItemListSource.StudioLiteratures(id), title = queryParamTitle, appState = appState)
                     sub == "games" -> ItemListScreen(source = ItemListSource.StudioGames(id), title = queryParamTitle, appState = appState)
@@ -680,7 +682,7 @@ fun KurozoraRouter(
             segments[0] == "genres" -> {
                 val id = segments.getOrNull(1)
                 if (id == null) {
-                    SearchScreen(catalogType = "genres", title = "Genres", subtitle = "Browse all genres on Kurozora", appState = appState)
+                    SearchScreen(catalogType = "genres", title = stringResource(R.string.catalog_genres_title), subtitle = stringResource(R.string.catalog_genres_subtitle), appState = appState)
                 } else {
                     ExploreScreen(
                         appState = appState,
@@ -692,7 +694,7 @@ fun KurozoraRouter(
             segments[0] == "themes" -> {
                 val id = segments.getOrNull(1)
                 if (id == null) {
-                    SearchScreen(catalogType = "themes", title = "Themes", subtitle = "Browse all themes on Kurozora", appState = appState)
+                    SearchScreen(catalogType = "themes", title = stringResource(R.string.catalog_themes_title), subtitle = stringResource(R.string.catalog_themes_subtitle), appState = appState)
                 } else {
                     ExploreScreen(
                         appState = appState,

@@ -225,11 +225,12 @@ fun DetailContent(
     val effectiveHasUserReview = !ownReview?.attributes?.description.isNullOrBlank() ||
         !detail.givenReview.isNullOrBlank()
 
-    fun requireAuthOrNavigate(actionLabel: String): Boolean {
+    val signInRequiredMessage = stringResource(R.string.auth_sign_in_cta)
+    fun requireAuthOrNavigate(@Suppress("UNUSED_PARAMETER") actionLabel: String): Boolean {
         if (appState.isAuthenticated || appState.isMockKitMode) return true
         appState.presentAlert(
             title = signInRequiredTitle,
-            message = "Sign in with your Kurozora Account to $actionLabel."
+            message = signInRequiredMessage,
         )
         appState.navigate("/sign-in")
         return false
@@ -591,7 +592,7 @@ fun DetailContent(
                                 detail.episodesOrChapters,
                                 detail.duration,
                                 detail.seasonAndYear
-                            ).filter { it.isNotBlank() && it != "TBA" }.joinToString(" · "),
+                            ).filter { it.isNotBlank() }.joinToString(" · "),
                             color = colors.textSecondary,
                             fontSize = 12.sp,
                             lineHeight = 16.sp

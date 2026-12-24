@@ -209,7 +209,7 @@ fun AirSeasonScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = "Previous Season",
+                                contentDescription = stringResource(R.string.airseason_previous),
                                 tint = colors.textPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -225,7 +225,7 @@ fun AirSeasonScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Next Season",
+                                contentDescription = stringResource(R.string.airseason_next),
                                 tint = colors.textPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -321,7 +321,7 @@ fun AirSeasonScreen(
                             )
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Select Year",
+                                contentDescription = stringResource(R.string.airseason_select_year),
                                 tint = colors.tint,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -408,7 +408,7 @@ fun AirSeasonScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No ${state.mediaType} releases found for ${state.season.displayName} ${state.year}.",
+                            text = stringResource(R.string.airseason_empty, state.season.displayName, state.year.toString()),
                             color = colors.textSecondary,
                             fontSize = 14.sp
                         )

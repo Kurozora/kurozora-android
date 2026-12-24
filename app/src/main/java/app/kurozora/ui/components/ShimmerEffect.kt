@@ -1,5 +1,8 @@
 package app.kurozora.ui.components
 
+import app.kurozora.core.util.currentAppLocale
+import app.kurozora.ui.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -211,7 +214,7 @@ fun ErrorState(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             Text(
-                text = "RETRY",
+                text = stringResource(R.string.action_retry).uppercase(currentAppLocale()),
                 color = colors.btnTintedText,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
@@ -226,7 +229,7 @@ fun OfflineState(
     modifier: Modifier = Modifier
 ) {
     ErrorState(
-        message = "You appear to be offline. Please check your connection.",
+        message = stringResource(R.string.common_offline_message),
         onRetry = onRetry,
         modifier = modifier
     )

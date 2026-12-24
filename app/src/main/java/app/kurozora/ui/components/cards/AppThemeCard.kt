@@ -141,7 +141,7 @@ fun AppThemeCard(
                         }
                     } else {
                         Text(
-                            text = theme.description,
+                            text = if (theme.descriptionRes != 0) stringResource(theme.descriptionRes) else theme.description,
                             color = theme.textSecondary,
                             fontSize = 12.sp,
                             maxLines = 2,

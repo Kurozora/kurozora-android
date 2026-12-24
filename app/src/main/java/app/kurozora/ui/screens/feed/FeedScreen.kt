@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.feed
 
+import app.kurozora.core.util.currentAppLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -217,7 +218,7 @@ fun FeedScreen(
                         Text(banner, color = colors.successGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Dismiss",
+                            contentDescription = stringResource(R.string.action_dismiss),
                             tint = colors.successGreen,
                             modifier = Modifier
                                 .size(16.dp)
@@ -240,7 +241,7 @@ fun FeedScreen(
                         Text(err, color = colors.dangerRed, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Dismiss",
+                            contentDescription = stringResource(R.string.action_dismiss),
                             tint = colors.dangerRed,
                             modifier = Modifier
                                 .size(16.dp)
@@ -280,7 +281,7 @@ fun FeedScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Cancel",
+                                text = stringResource(R.string.action_cancel),
                                 color = colors.textSecondary,
                                 fontSize = 12.sp,
                                 modifier = Modifier.clickable { viewModel.closeComposer() }
@@ -358,13 +359,13 @@ fun FeedScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             ComposerFlagToggle(
-                                label = "NSFW",
+                                label = stringResource(R.string.feed_nsfw),
                                 checked = state.composer.isNSFW,
                                 activeColor = colors.dangerRed,
                                 onClick = { viewModel.toggleComposerNSFW() }
                             )
                             ComposerFlagToggle(
-                                label = "Spoiler",
+                                label = stringResource(R.string.feed_spoiler),
                                 checked = state.composer.isSpoiler,
                                 activeColor = colors.tint,
                                 onClick = { viewModel.toggleComposerSpoiler() }
@@ -437,14 +438,14 @@ fun FeedScreen(
                             modifier = Modifier.size(32.dp)
                         )
                         Text(
-                            text = "Sign in for your Home Feed",
+                            text = stringResource(R.string.feed_home_sign_in_title),
                             color = colors.textPrimary,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "Follow community members to see their latest posts, replies, and updates here.",
+                            text = stringResource(R.string.feed_home_sign_in_message),
                             color = colors.textSecondary,
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center
@@ -456,7 +457,7 @@ fun FeedScreen(
                                 .clickable { appState.navigate("/sign-in") }
                                 .padding(horizontal = 20.dp, vertical = 10.dp)
                         ) {
-                            Text("SIGN IN", color = colors.btnTintedText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.nav_sign_in).uppercase(currentAppLocale()), color = colors.btnTintedText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -646,7 +647,7 @@ fun FeedScreen(
         val authorName = target.relationships.users.data.firstOrNull()?.attributes?.username ?: "User"
         ReportReviewModal(
             authorDisplayName = authorName,
-            title = "Report Feed Message",
+            title = stringResource(R.string.feed_report_title),
             reasons = FeedReportReasons,
             onDismiss = { viewModel.dismissReportDialog() },
             onSubmit = { reason, details ->
@@ -667,9 +668,9 @@ fun FeedScreen(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Delete Post?", color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.feed_delete_title), color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "This action cannot be undone. Are you sure you want to delete this post?",
+                    text = stringResource(R.string.feed_delete_message),
                     color = colors.textSecondary,
                     fontSize = 13.sp
                 )
@@ -681,7 +682,7 @@ fun FeedScreen(
                             .clickable(enabled = !state.isDeleting) { viewModel.dismissDeleteMessage() }
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
-                        Text("CANCEL", color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.action_cancel).uppercase(currentAppLocale()), color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Box(
@@ -833,7 +834,7 @@ private fun FeedRepliesThreadModal(
                     )
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close Replies",
+                        contentDescription = stringResource(R.string.feed_close_replies),
                         tint = colors.textSecondary,
                         modifier = Modifier
                             .size(22.dp)
@@ -925,7 +926,7 @@ private fun FeedRepliesThreadModal(
                     repliesPaged.items.isEmpty() -> {
                         item(key = "replies_empty", contentType = "empty") {
                             Text(
-                                text = "No replies yet. Be the first to reply!",
+                                text = stringResource(R.string.feed_no_replies),
                                 color = colors.textSecondary,
                                 fontSize = 13.sp,
                                 textAlign = TextAlign.Center,
@@ -1036,7 +1037,7 @@ private fun FeedRepliesThreadModal(
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         if (state.replyDraft.isEmpty()) {
-                            Text("Write a reply…", color = colors.textSecondary, fontSize = 13.sp)
+                            Text(stringResource(R.string.feed_reply_placeholder), color = colors.textSecondary, fontSize = 13.sp)
                         }
                         BasicTextField(
                             value = state.replyDraft,
@@ -1053,13 +1054,13 @@ private fun FeedRepliesThreadModal(
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             ComposerFlagToggle(
-                                label = "NSFW",
+                                label = stringResource(R.string.feed_nsfw),
                                 checked = state.replyIsNSFW,
                                 activeColor = colors.dangerRed,
                                 onClick = { viewModel.toggleReplyNSFW() }
                             )
                             ComposerFlagToggle(
-                                label = "Spoiler",
+                                label = stringResource(R.string.feed_spoiler),
                                 checked = state.replyIsSpoiler,
                                 activeColor = colors.tint,
                                 onClick = { viewModel.toggleReplySpoiler() }
@@ -1106,7 +1107,7 @@ private fun FeedRepliesThreadModal(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Sign in to join the conversation", color = colors.textSecondary, fontSize = 13.sp)
+                    Text(stringResource(R.string.feed_reply_sign_in), color = colors.textSecondary, fontSize = 13.sp)
                     Box(
                         modifier = Modifier
                             .clip(KurozoraDimens.ShapeMd)
@@ -1117,7 +1118,7 @@ private fun FeedRepliesThreadModal(
                             }
                             .padding(horizontal = 14.dp, vertical = 7.dp)
                     ) {
-                        Text("SIGN IN", color = colors.btnTintedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.nav_sign_in).uppercase(currentAppLocale()), color = colors.btnTintedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

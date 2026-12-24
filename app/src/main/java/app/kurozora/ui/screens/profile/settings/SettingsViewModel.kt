@@ -1333,7 +1333,7 @@ class SettingsViewModel(
         _state.update {
             it.copy(
                 recentSearchCount = 0,
-                statusBannerMessage = "Recent search history cleared.",
+                statusBannerMessage = strings.get(R.string.settings_msg_search_history_cleared),
                 statusBannerIsError = false,
             )
         }
@@ -1352,7 +1352,7 @@ class SettingsViewModel(
         _state.update {
             it.copy(
                 pendingOfflineActionsCount = 0,
-                statusBannerMessage = "Pending offline sync queue cleared.",
+                statusBannerMessage = strings.get(R.string.settings_msg_offline_queue_cleared),
                 statusBannerIsError = false,
             )
         }
@@ -1460,7 +1460,7 @@ class SettingsViewModel(
         _state.update {
             it.copy(
                 debugLogCount = 0,
-                statusBannerMessage = "Debug log buffer cleared.",
+                statusBannerMessage = strings.get(R.string.settings_msg_debug_log_cleared),
                 statusBannerIsError = false,
             )
         }
@@ -1492,7 +1492,7 @@ class SettingsViewModel(
                             it.copy(
                                 isExportingReminders = false,
                                 exportedRemindersBytes = null,
-                                statusBannerMessage = "No reminders calendar data was returned by the server.",
+                                statusBannerMessage = strings.get(R.string.settings_msg_reminders_calendar_empty),
                                 statusBannerIsError = true,
                             )
                         }
@@ -1501,7 +1501,7 @@ class SettingsViewModel(
                             it.copy(
                                 isExportingReminders = false,
                                 exportedRemindersBytes = bytes,
-                                statusBannerMessage = "Reminders calendar ready to save (.ics).",
+                                statusBannerMessage = strings.get(R.string.settings_msg_reminders_calendar_ready),
                                 statusBannerIsError = false,
                             )
                         }

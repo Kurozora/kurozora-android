@@ -1,5 +1,7 @@
 package app.kurozora.ui.components.cards
 
+import app.kurozora.ui.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -91,7 +93,7 @@ fun SeasonCard(
             // Top Block
             Column {
                 Text(
-                    text = "Season ${attrs.number}",
+                    text = stringResource(R.string.season_card_number, attrs.number),
                     color = colors.textSecondary,
                     fontSize = 13.sp,
                     maxLines = 1,
@@ -112,7 +114,7 @@ fun SeasonCard(
             // Bottom Block: 3-Row Info Table
             Column {
                 SeasonInfoRow(
-                    label = "Premiere",
+                    label = stringResource(R.string.season_card_premiere),
                     value = premiere
                 )
                 HorizontalDivider(
@@ -121,7 +123,7 @@ fun SeasonCard(
                     color = colors.borderPrimary
                 )
                 SeasonInfoRow(
-                    label = "Episodes",
+                    label = stringResource(R.string.detail_info_episodes),
                     value = "${attrs.episodeCount}"
                 )
                 HorizontalDivider(
@@ -130,7 +132,7 @@ fun SeasonCard(
                     color = colors.borderPrimary
                 )
                 SeasonScoreRow(
-                    label = "Score",
+                    label = stringResource(R.string.season_card_score),
                     score = attrs.ratingAverage
                 )
             }

@@ -308,7 +308,7 @@ private fun AccountSettingsSubScreen(
         val guestPrefs = listOf<Preference>(
             Preference.PreferenceItem.CustomPreference(
                 key = SettingsPrefKeys.ACCOUNT_GUEST_SIGN_IN,
-                title = "Sign In or Create Account",
+                title = stringResource(R.string.settings_search_title_sign_in_or_create_account),
                 content = {
                     Column(
                         modifier = Modifier
@@ -434,7 +434,7 @@ private fun AccountSettingsSubScreen(
     val preferences = listOf<Preference>(
         Preference.PreferenceItem.CustomPreference(
             key = SettingsPrefKeys.ACCOUNT_PROFILE_HEADER,
-            title = "Profile Media",
+            title = stringResource(R.string.settings_profile_media),
             content = {
                 AccountMultiCardCarousel(
                     bannerUrl = state.bannerImageUrl,
@@ -2072,7 +2072,7 @@ private fun DataStorageSettingsSubScreen(
                             imageCacheBytes = remaining
                             isClearingCache = false
                             viewModel.setStatusBanner(
-                                message = "Cleared ${formatByteSize(freed, locale)} of cached images.",
+                                message = context.getString(R.string.settings_cache_cleared, formatByteSize(freed, locale)),
                                 isError = false,
                             )
                         }
@@ -2339,7 +2339,7 @@ private fun AdvancedSettingsSubScreen(
                 Preference.PreferenceItem.TextPreference(
                     key = SettingsPrefKeys.ADVANCED_COPY_DIAGNOSTICS,
                     title = stringResource(R.string.settings_copy_diagnostics),
-                    subtitle = "Copy version, Android OS, device model, and API info to clipboard",
+                    subtitle = stringResource(R.string.settings_search_sub_copy_version_android_os_device_model_and),
                     icon = Icons.Outlined.ContentCopy,
                     onClick = {
                         val report = buildDeviceDiagnosticsReport(
@@ -2390,7 +2390,7 @@ private fun ExtrasSettingsSubScreen(
     val externalTrailing: @Composable () -> Unit = {
         Icon(
             imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-            contentDescription = "Open external link",
+            contentDescription = stringResource(R.string.about_open_external_link),
             tint = colors.textSecondary,
             modifier = Modifier.size(18.dp),
         )
@@ -2403,7 +2403,7 @@ private fun ExtrasSettingsSubScreen(
                 Preference.PreferenceItem.TextPreference(
                     key = SettingsPrefKeys.EXTRAS_KUROZORA_PLUS,
                     title = stringResource(R.string.settings_kurozora_plus),
-                    subtitle = "Unlock supporter themes, icons, and calendar sync",
+                    subtitle = stringResource(R.string.settings_plus_row_subtitle),
                     icon = Icons.Outlined.AutoAwesome,
                     onClick = { appState.navigate("/kurozora-plus") },
                 ),

@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.profile.subscreens
 
+import app.kurozora.ui.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -243,7 +245,7 @@ fun ProfileAchievementsScreen(
     ) {
         item(key = "ach_top_bar", span = { GridItemSpan(maxLineSpan) }) {
             ProfileSubScreenTopBar(
-                title = "Achievements",
+                title = stringResource(R.string.profile_achievements),
                 countBadge = "${state.resolvedTotalCount} Achievements",
                 subtitle = state.ownerDisplayName.takeIf { it.isNotBlank() },
                 onBack = { handleBack() }
@@ -276,7 +278,7 @@ fun ProfileAchievementsScreen(
                         )
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Dismiss",
+                            contentDescription = stringResource(R.string.action_dismiss),
                             tint = colors.textSecondary,
                             modifier = Modifier
                                 .size(18.dp)
@@ -320,8 +322,8 @@ fun ProfileAchievementsScreen(
             state.achievements.isEmpty() -> {
                 item(key = "ach_empty", span = { GridItemSpan(maxLineSpan) }) {
                     FannedPosterEmptyState(
-                        title = "No Achievements Yet",
-                        subtitle = "Keep tracking anime, manga, and games to unlock achievements!"
+                        title = stringResource(R.string.achievements_empty_title),
+                        subtitle = stringResource(R.string.achievements_empty_message)
                     )
                 }
             }
@@ -386,12 +388,12 @@ internal fun ProfileSubScreenTopBar(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = stringResource(R.string.action_back),
                 tint = colors.tint,
                 modifier = Modifier.size(18.dp)
             )
             Text(
-                text = "Back",
+                text = stringResource(R.string.action_back),
                 color = colors.tint,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold

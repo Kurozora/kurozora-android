@@ -364,7 +364,7 @@ fun SeasonDetailScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = "Sort Episodes",
+                                contentDescription = stringResource(R.string.season_sort_episodes),
                                 tint = colors.tint,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -424,7 +424,7 @@ fun SeasonDetailScreen(
                 ) {
                     CircularProgressIndicator(color = colors.tint, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
                     Text(
-                        text = "Loading episodes…",
+                        text = stringResource(R.string.season_loading_episodes),
                         color = colors.textSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(start = 10.dp)
@@ -456,7 +456,7 @@ fun SeasonDetailScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No episodes match the current filters.",
+                        text = stringResource(R.string.season_no_matching_episodes),
                         color = colors.textSecondary,
                         fontSize = 13.sp
                     )

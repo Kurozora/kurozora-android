@@ -180,6 +180,7 @@ fun StudioDetailScreen(
         }
     }
 
+    val topStudiosLabel = stringResource(R.string.studio_top_studios)
     val infoCards = remember(studio.id, attrs, studioType, foundedDisplay, defunctDisplay) {
         buildList {
             add(DetailInfoCardModel("Studio Type", studioType))
@@ -189,7 +190,7 @@ fun StudioDetailScreen(
                     DetailInfoCardModel(
                         title = "Chart Rank",
                         value = "#$rank",
-                        subtitle = "Top Studios",
+                        subtitle = topStudiosLabel,
                         onClick = { appState.navigate("/charts/studios") }
                     )
                 )
@@ -280,7 +281,7 @@ fun StudioDetailScreen(
                 Text(jp, color = colors.textSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
             }
             if (!foundedYear.isNullOrBlank()) {
-                Text("Founded $foundedYear", color = colors.textSecondary, fontSize = 13.sp)
+                Text(stringResource(R.string.studio_founded_year, foundedYear), color = colors.textSecondary, fontSize = 13.sp)
             }
             if (appState.canContribute) {
                 SuggestEditActionButton(onClick = { appState.navigate("/studios/${studio.id}/edit") })
@@ -326,7 +327,7 @@ fun StudioDetailScreen(
 
         // 7. Clickable Websites & Social URLs
         ExternalLinksChipRow(
-            title = "Websites & Socials",
+            title = stringResource(R.string.studio_websites_socials),
             urls = combinedLinks,
             appState = appState
         )
@@ -335,8 +336,8 @@ fun StudioDetailScreen(
         // Predecessors
         if (state.predecessors.isNotEmpty()) {
             SectionHeaderRow(
-                title = "Predecessors",
-                seeAllText = "See All",
+                title = stringResource(R.string.studio_predecessors),
+                seeAllText = stringResource(R.string.action_see_all),
                 onSeeAllClick = { appState.navigate("/studios/${studio.id}/predecessors") }
             )
             LazyRow(
@@ -354,7 +355,7 @@ fun StudioDetailScreen(
                 }
             }
         } else if (attrs.predecessors.isNotEmpty()) {
-            SectionHeaderRow(title = "Predecessors", seeAllText = null, onSeeAllClick = null)
+            SectionHeaderRow(title = stringResource(R.string.studio_predecessors), seeAllText = null, onSeeAllClick = null)
             FlowRow(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -377,8 +378,8 @@ fun StudioDetailScreen(
         // Successors
         if (state.successors.isNotEmpty()) {
             SectionHeaderRow(
-                title = "Successors",
-                seeAllText = "See All",
+                title = stringResource(R.string.studio_successors),
+                seeAllText = stringResource(R.string.action_see_all),
                 onSeeAllClick = { appState.navigate("/studios/${studio.id}/successors") }
             )
             LazyRow(
@@ -396,7 +397,7 @@ fun StudioDetailScreen(
                 }
             }
         } else if (!attrs.successor.isNullOrBlank()) {
-            SectionHeaderRow(title = "Successor", seeAllText = null, onSeeAllClick = null)
+            SectionHeaderRow(title = stringResource(R.string.studio_successor), seeAllText = null, onSeeAllClick = null)
             Box(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)

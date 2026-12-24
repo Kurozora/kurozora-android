@@ -1,5 +1,6 @@
 package app.kurozora.ui.components.messages
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -318,12 +319,12 @@ private fun FeedMediaAttachmentCard(
             ) {
                 Icon(
                     imageVector = Icons.Default.BrokenImage,
-                    contentDescription = "Media unavailable",
+                    contentDescription = stringResource(R.string.feed_media_unavailable),
                     tint = colors.textSecondary,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = "Open media in browser ↗",
+                    text = stringResource(R.string.feed_open_media_in_browser),
                     color = colors.tint,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -448,7 +449,7 @@ private fun FeedYouTubeEmbedCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Play video on YouTube",
+                            contentDescription = stringResource(R.string.feed_play_on_youtube),
                             tint = Color.White,
                             modifier = Modifier.size(28.dp),
                         )

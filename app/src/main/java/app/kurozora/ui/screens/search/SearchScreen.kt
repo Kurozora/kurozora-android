@@ -509,7 +509,7 @@ fun SearchScreen(
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text = "Clear Filters",
+                        text = stringResource(R.string.search_clear_filters),
                         color = colors.tint,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -672,7 +672,7 @@ private fun SearchSuggestionsDropdown(
                 )
             } else {
                 Text(
-                    text = "Hide",
+                    text = stringResource(R.string.feed_hide),
                     color = colors.tint,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -752,14 +752,14 @@ private fun GuestLibraryScopePrompt(
                 )
             }
             Text(
-                text = "Sign In to Search My Library",
+                text = stringResource(R.string.search_library_sign_in_title),
                 color = colors.textPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Searching your personal anime, manga, and games library requires a Kurozora account.",
+                text = stringResource(R.string.search_library_sign_in_message),
                 color = colors.textSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
@@ -776,7 +776,7 @@ private fun GuestLibraryScopePrompt(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Sign In",
+                    text = stringResource(R.string.nav_sign_in),
                     color = colors.btnTintedText,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
@@ -793,7 +793,7 @@ private fun GuestLibraryScopePrompt(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Search Kurozora Catalog Instead",
+                    text = stringResource(R.string.search_catalog_instead),
                     color = colors.textPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
@@ -833,13 +833,13 @@ private fun SearchEmptyDiscoveryContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "RECENT SEARCHES",
+                            text = stringResource(R.string.search_recent),
                             color = colors.textPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Clear",
+                            text = stringResource(R.string.action_clear),
                             color = colors.tint,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -875,7 +875,7 @@ private fun SearchEmptyDiscoveryContent(
                                 )
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Remove $term",
+                                    contentDescription = stringResource(R.string.search_remove_recent_cd, term),
                                     tint = colors.textSecondary,
                                     modifier = Modifier
                                         .size(14.dp)
@@ -896,7 +896,7 @@ private fun SearchEmptyDiscoveryContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "BROWSE CATEGORIES",
+                    text = stringResource(R.string.search_browse_categories),
                     color = colors.textPrimary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
@@ -1007,7 +1007,7 @@ private fun AllOverviewResultsList(
     if (nonEmptyTypes.isEmpty()) {
         EmptySearchResultsView(
             query = state.query,
-            tabLabel = "All Categories",
+            tabLabel = stringResource(R.string.search_all_categories),
             activeFilterCount = state.activeFilterCount,
             onClearFilters = onClearFilters,
             canSuggestNew = appState.canContribute && state.scope == KKSearchScope.kurozora && state.query.isNotBlank(),
@@ -1049,14 +1049,14 @@ private fun AllOverviewResultsList(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "See All",
+                                text = stringResource(R.string.action_see_all),
                                 color = LocalKurozoraColors.current.tint,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = "See all ${tab.label}",
+                                contentDescription = stringResource(R.string.search_see_all_cd, tab.label),
                                 tint = LocalKurozoraColors.current.tint,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -1732,7 +1732,7 @@ private fun EmptySearchResultsView(
                         .padding(horizontal = 18.dp, vertical = 9.dp)
                 ) {
                     Text(
-                        text = "Clear Filters",
+                        text = stringResource(R.string.search_clear_filters),
                         color = colors.btnTintedText,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold

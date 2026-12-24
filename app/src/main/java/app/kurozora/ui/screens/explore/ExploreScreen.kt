@@ -278,9 +278,10 @@ fun ExploreScreen(
                             ) {
                                 featured.take(8).forEachIndexed { idx, _ ->
                                     val isActive = idx == heroPagerState.currentPage
+                                    val slideLabel = stringResource(R.string.explore_hero_slide_cd, idx + 1)
                                     Box(
                                         modifier = Modifier
-                                            .semantics { contentDescription = "Hero slide ${idx + 1}" }
+                                            .semantics { contentDescription = slideLabel }
                                             .clip(CircleShape)
                                             .clickable {
                                                 viewModel.selectHeroSlide(idx)
@@ -316,7 +317,7 @@ fun ExploreScreen(
                             ) {
                                 Icon(
                                     imageVector = if (state.isHeroAutoPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = "Toggle Auto-Scroll",
+                                    contentDescription = stringResource(R.string.explore_toggle_autoscroll),
                                     tint = colors.tint,
                                     modifier = Modifier.size(13.dp)
                                 )
@@ -545,19 +546,19 @@ fun ExploreScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "RE:CAP · YEAR IN REVIEW",
+                            text = stringResource(R.string.explore_recap_eyebrow),
                             color = Color.White.copy(alpha = 0.92f),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Relive your top anime, manga, games & soundtracks",
+                            text = stringResource(R.string.explore_recap_subtitle),
                             color = Color.White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "Open your personalized Kurozora Re:CAP →",
+                            text = stringResource(R.string.explore_recap_cta),
                             color = Color.White.copy(alpha = 0.92f),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold

@@ -9,6 +9,7 @@ import app.kurozora.ui.screens.profile.settings.SettingsCategory
 import app.kurozora.ui.screens.profile.settings.SettingsPrefKeys
 import app.kurozora.ui.screens.profile.settings.buildSettingsSearchIndex
 import app.kurozora.ui.screens.profile.settings.filterSettingsSearch
+import app.kurozora.test.ResourceStrings
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraThemes
 import app.kurozora.widget.FileWidgetSnapshotStorage
@@ -190,18 +191,18 @@ class PhaseE3NotificationsAndWidgetTest {
     fun settingsSearchIndex_indexesEpisodeBroadcastRemindersUnderNotificationsCategory() {
         val index = buildSettingsSearchIndex(isAuthenticated = true)
 
-        val reminderHit = filterSettingsSearch(index, "broadcast reminders")
+        val reminderHit = filterSettingsSearch(index, "broadcast reminders", ResourceStrings.English)
             .firstOrNull { it.key == SettingsPrefKeys.NOTIFICATIONS_EPISODE_REMINDERS }
         assertNotNull("Expected Episode Broadcast Reminders search entry", reminderHit)
         assertEquals(SettingsCategory.NOTIFICATIONS, reminderHit!!.category)
-        assertEquals("Notifications > Episode Broadcast Reminders", reminderHit.breadcrumb)
+        assertEquals("Notifications > Episode Broadcast Reminders", reminderHit.breadcrumb(ResourceStrings.English))
 
-        val timingHit = filterSettingsSearch(index, "reminder timing")
+        val timingHit = filterSettingsSearch(index, "reminder timing", ResourceStrings.English)
             .firstOrNull { it.key == SettingsPrefKeys.NOTIFICATIONS_REMINDER_TIMING }
         assertNotNull("Expected Reminder Timing search entry", timingHit)
         assertEquals(SettingsCategory.NOTIFICATIONS, timingHit!!.category)
 
-        val syncHit = filterSettingsSearch(index, "sync reminders")
+        val syncHit = filterSettingsSearch(index, "sync reminders", ResourceStrings.English)
             .firstOrNull { it.key == SettingsPrefKeys.NOTIFICATIONS_SYNC_REMINDERS_NOW }
         assertNotNull("Expected Sync Reminders Now search entry", syncHit)
         assertEquals(SettingsCategory.NOTIFICATIONS, syncHit!!.category)

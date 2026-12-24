@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.search.filters
 
+import app.kurozora.ui.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -142,7 +144,7 @@ fun SearchFilterBottomSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close Filters",
+                        contentDescription = stringResource(R.string.filter_close),
                         tint = colors.textPrimary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -163,7 +165,7 @@ fun SearchFilterBottomSheet(
                 when (activeType) {
                     null -> {
                         Text(
-                            text = "Choose a category to unlock server-side filters:",
+                            text = stringResource(R.string.filter_choose_category),
                             color = colors.textSecondary,
                             fontSize = 13.sp
                         )
@@ -228,7 +230,7 @@ fun SearchFilterBottomSheet(
                     }
                     KKSearchType.songs, KKSearchType.users -> {
                         Text(
-                            text = "Kurozora's API does not define extra server-side filters for $activeTabLabel. Use the search bar or switch to another category tab to filter.",
+                            text = stringResource(R.string.filter_none_for_category, activeTabLabel),
                             color = colors.textSecondary,
                             fontSize = 13.sp,
                             lineHeight = 19.sp
@@ -257,7 +259,7 @@ fun SearchFilterBottomSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Reset All",
+                            text = stringResource(R.string.filter_reset_all),
                             color = colors.textPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
@@ -326,7 +328,7 @@ private fun CategoryShortcutChips(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = "Filter $label",
+                    text = stringResource(R.string.filter_section_title, label),
                     color = colors.tint,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
@@ -349,7 +351,7 @@ private fun TriStateLegend() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "Tap once to Include (+), twice to Exclude (−), third tap clears.",
+            text = stringResource(R.string.filter_tristate_hint),
             color = colors.textSecondary,
             fontSize = 11.sp
         )
@@ -365,7 +367,7 @@ private fun ShowFilterContent(
 ) {
     if (forLibrary) {
         TriStateChipGroup(
-            title = "Library Status",
+            title = stringResource(R.string.filter_library_status),
             options = KKLibrary.Status.all,
             selection = draft.libraryStatus,
             labelOf = { it.stringValue },
@@ -373,42 +375,42 @@ private fun ShowFilterContent(
         )
     }
     TriStateChipGroup(
-        title = "Media Type",
+        title = stringResource(R.string.filter_media_type),
         options = ShowType.entries.filter { it != ShowType.UNKNOWN },
         selection = draft.mediaType,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(mediaType = it.mediaType.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "Airing Status",
+        title = stringResource(R.string.filter_airing_status),
         options = ShowStatus.entries,
         selection = draft.status,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(status = it.status.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "TV Rating",
+        title = stringResource(R.string.detail_info_tv_rating),
         options = TVRating.entries,
         selection = draft.tvRating,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(tvRating = it.tvRating.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "Season of Year",
+        title = stringResource(R.string.filter_season_of_year),
         options = SeasonOfYear.entries,
         selection = draft.airSeason,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(airSeason = it.airSeason.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "Country of Origin",
+        title = stringResource(R.string.detail_info_country_of_origin),
         options = CountryOfOrigin.entries,
         selection = draft.countryOfOrigin,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(countryOfOrigin = it.countryOfOrigin.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "Source",
+        title = stringResource(R.string.detail_info_source),
         options = listOf(
             SourceType.ORIGINAL,
             SourceType.MANGA,
@@ -424,29 +426,29 @@ private fun ShowFilterContent(
         onToggle = { item -> onUpdate { it.copy(source = it.source.cycleTriState(item)) } }
     )
     SingleSelectChipGroup(
-        title = "Air Day",
+        title = stringResource(R.string.filter_air_day),
         options = DayOfWeek.entries,
         selected = draft.airDay,
         labelOf = { it.displayName },
         onSelect = { day -> onUpdate { it.copy(airDay = if (it.airDay == day) null else day) } }
     )
     NullableBooleanFilterRow(
-        title = "NSFW Content",
+        title = stringResource(R.string.filter_nsfw_content),
         value = if (allowNsfwFilter) draft.isNSFW else draft.isNSFW?.takeIf { !it },
-        trueLabel = "NSFW Only",
-        falseLabel = "Safe Only",
+        trueLabel = stringResource(R.string.filter_nsfw_only),
+        falseLabel = stringResource(R.string.filter_safe_only),
         showTrueOption = allowNsfwFilter,
         onValueChange = { next -> onUpdate { it.copy(isNSFW = if (!allowNsfwFilter && next == true) null else next) } }
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         NumericFilterField(
-            label = "Started Year (e.g. 2020)",
+            label = stringResource(R.string.filter_started_year),
             value = draft.startedYear,
             onValueChange = { v -> onUpdate { it.copy(startedYear = v.filter(Char::isDigit).take(4)) } },
             modifier = Modifier.weight(1f)
         )
         NumericFilterField(
-            label = "Ended Year (e.g. 2025)",
+            label = stringResource(R.string.filter_ended_year),
             value = draft.endedYear,
             onValueChange = { v -> onUpdate { it.copy(endedYear = v.filter(Char::isDigit).take(4)) } },
             modifier = Modifier.weight(1f)
@@ -463,7 +465,7 @@ private fun LiteratureFilterContent(
 ) {
     if (forLibrary) {
         TriStateChipGroup(
-            title = "Library Status",
+            title = stringResource(R.string.filter_library_status),
             options = KKLibrary.Status.all,
             selection = draft.libraryStatus,
             labelOf = { it.stringValue },
@@ -471,45 +473,45 @@ private fun LiteratureFilterContent(
         )
     }
     TriStateChipGroup(
-        title = "Media Type",
+        title = stringResource(R.string.filter_media_type),
         options = LiteratureType.entries.filter { it != LiteratureType.UNKNOWN },
         selection = draft.mediaType,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(mediaType = it.mediaType.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "Publishing Status",
+        title = stringResource(R.string.filter_publishing_status),
         options = LiteratureStatus.entries,
         selection = draft.status,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(status = it.status.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "TV Rating",
+        title = stringResource(R.string.detail_info_tv_rating),
         options = TVRating.entries,
         selection = draft.tvRating,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(tvRating = it.tvRating.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "Country of Origin",
+        title = stringResource(R.string.detail_info_country_of_origin),
         options = CountryOfOrigin.entries,
         selection = draft.countryOfOrigin,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(countryOfOrigin = it.countryOfOrigin.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "Publication Season",
+        title = stringResource(R.string.filter_publication_season),
         options = SeasonOfYear.entries,
         selection = draft.publicationSeason,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(publicationSeason = it.publicationSeason.cycleTriState(item)) } }
     )
     NullableBooleanFilterRow(
-        title = "NSFW Content",
+        title = stringResource(R.string.filter_nsfw_content),
         value = if (allowNsfwFilter) draft.isNSFW else draft.isNSFW?.takeIf { !it },
-        trueLabel = "NSFW Only",
-        falseLabel = "Safe Only",
+        trueLabel = stringResource(R.string.filter_nsfw_only),
+        falseLabel = stringResource(R.string.filter_safe_only),
         showTrueOption = allowNsfwFilter,
         onValueChange = { next -> onUpdate { it.copy(isNSFW = if (!allowNsfwFilter && next == true) null else next) } }
     )
@@ -522,45 +524,45 @@ private fun GameFilterContent(
     onUpdate: ((GameFilterDraft) -> GameFilterDraft) -> Unit,
 ) {
     TriStateChipGroup(
-        title = "Media Type",
+        title = stringResource(R.string.filter_media_type),
         options = GameType.entries,
         selection = draft.mediaType,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(mediaType = it.mediaType.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "Publication Status",
+        title = stringResource(R.string.filter_publication_status),
         options = GameStatus.entries,
         selection = draft.status,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(status = it.status.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "TV Rating",
+        title = stringResource(R.string.detail_info_tv_rating),
         options = TVRating.entries,
         selection = draft.tvRating,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(tvRating = it.tvRating.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "Country of Origin",
+        title = stringResource(R.string.detail_info_country_of_origin),
         options = CountryOfOrigin.entries,
         selection = draft.countryOfOrigin,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(countryOfOrigin = it.countryOfOrigin.cycleTriState(item)) } }
     )
     TriStateChipGroup(
-        title = "Publication Season",
+        title = stringResource(R.string.filter_publication_season),
         options = SeasonOfYear.entries,
         selection = draft.publicationSeason,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(publicationSeason = it.publicationSeason.cycleTriState(item)) } }
     )
     NullableBooleanFilterRow(
-        title = "NSFW Content",
+        title = stringResource(R.string.filter_nsfw_content),
         value = if (allowNsfwFilter) draft.isNSFW else draft.isNSFW?.takeIf { !it },
-        trueLabel = "NSFW Only",
-        falseLabel = "Safe Only",
+        trueLabel = stringResource(R.string.filter_nsfw_only),
+        falseLabel = stringResource(R.string.filter_safe_only),
         showTrueOption = allowNsfwFilter,
         onValueChange = { next -> onUpdate { it.copy(isNSFW = if (!allowNsfwFilter && next == true) null else next) } }
     )
@@ -573,50 +575,50 @@ private fun EpisodeFilterContent(
     onUpdate: ((EpisodeFilterDraft) -> EpisodeFilterDraft) -> Unit,
 ) {
     NullableBooleanFilterRow(
-        title = "Filler Episodes",
+        title = stringResource(R.string.filter_filler_episodes),
         value = draft.isFiller,
-        trueLabel = "Filler Only",
-        falseLabel = "Canon Only",
+        trueLabel = stringResource(R.string.filter_filler_only),
+        falseLabel = stringResource(R.string.filter_canon_only),
         onValueChange = { next -> onUpdate { it.copy(isFiller = next) } }
     )
     NullableBooleanFilterRow(
-        title = "Special Episodes",
+        title = stringResource(R.string.filter_special_episodes),
         value = draft.isSpecial,
-        trueLabel = "Specials Only",
-        falseLabel = "Regular Only",
+        trueLabel = stringResource(R.string.filter_specials_only),
+        falseLabel = stringResource(R.string.filter_regular_only),
         onValueChange = { next -> onUpdate { it.copy(isSpecial = next) } }
     )
     NullableBooleanFilterRow(
-        title = "Season Premiere",
+        title = stringResource(R.string.filter_season_premiere),
         value = draft.isPremiere,
-        trueLabel = "Premieres",
-        falseLabel = "Non-Premiere",
+        trueLabel = stringResource(R.string.filter_premieres),
+        falseLabel = stringResource(R.string.filter_non_premiere),
         onValueChange = { next -> onUpdate { it.copy(isPremiere = next) } }
     )
     NullableBooleanFilterRow(
-        title = "Season Finale",
+        title = stringResource(R.string.filter_season_finale),
         value = draft.isFinale,
-        trueLabel = "Finales",
-        falseLabel = "Non-Finale",
+        trueLabel = stringResource(R.string.filter_finales),
+        falseLabel = stringResource(R.string.filter_non_finale),
         onValueChange = { next -> onUpdate { it.copy(isFinale = next) } }
     )
     NullableBooleanFilterRow(
-        title = "NSFW Content",
+        title = stringResource(R.string.filter_nsfw_content),
         value = if (allowNsfwFilter) draft.isNSFW else draft.isNSFW?.takeIf { !it },
-        trueLabel = "NSFW Only",
-        falseLabel = "Safe Only",
+        trueLabel = stringResource(R.string.filter_nsfw_only),
+        falseLabel = stringResource(R.string.filter_safe_only),
         showTrueOption = allowNsfwFilter,
         onValueChange = { next -> onUpdate { it.copy(isNSFW = if (!allowNsfwFilter && next == true) null else next) } }
     )
     MultiSelectChipGroup(
-        title = "TV Rating",
+        title = stringResource(R.string.detail_info_tv_rating),
         options = TVRating.entries,
         selected = draft.tvRating,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(tvRating = it.tvRating.toggleMembership(item)) } }
     )
     NumericFilterField(
-        label = "Episode Number",
+        label = stringResource(R.string.filter_episode_number),
         value = draft.episodeNumber,
         onValueChange = { v -> onUpdate { it.copy(episodeNumber = v.filter(Char::isDigit).take(5)) } },
         modifier = Modifier.fillMaxWidth()
@@ -629,21 +631,21 @@ private fun CharacterFilterContent(
     onUpdate: ((CharacterFilterDraft) -> CharacterFilterDraft) -> Unit,
 ) {
     MultiSelectChipGroup(
-        title = "Character Status",
+        title = stringResource(R.string.filter_character_status),
         options = CharacterStatus.entries,
         selected = draft.status,
         labelOf = { it.title },
         onToggle = { item -> onUpdate { it.copy(status = it.status.toggleMembership(item)) } }
     )
     TriStateChipGroup(
-        title = "Astrological Sign",
+        title = stringResource(R.string.filter_astrological_sign),
         options = AstrologicalSign.entries,
         selection = draft.astrologicalSign,
         labelOf = { "${it.emoji} ${it.title}" },
         onToggle = { item -> onUpdate { it.copy(astrologicalSign = it.astrologicalSign.cycleTriState(item)) } }
     )
     SingleSelectChipGroup(
-        title = "Birth Month",
+        title = stringResource(R.string.filter_birth_month),
         options = Month.entries,
         selected = draft.birthMonth,
         labelOf = { it.displayName.take(3) },
@@ -651,7 +653,7 @@ private fun CharacterFilterContent(
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
         NumericFilterField(
-            label = "Birth Day (1-31)",
+            label = stringResource(R.string.filter_birth_day),
             value = draft.birthDay,
             onValueChange = { v -> onUpdate { it.copy(birthDay = v.filter(Char::isDigit).take(2)) } },
             modifier = Modifier.weight(1f)
@@ -671,7 +673,7 @@ private fun PersonFilterContent(
     onUpdate: ((PersonFilterDraft) -> PersonFilterDraft) -> Unit,
 ) {
     TriStateChipGroup(
-        title = "Astrological Sign",
+        title = stringResource(R.string.filter_astrological_sign),
         options = AstrologicalSign.entries,
         selection = draft.astrologicalSign,
         labelOf = { "${it.emoji} ${it.title}" },
@@ -686,24 +688,24 @@ private fun StudioFilterContent(
     onUpdate: ((StudioFilterDraft) -> StudioFilterDraft) -> Unit,
 ) {
     MultiSelectChipGroup(
-        title = "Studio Type",
+        title = stringResource(R.string.detail_info_studio_type),
         options = StudioType.entries,
         selected = draft.type,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(type = it.type.toggleMembership(item)) } }
     )
     MultiSelectChipGroup(
-        title = "TV Rating",
+        title = stringResource(R.string.detail_info_tv_rating),
         options = TVRating.entries,
         selected = draft.tvRating,
         labelOf = { it.displayName },
         onToggle = { item -> onUpdate { it.copy(tvRating = it.tvRating.toggleMembership(item)) } }
     )
     NullableBooleanFilterRow(
-        title = "NSFW Content",
+        title = stringResource(R.string.filter_nsfw_content),
         value = if (allowNsfwFilter) draft.isNSFW else draft.isNSFW?.takeIf { !it },
-        trueLabel = "NSFW Only",
-        falseLabel = "Safe Only",
+        trueLabel = stringResource(R.string.filter_nsfw_only),
+        falseLabel = stringResource(R.string.filter_safe_only),
         showTrueOption = allowNsfwFilter,
         onValueChange = { next -> onUpdate { it.copy(isNSFW = if (!allowNsfwFilter && next == true) null else next) } }
     )
@@ -760,14 +762,14 @@ private fun <T> TriStateChipGroup(
                     if (state == TriState.INCLUDE) {
                         Icon(
                             imageVector = Icons.Default.Add,
-                            contentDescription = "Include",
+                            contentDescription = stringResource(R.string.filter_include),
                             tint = textColor,
                             modifier = Modifier.size(13.dp)
                         )
                     } else if (state == TriState.EXCLUDE) {
                         Icon(
                             imageVector = Icons.Default.Remove,
-                            contentDescription = "Exclude",
+                            contentDescription = stringResource(R.string.filter_exclude),
                             tint = textColor,
                             modifier = Modifier.size(13.dp)
                         )
@@ -880,8 +882,9 @@ private fun NullableBooleanFilterRow(
     showTrueOption: Boolean = true,
 ) {
     val colors = LocalKurozoraColors.current
+    val anyLabel = stringResource(R.string.filter_any)
     val options = buildList {
-        add(null to "Any")
+        add(null to anyLabel)
         add(false to falseLabel)
         if (showTrueOption) {
             add(true to trueLabel)
@@ -948,7 +951,7 @@ private fun NumericFilterField(
             contentAlignment = Alignment.CenterStart
         ) {
             if (value.isEmpty()) {
-                Text("Any", color = colors.textSecondary.copy(alpha = 0.6f), fontSize = 13.sp)
+                Text(stringResource(R.string.filter_any), color = colors.textSecondary.copy(alpha = 0.6f), fontSize = 13.sp)
             }
             BasicTextField(
                 value = value,
