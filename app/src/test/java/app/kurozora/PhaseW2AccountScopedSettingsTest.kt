@@ -1,5 +1,9 @@
 package app.kurozora
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.newSingleThreadContext
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -264,6 +268,7 @@ class PhaseW2AccountScopedSettingsTest {
     // -------------------------------------------------------------------------
 
     @Test
+    @OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
     fun coldRestart_bootsDirectlyIntoActiveUserPreferencesAndRestoresUserAOnSwitch() = runBlocking {
         val kit = createMockKit()
         val backingStore = InMemoryKeyValueStore()
@@ -309,6 +314,11 @@ class PhaseW2AccountScopedSettingsTest {
                 MockRouteResponse(200, json.encodeToString(UserResponse(data = listOf(activeUser))))
             }
         }
+        // A real, single Main thread as on a device. The rule's unconfined dispatcher resumes work on
+        // whichever thread finished it, so the boot-time /me sync could apply User B on an IO thread
+        // right after the test switched to User A, switching the scope back and timing out at random.
+        val singleMainThread = newSingleThreadContext("test-main")
+        Dispatchers.setMain(singleMainThread)
         val mainViewModel = MainViewModel(
             kurozoraKit = restartedKit,
             accountManager = restartedAccountManager,
@@ -348,6 +358,8 @@ class PhaseW2AccountScopedSettingsTest {
         assertEquals(MusicPlaybackMode.OPEN_PREFERRED_SERVICE, mainViewModel.appState.musicPlaybackMode)
         assertEquals(MusicStreamingService.DEEZER, mainViewModel.appState.preferredMusicService)
         mainViewModel.viewModelScope.cancel()
+        Dispatchers.setMain(mainDispatcherRule.dispatcher)
+        singleMainThread.close()
     }
 
     // -------------------------------------------------------------------------
