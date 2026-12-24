@@ -280,6 +280,7 @@ val appModule = module {
             libraryStore = get(),
             outbox = get(),
             activeAccountIdProvider = { get<AccountManager>().activeAccount.value?.id },
+            strings = get(),
         )
     }
     single { LibraryRealtimeBridge(get(), get()) }
@@ -362,12 +363,12 @@ val appModule = module {
     viewModel { LiteratureDetailViewModel(get(), get(), get(), get(), get()) }
     viewModel { GameDetailViewModel(get(), get(), get(), get(), get()) }
     viewModel { ParentsGuideViewModel(get()) }
-    viewModel { SeasonDetailViewModel(get(), get(), get(), userActionHandler = get()) }
-    viewModel { EpisodeDetailViewModel(get(), get(), userActionHandler = get()) }
-    viewModel { SongDetailViewModel(get(), get()) }
-    viewModel { CharacterDetailViewModel(get(), get()) }
-    viewModel { PersonDetailViewModel(get(), get()) }
-    viewModel { StudioDetailViewModel(get(), get()) }
+    viewModel { SeasonDetailViewModel(get(), get(), get(), userActionHandler = get(), strings = get()) }
+    viewModel { EpisodeDetailViewModel(get(), get(), userActionHandler = get(), strings = get()) }
+    viewModel { SongDetailViewModel(get(), get(), strings = get()) }
+    viewModel { CharacterDetailViewModel(get(), get(), strings = get()) }
+    viewModel { PersonDetailViewModel(get(), get(), strings = get()) }
+    viewModel { StudioDetailViewModel(get(), get(), strings = get()) }
 
     viewModel { AuthViewModel(get(), get(), get(), strings = get()) }
     viewModel {
@@ -378,6 +379,7 @@ val appModule = module {
             accountManager = get(),
             localSnapshotCache = get(),
             offlineSyncCoordinator = get(),
+            strings = get(),
         )
     }
     viewModel { ProfileAchievementsViewModel(get(), get()) }
@@ -416,7 +418,7 @@ val appModule = module {
             offlineSyncCoordinator = get(),
         )
     }
-    viewModel { FeedViewModel(get(), get()) }
+    viewModel { FeedViewModel(get(), get(), strings = get()) }
     viewModel { NotificationViewModel(get(), get()) }
     viewModel {
         SettingsViewModel(

@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.detail.song
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.items.ItemBatchFetcher
@@ -25,6 +27,7 @@ import kurozorakit.shared.Result
 class SongDetailViewModel(
     private val kurozoraKit: KurozoraKit,
     private val itemBatchFetcher: ItemBatchFetcher,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SongDetailState())
     val state: StateFlow<SongDetailState> = _state.asStateFlow()
@@ -57,7 +60,7 @@ class SongDetailViewModel(
             }
             if (sdkSong == null) {
                 _state.update {
-                    it.copy(isLoading = false, isLyricsLoading = false, errorMessage = "Song #$songId was not found.")
+                    it.copy(isLoading = false, isLyricsLoading = false, errorMessage = strings.get(R.string.error_song_not_found))
                 }
                 return@launch
             }

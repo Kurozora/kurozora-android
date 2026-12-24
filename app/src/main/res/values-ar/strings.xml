@@ -2480,4 +2480,55 @@
     <string name="settings_msg_reminders_calendar_empty">لم يُرجع الخادم أي بيانات لتقويم التذكيرات.</string>
     <string name="settings_msg_reminders_calendar_ready">تقويم التذكيرات جاهز للحفظ (.ics).</string>
     <string name="random_no_items">لا يوجد شيء متاح للاختيار حاليًا.</string>
+    <string name="error_character_not_found">تعذر العثور على هذه الشخصية.</string>
+    <string name="error_person_not_found">تعذر العثور على هذا الشخص.</string>
+    <string name="error_studio_not_found">تعذر العثور على هذا الاستوديو.</string>
+    <string name="error_song_not_found">تعذر العثور على هذه الأغنية.</string>
+    <string name="error_episode_not_found">تعذر العثور على هذه الحلقة.</string>
+    <string name="error_season_not_found">تعذر العثور على هذا الموسم.</string>
+    <string name="error_profile_not_found">تعذر العثور على هذا الملف الشخصي.</string>
+    <string name="error_feed_message_not_found">تعذر العثور على هذا المنشور.</string>
+    <string name="error_sign_in_to_post">سجّل الدخول للنشر في الموجز.</string>
+    <string name="error_sign_in_to_report">سجّل الدخول للإبلاغ عن منشور.</string>
+    <string name="error_sign_in_to_block">سجّل الدخول لحظر المستخدمين.</string>
+    <string name="error_sign_in_to_reply">سجّل الدخول للرد.</string>
+    <string name="error_sign_in_to_view_profile">سجّل الدخول لعرض ملفك الشخصي على Kurozora.</string>
+    <string name="error_invalid_user">تعذر التعرف على هذا المستخدم.</string>
+    <string name="error_invalid_totp_format">أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.</string>
+    <string name="error_invalid_recovery_format">أدخل رمز الاسترداد المكوّن من 20 حرفًا.</string>
+    <string name="library_sync_cancelled">تم إلغاء مزامنة المكتبة.</string>
+    <string name="offline_sync_library_failed">تعذرت مزامنة مكتبتك. ستتم إعادة المحاولة تلقائيًا.</string>
+    <string name="offline_sync_nothing_pending">تمت مزامنة كل التغييرات دون اتصال بالفعل.</string>
+    <plurals name="offline_sync_done">
+        <item quantity="zero">تمت مزامنة %1$d تغيير</item>
+        <item quantity="one">تمت مزامنة تغيير واحد (%1$d)</item>
+        <item quantity="two">تمت مزامنة تغييرين (%1$d)</item>
+        <item quantity="few">تمت مزامنة %1$d تغييرات</item>
+        <item quantity="many">تمت مزامنة %1$d تغييرًا</item>
+        <item quantity="other">تمت مزامنة %1$d تغيير</item>
+    </plurals>
+    <plurals name="offline_sync_library_done">
+        <item quantity="zero">تمت مزامنة المكتبة (%1$d تحديث)</item>
+        <item quantity="one">تمت مزامنة المكتبة (تحديث واحد: %1$d)</item>
+        <item quantity="two">تمت مزامنة المكتبة (تحديثان: %1$d)</item>
+        <item quantity="few">تمت مزامنة المكتبة (%1$d تحديثات)</item>
+        <item quantity="many">تمت مزامنة المكتبة (%1$d تحديثًا)</item>
+        <item quantity="other">تمت مزامنة المكتبة (%1$d تحديث)</item>
+    </plurals>
+    <plurals name="offline_sync_partial">
+        <item quantity="zero">تمت مزامنة %1$d · %2$d معلّق</item>
+        <item quantity="one">تمت مزامنة %1$d · %2$d معلّق</item>
+        <item quantity="two">تمت مزامنة %1$d · %2$d معلّقان</item>
+        <item quantity="few">تمت مزامنة %1$d · %2$d معلّقة</item>
+        <item quantity="many">تمت مزامنة %1$d · %2$d معلّقًا</item>
+        <item quantity="other">تمت مزامنة %1$d · %2$d معلّق</item>
+    </plurals>
+    <plurals name="offline_sync_failed">
+        <item quantity="zero">تعذرت مزامنة %1$d تغيير معلّق</item>
+        <item quantity="one">تعذرت مزامنة تغيير معلّق واحد (%1$d)</item>
+        <item quantity="two">تعذرت مزامنة تغييرين معلّقين (%1$d)</item>
+        <item quantity="few">تعذرت مزامنة %1$d تغييرات معلّقة</item>
+        <item quantity="many">تعذرت مزامنة %1$d تغييرًا معلّقًا</item>
+        <item quantity="other">تعذرت مزامنة %1$d تغيير معلّق</item>
+    </plurals>
 </resources>

@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.profile
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.actions.UserActionHandler
@@ -51,6 +53,7 @@ class ProfileViewModel(
     private val accountManager: AccountManager? = null,
     private val localSnapshotCache: LocalSnapshotCache? = null,
     private val offlineSyncCoordinator: OfflineSyncCoordinator? = null,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProfileState())
     val state: StateFlow<ProfileState> = _state.asStateFlow()
@@ -142,7 +145,7 @@ class ProfileViewModel(
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        errorMessage = "Sign in to view your Kurozora profile.",
+                        errorMessage = strings.get(R.string.error_sign_in_to_view_profile),
                     )
                 }
                 return@launch
@@ -177,7 +180,7 @@ class ProfileViewModel(
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        errorMessage = "User profile was not found.",
+                        errorMessage = strings.get(R.string.error_profile_not_found),
                     )
                 }
                 return@launch
@@ -892,7 +895,7 @@ class ProfileViewModel(
         reason: ReportReason,
         details: String?,
     ): String? {
-        if (!hasSession()) return "Please sign in to report a feed message."
+        if (!hasSession()) return strings.get(R.string.error_sign_in_to_report)
         return when (
             val res = kurozoraKit.feed().reportFeedMessage(
                 messageId = messageId,

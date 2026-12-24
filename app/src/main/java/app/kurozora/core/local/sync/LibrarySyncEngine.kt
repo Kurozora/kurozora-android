@@ -1,5 +1,7 @@
 package app.kurozora.core.local.sync
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import app.kurozora.core.local.db.LocalDatabaseGateway
 import app.kurozora.core.local.db.LocalEpisodeSnapshotEntity
 import app.kurozora.core.local.db.LocalLibraryEntryEntity
@@ -53,6 +55,7 @@ class LibrarySyncEngine(
     private val activeAccountIdProvider: () -> String? = { null },
     private val clockMs: () -> Long = { System.currentTimeMillis() },
     private val pageLimit: Int = DEFAULT_PAGE_LIMIT,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) {
     private val _progress = MutableStateFlow(LibrarySyncProgressSnapshot())
     val progress: StateFlow<LibrarySyncProgressSnapshot> = _progress.asStateFlow()
@@ -89,7 +92,7 @@ class LibrarySyncEngine(
         val cancelledResult = LibrarySyncResult(
             succeeded = false,
             accountId = accountId,
-            errorMessage = "Sync cancelled",
+            errorMessage = strings.get(R.string.library_sync_cancelled),
         )
         waitersToComplete.forEach { it.complete(cancelledResult) }
         _progress.update { snap ->
@@ -177,7 +180,7 @@ class LibrarySyncEngine(
                 val resolvedResult = lastResult ?: LibrarySyncResult(
                     succeeded = false,
                     accountId = accountId,
-                    errorMessage = "Sync cancelled",
+                    errorMessage = strings.get(R.string.library_sync_cancelled),
                 )
                 waitersToComplete.forEach { it.complete(resolvedResult) }
                 _progress.update { snap ->

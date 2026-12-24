@@ -583,7 +583,7 @@ class PhaseE4OfflineFirstAndSyncTest {
             settingsVm.syncOfflineQueueNow()
             awaitUntil {
                 settingsVm.state.value.pendingOfflineActionsCount == 0 &&
-                    settingsVm.state.value.statusBannerMessage?.contains("Synced", ignoreCase = true) == true
+                    settingsVm.state.value.statusBannerMessage?.startsWith("@plurals/${app.kurozora.ui.R.plurals.offline_sync_done}[") == true
             }
             assertFalse(settingsVm.state.value.statusBannerIsError)
         } finally {

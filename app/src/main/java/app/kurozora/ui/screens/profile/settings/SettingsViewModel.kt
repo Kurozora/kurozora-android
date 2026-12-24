@@ -1395,14 +1395,14 @@ class SettingsViewModel(
                 it.copy(
                     pendingOfflineActionsCount = remaining,
                     statusBannerMessage = when {
-                        remaining == 0 && synced > 0 -> "Synced $synced offline action(s)."
+                        remaining == 0 && synced > 0 -> strings.quantity(R.plurals.offline_sync_done, synced, synced)
                         remaining == 0 && libResult != null && libResult.succeeded ->
-                            "Synced library (${libResult.syncedEntries} update(s))."
-                        synced > 0 -> "Synced $synced action(s) · $remaining still pending."
-                        remaining > 0 -> "Could not sync $remaining pending action(s). Will retry automatically."
+                            strings.quantity(R.plurals.offline_sync_library_done, libResult.syncedEntries, libResult.syncedEntries)
+                        synced > 0 -> strings.quantity(R.plurals.offline_sync_partial, remaining, synced, remaining)
+                        remaining > 0 -> strings.quantity(R.plurals.offline_sync_failed, remaining, remaining)
                         libResult != null && !libResult.succeeded ->
-                            libResult.errorMessage ?: "Could not sync library. Will retry automatically."
-                        else -> "All offline actions are already synced."
+                            libResult.errorMessage ?: strings.get(R.string.offline_sync_library_failed)
+                        else -> strings.get(R.string.offline_sync_nothing_pending)
                     },
                     statusBannerIsError = (remaining > 0 && synced == 0) ||
                         (libResult != null && !libResult.succeeded && synced == 0),

@@ -64,20 +64,7 @@ class HardcodedUiStringsTest {
      * Known English messages that still have to move to resources. This list may only shrink:
      * remove an entry once its text is localized.
      */
-    private val knownDebt = setOf(
-        "core/local/sync/LibrarySyncEngine.kt" to "Sync cancelled",
-        "ui/screens/auth/AuthViewModel.kt" to "Please enter a valid 20-character recovery code.",
-        "ui/screens/auth/AuthViewModel.kt" to "Please enter a valid 6-digit authenticator code.",
-        "ui/screens/detail/character/CharacterDetailViewModel.kt" to "Character #\$characterId was not found.",
-        "ui/screens/detail/episode/EpisodeDetailViewModel.kt" to "Episode #\$episodeId was not found.",
-        "ui/screens/detail/person/PersonDetailViewModel.kt" to "Person #\$personId was not found.",
-        "ui/screens/detail/season/SeasonDetailViewModel.kt" to "Season #\$seasonId was not found.",
-        "ui/screens/detail/song/SongDetailViewModel.kt" to "Song #\$songId was not found.",
-        "ui/screens/detail/studio/StudioDetailViewModel.kt" to "Studio #\$studioId was not found.",
-        "ui/screens/feed/FeedViewModel.kt" to "Please sign in to post to the feed.",
-        "ui/screens/profile/ProfileViewModel.kt" to "Sign in to view your Kurozora profile.",
-        "ui/screens/profile/ProfileViewModel.kt" to "User profile was not found.",
-    )
+    private val knownDebt = emptySet<Pair<String, String>>()
 
     /** Detail info-card keys are stable English ids that `localizedDetailInfoTitle` translates at render time. */
     private val detailInfoKeys = detailInfoLabelRes.keys

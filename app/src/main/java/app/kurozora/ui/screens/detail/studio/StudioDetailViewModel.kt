@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.detail.studio
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.items.ItemBatchFetcher
@@ -26,6 +28,7 @@ import kurozorakit.shared.Result
 class StudioDetailViewModel(
     private val kurozoraKit: KurozoraKit,
     private val itemBatchFetcher: ItemBatchFetcher,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val _state = MutableStateFlow(StudioDetailState())
     val state: StateFlow<StudioDetailState> = _state.asStateFlow()
@@ -56,7 +59,7 @@ class StudioDetailViewModel(
                 }
             }
             if (sdkStudio == null) {
-                _state.update { it.copy(isLoading = false, errorMessage = "Studio #$studioId was not found.") }
+                _state.update { it.copy(isLoading = false, errorMessage = strings.get(R.string.error_studio_not_found)) }
                 return@launch
             }
 

@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.detail.person
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import kurozorakit.data.models.episode.Episode
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +29,7 @@ import kurozorakit.shared.Result
 class PersonDetailViewModel(
     private val kurozoraKit: KurozoraKit,
     private val itemBatchFetcher: ItemBatchFetcher,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val _state = MutableStateFlow(PersonDetailState())
     val state: StateFlow<PersonDetailState> = _state.asStateFlow()
@@ -54,7 +57,7 @@ class PersonDetailViewModel(
                 }
             }
             if (sdkPerson == null) {
-                _state.update { it.copy(isLoading = false, errorMessage = "Person #$personId was not found.") }
+                _state.update { it.copy(isLoading = false, errorMessage = strings.get(R.string.error_person_not_found)) }
                 return@launch
             }
 

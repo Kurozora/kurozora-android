@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.feed
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.settings.AccountManager
@@ -36,6 +38,7 @@ import kurozorakit.shared.isAccountTimedOut
 class FeedViewModel(
     private val kurozoraKit: KurozoraKit,
     private val accountManager: AccountManager? = null,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val _state = MutableStateFlow(FeedState())
     val state: StateFlow<FeedState> = _state.asStateFlow()
@@ -295,7 +298,7 @@ class FeedViewModel(
         if (text.isEmpty() || comp.isPosting) return
         if (!hasSession()) {
             _state.update {
-                it.copy(composer = it.composer.copy(errorMessage = "Please sign in to post to the feed."))
+                it.copy(composer = it.composer.copy(errorMessage = strings.get(R.string.error_sign_in_to_post)))
             }
             return
         }
@@ -592,7 +595,7 @@ class FeedViewModel(
     }
 
     suspend fun submitReport(messageId: String, reason: String, details: String): String? {
-        if (!hasSession()) return "Please sign in to report a feed message."
+        if (!hasSession()) return strings.get(R.string.error_sign_in_to_report)
         return when (
             val res = kurozoraKit.feed().reportFeedMessage(
                 messageId = messageId,
@@ -621,8 +624,8 @@ class FeedViewModel(
 
     suspend fun blockUser(userId: String, username: String): String? {
         val cleanId = userId.trim()
-        if (cleanId.isBlank()) return "Invalid user ID."
-        if (!hasSession()) return "Please sign in to block users."
+        if (cleanId.isBlank()) return strings.get(R.string.error_invalid_user)
+        if (!hasSession()) return strings.get(R.string.error_sign_in_to_block)
         return when (val res = kurozoraKit.auth().updateBlockStatus(cleanId)) {
             is Result.Success -> {
                 _state.update { cur ->
@@ -680,7 +683,7 @@ class FeedViewModel(
                     if (message != null) {
                         openRepliesSheet(message)
                     } else {
-                        _state.update { it.copy(actionError = "Feed message was not found.") }
+                        _state.update { it.copy(actionError = strings.get(R.string.error_feed_message_not_found)) }
                     }
                 }
                 is Result.Error -> {
@@ -795,7 +798,7 @@ class FeedViewModel(
         val text = _state.value.replyDraft.trim()
         if (text.isEmpty() || _state.value.isPostingReply) return
         if (!hasSession()) {
-            _state.update { it.copy(replyError = "Please sign in to reply.") }
+            _state.update { it.copy(replyError = strings.get(R.string.error_sign_in_to_reply)) }
             return
         }
 

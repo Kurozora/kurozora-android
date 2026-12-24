@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.detail.character
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import kurozorakit.data.models.episode.Episode
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +29,7 @@ import kurozorakit.shared.Result
 class CharacterDetailViewModel(
     private val kurozoraKit: KurozoraKit,
     private val itemBatchFetcher: ItemBatchFetcher,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CharacterDetailState())
     val state: StateFlow<CharacterDetailState> = _state.asStateFlow()
@@ -54,7 +57,7 @@ class CharacterDetailViewModel(
                 }
             }
             if (sdkChar == null) {
-                _state.update { it.copy(isLoading = false, errorMessage = "Character #$characterId was not found.") }
+                _state.update { it.copy(isLoading = false, errorMessage = strings.get(R.string.error_character_not_found)) }
                 return@launch
             }
 

@@ -2400,4 +2400,39 @@
     <string name="settings_msg_reminders_calendar_empty">Sunucu hatırlatıcı takvimi verisi döndürmedi.</string>
     <string name="settings_msg_reminders_calendar_ready">Hatırlatıcı takvimi kaydedilmeye hazır (.ics).</string>
     <string name="random_no_items">Şu anda seçilebilecek bir şey yok.</string>
+    <string name="error_character_not_found">Bu karakter bulunamadı.</string>
+    <string name="error_person_not_found">Bu kişi bulunamadı.</string>
+    <string name="error_studio_not_found">Bu stüdyo bulunamadı.</string>
+    <string name="error_song_not_found">Bu şarkı bulunamadı.</string>
+    <string name="error_episode_not_found">Bu bölüm bulunamadı.</string>
+    <string name="error_season_not_found">Bu sezon bulunamadı.</string>
+    <string name="error_profile_not_found">Bu profil bulunamadı.</string>
+    <string name="error_feed_message_not_found">Bu gönderi bulunamadı.</string>
+    <string name="error_sign_in_to_post">Akışta paylaşım yapmak için giriş yap.</string>
+    <string name="error_sign_in_to_report">Bir gönderiyi bildirmek için giriş yap.</string>
+    <string name="error_sign_in_to_block">Kullanıcıları engellemek için giriş yap.</string>
+    <string name="error_sign_in_to_reply">Yanıt vermek için giriş yap.</string>
+    <string name="error_sign_in_to_view_profile">Kurozora profilini görmek için giriş yap.</string>
+    <string name="error_invalid_user">Bu kullanıcı tanımlanamadı.</string>
+    <string name="error_invalid_totp_format">Doğrulama uygulamandaki 6 haneli kodu gir.</string>
+    <string name="error_invalid_recovery_format">20 karakterlik kurtarma kodunu gir.</string>
+    <string name="library_sync_cancelled">Kütüphane eşitlemesi iptal edildi.</string>
+    <string name="offline_sync_library_failed">Kütüphane eşitlenemedi. Otomatik olarak yeniden denenecek.</string>
+    <string name="offline_sync_nothing_pending">Tüm çevrimdışı değişiklikler zaten eşitlendi.</string>
+    <plurals name="offline_sync_done">
+        <item quantity="one">%1$d çevrimdışı değişiklik eşitlendi.</item>
+        <item quantity="other">%1$d çevrimdışı değişiklik eşitlendi.</item>
+    </plurals>
+    <plurals name="offline_sync_library_done">
+        <item quantity="one">Kütüphane eşitlendi (%1$d güncelleme).</item>
+        <item quantity="other">Kütüphane eşitlendi (%1$d güncelleme).</item>
+    </plurals>
+    <plurals name="offline_sync_partial">
+        <item quantity="one">%1$d değişiklik eşitlendi · %2$d beklemede.</item>
+        <item quantity="other">%1$d değişiklik eşitlendi · %2$d beklemede.</item>
+    </plurals>
+    <plurals name="offline_sync_failed">
+        <item quantity="one">Bekleyen %1$d değişiklik eşitlenemedi. Otomatik olarak yeniden denenecek.</item>
+        <item quantity="other">Bekleyen %1$d değişiklik eşitlenemedi. Otomatik olarak yeniden denenecek.</item>
+    </plurals>
 </resources>

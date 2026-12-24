@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.detail.episode
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.actions.UserActionHandler
@@ -30,6 +32,7 @@ class EpisodeDetailViewModel(
     private val kurozoraKit: KurozoraKit,
     private val itemBatchFetcher: ItemBatchFetcher,
     private val userActionHandler: UserActionHandler? = null,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EpisodeDetailState())
     val state: StateFlow<EpisodeDetailState> = _state.asStateFlow()
@@ -60,7 +63,7 @@ class EpisodeDetailViewModel(
                 }
             }
             if (sdkEp == null) {
-                _state.update { it.copy(isLoading = false, errorMessage = "Episode #$episodeId was not found.") }
+                _state.update { it.copy(isLoading = false, errorMessage = strings.get(R.string.error_episode_not_found)) }
                 return@launch
             }
 

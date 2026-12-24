@@ -204,7 +204,7 @@ class AuthViewModel(
                         val active = current.twoFactorChallenge ?: return@update current
                         current.copy(
                             twoFactorChallenge = active.copy(
-                                errorMessage = "Please enter a valid 6-digit authenticator code.",
+                                errorMessage = strings.get(R.string.error_invalid_totp_format),
                                 errorType = TwoFactorErrorType.INVALID_TOTP_FORMAT,
                             ),
                         )
@@ -218,7 +218,7 @@ class AuthViewModel(
                         val active = current.twoFactorChallenge ?: return@update current
                         current.copy(
                             twoFactorChallenge = active.copy(
-                                errorMessage = "Please enter a valid 20-character recovery code.",
+                                errorMessage = strings.get(R.string.error_invalid_recovery_format),
                                 errorType = TwoFactorErrorType.INVALID_RECOVERY_FORMAT,
                             ),
                         )

@@ -2401,4 +2401,39 @@
     <string name="settings_msg_reminders_calendar_empty">The server returned no reminders calendar data.</string>
     <string name="settings_msg_reminders_calendar_ready">Reminders calendar ready to save (.ics).</string>
     <string name="random_no_items">Nothing is available to pick right now.</string>
+    <string name="error_character_not_found">This character could not be found.</string>
+    <string name="error_person_not_found">This person could not be found.</string>
+    <string name="error_studio_not_found">This studio could not be found.</string>
+    <string name="error_song_not_found">This song could not be found.</string>
+    <string name="error_episode_not_found">This episode could not be found.</string>
+    <string name="error_season_not_found">This season could not be found.</string>
+    <string name="error_profile_not_found">This profile could not be found.</string>
+    <string name="error_feed_message_not_found">This post could not be found.</string>
+    <string name="error_sign_in_to_post">Sign in to post to the feed.</string>
+    <string name="error_sign_in_to_report">Sign in to report a post.</string>
+    <string name="error_sign_in_to_block">Sign in to block users.</string>
+    <string name="error_sign_in_to_reply">Sign in to reply.</string>
+    <string name="error_sign_in_to_view_profile">Sign in to view your Kurozora profile.</string>
+    <string name="error_invalid_user">This user could not be identified.</string>
+    <string name="error_invalid_totp_format">Enter the 6-digit code from your authenticator app.</string>
+    <string name="error_invalid_recovery_format">Enter your 20-character recovery code.</string>
+    <string name="library_sync_cancelled">Library sync was cancelled.</string>
+    <string name="offline_sync_library_failed">Could not sync your library. It will retry automatically.</string>
+    <string name="offline_sync_nothing_pending">All offline changes are already synced.</string>
+    <plurals name="offline_sync_done">
+        <item quantity="one">Synced %1$d offline change.</item>
+        <item quantity="other">Synced %1$d offline changes.</item>
+    </plurals>
+    <plurals name="offline_sync_library_done">
+        <item quantity="one">Synced your library (%1$d update).</item>
+        <item quantity="other">Synced your library (%1$d updates).</item>
+    </plurals>
+    <plurals name="offline_sync_partial">
+        <item quantity="one">Synced %1$d changes · %2$d still pending.</item>
+        <item quantity="other">Synced %1$d changes · %2$d still pending.</item>
+    </plurals>
+    <plurals name="offline_sync_failed">
+        <item quantity="one">Could not sync %1$d pending change. It will retry automatically.</item>
+        <item quantity="other">Could not sync %1$d pending changes. They will retry automatically.</item>
+    </plurals>
 </resources>

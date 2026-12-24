@@ -1,5 +1,7 @@
 package app.kurozora.ui.screens.detail.season
 
+import app.kurozora.ui.R
+import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.actions.UserActionHandler
@@ -33,6 +35,7 @@ class SeasonDetailViewModel(
     private val itemBatchFetcher: ItemBatchFetcher,
     private val settingsManager: SettingsManager? = null,
     private val userActionHandler: UserActionHandler? = null,
+    private val strings: AppStrings = AppStrings.ResourceIds,
 ) : ViewModel() {
     private val initialHideFillers = settingsManager?.isHideFillersByDefault() ?: false
     private val _state = MutableStateFlow(
@@ -118,7 +121,7 @@ class SeasonDetailViewModel(
             }
             if (sdkSeason == null) {
                 _state.update {
-                    it.copy(isLoading = false, errorMessage = "Season #$seasonId was not found.")
+                    it.copy(isLoading = false, errorMessage = strings.get(R.string.error_season_not_found))
                 }
                 return@launch
             }
