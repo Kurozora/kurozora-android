@@ -381,6 +381,7 @@ val appModule = module {
         )
     }
     viewModel { SearchViewModel(get(), get(), get(), settingsManager = get()) }
+    viewModel { app.kurozora.ui.screens.subscription.PurchaseStoreViewModel(get()) }
     viewModel {
         ScheduleViewModel(
             kurozoraKit = get(),

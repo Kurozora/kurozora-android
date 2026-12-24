@@ -71,13 +71,9 @@ class PhaseW4TipJarTest {
             "R.string.tip_tier_extraterrestrial_desc",
             "R.string.tip_tier_eternal_title",
             "R.string.tip_tier_eternal_desc",
-            "$0.99",
-            "$2.99",
-            "$4.99",
-            "$9.99",
-            "$19.99",
-            "$49.99",
-            "$99.99",
+            "priceOf(TipTier.WOLF)",
+            "priceOf(TipTier.ETERNAL)",
+            "PurchaseStoreViewModel",
             "🐺",
             "🐯",
             "👺",
@@ -88,13 +84,15 @@ class PhaseW4TipJarTest {
         ).forEach { token ->
             assertTrue("Missing tip tier token '$token' in TipJarScreen.kt", source.contains(token))
         }
+        // Prices come from Google Play in the user's currency; Startup Chimes is iOS-only (plan §11/6).
+        assertFalse("Hard-coded dollar prices must not return", Regex("""\$\d""").containsMatchIn(source))
+        assertFalse("Startup Chimes does not exist on Android", source.contains("chimes"))
 
         // Section 3: All 7 official Pro showcase cards & remote artworks
         listOf(
             "R.string.tip_jar_pro_features_title",
             "R.string.tip_jar_pro_features_subtitle",
             "R.string.plus_feat_icons_title",
-            "R.string.plus_feat_chimes_title",
             "R.string.plus_feat_gif_title",
             "R.string.plus_feat_username_title",
             "R.string.tip_jar_feat_chars_title",
@@ -102,7 +100,6 @@ class PhaseW4TipJarTest {
             "R.string.tip_jar_feat_pro_badge_title",
             "R.string.tip_jar_feat_pro_badge_desc",
             "R.string.plus_feat_support_title",
-            "chimes.jpg",
             "gifs.png",
             "username.jpg",
             "character_count_500.jpg",
@@ -122,10 +119,11 @@ class PhaseW4TipJarTest {
             "/legal/terms-of-use",
             "/legal/privacy-policy",
             "/sign-in",
-            "https://kurozora.app/tip-jar",
+            "syncPurchases()",
         ).forEach { token ->
             assertTrue("Missing footer/legal token '$token' in TipJarScreen.kt", source.contains(token))
         }
+        assertFalse("Tips must not be sent to the website", source.contains("\"https://kurozora.app/tip-jar\""))
     }
 
     @Test

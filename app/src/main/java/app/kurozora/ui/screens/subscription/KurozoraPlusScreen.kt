@@ -42,7 +42,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.alpha
+import app.kurozora.core.billing.BillingError
+import app.kurozora.core.billing.PlusPlan
+import app.kurozora.core.billing.PurchaseFlowState
+import app.kurozora.core.billing.messageRes
 import app.kurozora.core.util.ExternalLinkUtils
+import app.kurozora.core.util.currentAppLocale
+import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
 import app.kurozora.ui.components.KurozoraGlobalFooter
 import app.kurozora.ui.components.rememberKurozoraHaptics
@@ -50,14 +60,13 @@ import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
 
-private const val KUROZORA_PLUS_URL = "https://kurozora.app/kurozora-plus"
-
 private data class PlusSubscriptionTierRowData(
     val title: String,
     val subtitle: String,
     val pricePill: String,
     @param:DrawableRes val artworkRes: Int,
     val isBestValue: Boolean = false,
+    val enabled: Boolean = true,
 )
 
 private enum class PlusShowcaseKind {
@@ -65,7 +74,6 @@ private enum class PlusShowcaseKind {
     CALENDAR,
     DYNAMIC_THEMES,
     APP_ICONS,
-    STARTUP_CHIMES,
     GET_ANIMATED,
     CHANGE_IDENTITY,
     CHARACTER_LIMIT,
@@ -107,10 +115,11 @@ internal fun kurozoraPlusGridColumns(maxWidthDp: Float): Int = when {
 /**
  * Faithful Kurozora+ screen (`/kurozora-plus`) matching `https://kurozora.app/kurozora-plus`:
  * 1. Centered Hero Header with static `R.drawable.kurozora_logo`, `KUROZORA+` pill, title & description.
- * 2. 3 official horizontal subscription tier rows (`1 Month`, `6 Months`, `12 Months`).
+ * 2. Purchase status card and 3 subscription rows (`1 Month`, `6 Months`, `12 Months`) priced by Google Play
+ *    through [PurchaseStoreViewModel]; purchases are verified by the backend (docs/play-billing-plan.md).
  * 3. Responsive 10-card visual showcase grid (`BoxWithConstraints`: 1 / 2 / 3 columns) with native
  *    Compose showcases + verified official Kurozora+ imagery.
- * 4. Restore Purchase button, localized auto-renewal disclosure, inline Terms/Privacy routes, and footer.
+ * 4. Sync Purchases button, localized auto-renewal disclosure, inline Terms/Privacy routes, and footer.
  */
 @Composable
 fun KurozoraPlusScreen(
@@ -120,36 +129,61 @@ fun KurozoraPlusScreen(
     val colors = LocalKurozoraColors.current
     val haptics = rememberKurozoraHaptics()
 
-    fun openPlusSubscription() {
+    val viewModel: PurchaseStoreViewModel = kurozoraViewModel()
+    val billing by viewModel.state.collectAsState()
+    val syncResult by viewModel.syncResult.collectAsState()
+    val locale = currentAppLocale()
+    LaunchedEffect(viewModel) { viewModel.loadCatalog() }
+
+    val status = plusPurchaseStatus(billing, appState.isAuthenticated, appState.isCurrentUserSubscribed)
+    val isBusy = billing.purchase is PurchaseFlowState.InProgress || billing.purchase is PurchaseFlowState.Verifying
+    val canBuy = status == PlusPurchaseStatus.CAN_BUY && !isBusy
+
+    fun buy(pricing: PlusPlanPricing) {
         haptics.confirm()
-        if (!appState.isAuthenticated) {
-            appState.navigate("/sign-in")
-        } else if (!ExternalLinkUtils.openExternalUrl(context, KUROZORA_PLUS_URL)) {
-            appState.presentAlert("Kurozora+", KUROZORA_PLUS_URL)
+        when {
+            status == PlusPurchaseStatus.SIGN_IN_REQUIRED -> appState.navigate("/sign-in")
+            canBuy && pricing.offer != null -> viewModel.buy(context.findActivity(), pricing.offer)
         }
     }
 
+    fun syncPurchases() {
+        haptics.confirm()
+        if (!appState.isAuthenticated) appState.navigate("/sign-in") else viewModel.syncPurchases()
+    }
+
+    @Composable
+    fun tierRow(plan: PlusPlan, label: Int, perPeriod: Int, renews: Int, artworkRes: Int): Pair<PlusPlanPricing, PlusSubscriptionTierRowData> {
+        val pricing = plusPlanPricing(billing.catalog, plan, locale)
+        val subtitle = listOfNotNull(
+            pricing.freeTrial?.let { freeTrialText(it) },
+            pricing.monthlyPrice?.let { monthly ->
+                pricing.savingsPercent?.let { stringResource(R.string.plus_monthly_savings_fmt, monthly, it) }
+            },
+        ).ifEmpty { listOf(stringResource(renews)) }.joinToString(" · ")
+        val pill = when {
+            pricing.price != null -> stringResource(perPeriod, pricing.price)
+            billing.isCatalogLoading || billing.catalog == null && billing.catalogError == null && status != PlusPurchaseStatus.UNAVAILABLE -> "…"
+            else -> stringResource(R.string.purchase_price_unavailable)
+        }
+        return pricing to PlusSubscriptionTierRowData(
+            title = stringResource(R.string.plus_tier_title_fmt, stringResource(label)),
+            subtitle = subtitle,
+            pricePill = pill,
+            artworkRes = artworkRes,
+            isBestValue = plan == PlusPlan.YEARLY,
+            enabled = (canBuy && pricing.offer != null) || status == PlusPurchaseStatus.SIGN_IN_REQUIRED,
+        )
+    }
+
     val tierRows = listOf(
-        PlusSubscriptionTierRowData(
-            title = stringResource(R.string.plus_tier_title_fmt, stringResource(R.string.plus_plan_1m)),
-            subtitle = stringResource(R.string.plus_badge_1m),
-            pricePill = "$3.99/1m",
-            artworkRes = R.drawable.iap_one_month,
-        ),
-        PlusSubscriptionTierRowData(
-            title = stringResource(R.string.plus_tier_title_fmt, stringResource(R.string.plus_plan_6m)),
-            subtitle = stringResource(R.string.plus_badge_6m),
-            pricePill = "$10.99/6m",
-            artworkRes = R.drawable.iap_six_months,
-        ),
-        PlusSubscriptionTierRowData(
-            title = stringResource(R.string.plus_tier_title_fmt, stringResource(R.string.plus_plan_12m)),
-            subtitle = stringResource(R.string.plus_badge_12m),
-            pricePill = "$17.99/1y",
-            artworkRes = R.drawable.iap_twelve_months,
-            isBestValue = true,
-        ),
+        tierRow(PlusPlan.MONTHLY, R.string.plus_plan_1m, R.string.plus_price_monthly_fmt, R.string.plus_renews_monthly, R.drawable.iap_one_month),
+        tierRow(PlusPlan.SIX_MONTHS, R.string.plus_plan_6m, R.string.plus_price_six_months_fmt, R.string.plus_renews_six_months, R.drawable.iap_six_months),
+        tierRow(PlusPlan.YEARLY, R.string.plus_plan_12m, R.string.plus_price_yearly_fmt, R.string.plus_renews_yearly, R.drawable.iap_twelve_months),
     )
+
+    PurchaseResultDialog(billing.purchase, onDismiss = viewModel::dismissPurchaseResult)
+    syncResult?.let { SyncResultDialog(it, onDismiss = viewModel::dismissSyncResult) }
 
     val showcaseFeatures = listOf(
         PlusFeatureShowcaseItem(
@@ -173,12 +207,6 @@ fun KurozoraPlusScreen(
             kind = PlusShowcaseKind.APP_ICONS,
             title = stringResource(R.string.plus_feat_icons_title),
             description = stringResource(R.string.plus_feat_icons_desc),
-        ),
-        PlusFeatureShowcaseItem(
-            kind = PlusShowcaseKind.STARTUP_CHIMES,
-            title = stringResource(R.string.plus_feat_chimes_title),
-            description = stringResource(R.string.plus_feat_chimes_desc),
-            artworkUrl = "$IAP_IMAGE_BASE/chimes.jpg",
         ),
         PlusFeatureShowcaseItem(
             kind = PlusShowcaseKind.GET_ANIMATED,
@@ -271,17 +299,28 @@ fun KurozoraPlusScreen(
                 )
             }
 
-            // Section 2 — 3 Official Subscription Tier Rows
+            // Section 2 — Purchase status and the 3 subscription rows priced by Google Play
+            PlusStatusSection(
+                status = status,
+                catalogError = billing.catalogError,
+                onRetry = { viewModel.loadCatalog() },
+                onManage = {
+                    haptics.tap()
+                    val url = playSubscriptionsUrl(context.packageName)
+                    if (!ExternalLinkUtils.openExternalUrl(context, url)) appState.presentAlert("Google Play", url)
+                },
+                onSignIn = { appState.navigate("/sign-in") },
+            )
             Column(
                 modifier = Modifier
                     .widthIn(max = 760.dp)
                     .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                tierRows.forEach { tier ->
+                tierRows.forEach { (pricing, tier) ->
                     PlusSubscriptionTierRow(
                         tier = tier,
-                        onClick = { openPlusSubscription() },
+                        onClick = { buy(pricing) },
                     )
                 }
             }
@@ -323,7 +362,7 @@ fun KurozoraPlusScreen(
                 termsLabel = stringResource(R.string.settings_about_terms_of_use),
                 andLabel = stringResource(R.string.plus_legal_and),
                 privacyLabel = stringResource(R.string.settings_about_privacy_policy),
-                onRestoreClick = { openPlusSubscription() },
+                onRestoreClick = { syncPurchases() },
                 onTermsClick = {
                     haptics.tap()
                     appState.navigate("/legal/terms-of-use")
@@ -344,6 +383,50 @@ fun KurozoraPlusScreen(
             },
         )
         Spacer(modifier = Modifier.height(80.dp))
+    }
+}
+
+@Composable
+private fun PlusStatusSection(
+    status: PlusPurchaseStatus,
+    catalogError: BillingError?,
+    onRetry: () -> Unit,
+    onManage: () -> Unit,
+    onSignIn: () -> Unit,
+) {
+    when (status) {
+        PlusPurchaseStatus.ACTIVE_ON_PLAY -> PurchaseStatusCard(
+            title = stringResource(R.string.plus_status_active_title),
+            message = stringResource(R.string.plus_status_active_play_message),
+            actionLabel = stringResource(R.string.plus_manage_in_play),
+            onAction = onManage,
+        )
+        PlusPurchaseStatus.ACTIVE_ELSEWHERE -> PurchaseStatusCard(
+            title = stringResource(R.string.plus_status_active_title),
+            message = stringResource(R.string.plus_status_active_elsewhere_message),
+        )
+        PlusPurchaseStatus.UNAVAILABLE -> PurchaseStatusCard(
+            title = null,
+            message = stringResource(R.string.billing_error_unavailable),
+        )
+        PlusPurchaseStatus.SIGN_IN_REQUIRED -> PurchaseStatusCard(
+            title = null,
+            message = stringResource(R.string.purchase_sign_in_message),
+            actionLabel = stringResource(R.string.nav_sign_in),
+            onAction = onSignIn,
+        )
+        PlusPurchaseStatus.OWNED_BY_OTHER_ACCOUNT -> PurchaseStatusCard(
+            title = null,
+            message = stringResource(R.string.plus_status_other_account_message),
+        )
+        PlusPurchaseStatus.CAN_BUY -> if (catalogError != null) {
+            PurchaseStatusCard(
+                title = null,
+                message = stringResource(catalogError.messageRes()),
+                actionLabel = stringResource(R.string.action_retry),
+                onAction = onRetry,
+            )
+        }
     }
 }
 
@@ -376,10 +459,11 @@ private fun PlusSubscriptionTierRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .alpha(if (tier.enabled) 1f else 0.55f)
             .clip(rowShape)
             .background(rowBackground)
             .border(1.dp, borderColor, rowShape)
-            .clickable { onClick() }
+            .clickable(enabled = tier.enabled) { onClick() }
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -423,7 +507,7 @@ private fun PlusSubscriptionTierRow(
             modifier = Modifier
                 .clip(KurozoraDimens.ShapeFull)
                 .background(colors.tint)
-                .clickable { onClick() }
+                .clickable(enabled = tier.enabled) { onClick() }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -460,7 +544,6 @@ private fun PlusFeatureShowcaseCard(
                     when (feature.kind) {
                         PlusShowcaseKind.UNIFIED_LINKING -> UnifiedLinkingFallbackPreview()
                         PlusShowcaseKind.CALENDAR -> CalendarFallbackPreview()
-                        PlusShowcaseKind.STARTUP_CHIMES -> StartupChimesFallbackPreview()
                         PlusShowcaseKind.GET_ANIMATED -> GetAnimatedFallbackPreview()
                         PlusShowcaseKind.CHANGE_IDENTITY -> ChangeIdentityFallbackPreview()
                         PlusShowcaseKind.CHARACTER_LIMIT -> CharacterLimitFallbackPreview(maxChars = 1000, sampleCount = 449)

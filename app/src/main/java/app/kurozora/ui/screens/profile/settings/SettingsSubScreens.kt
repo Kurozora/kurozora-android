@@ -2403,7 +2403,9 @@ private fun ExtrasSettingsSubScreen(
                 Preference.PreferenceItem.TextPreference(
                     key = SettingsPrefKeys.EXTRAS_KUROZORA_PLUS,
                     title = stringResource(R.string.settings_kurozora_plus),
-                    subtitle = stringResource(R.string.settings_plus_row_subtitle),
+                    subtitle = stringResource(
+                        if (appState.isCurrentUserSubscribed) R.string.settings_plus_row_active else R.string.settings_plus_row_subtitle,
+                    ),
                     icon = Icons.Outlined.AutoAwesome,
                     onClick = { appState.navigate("/kurozora-plus") },
                 ),

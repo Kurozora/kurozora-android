@@ -860,9 +860,6 @@
     <string name="plus_plan_1m">شهر واحد</string>
     <string name="plus_plan_6m">6 أشهر</string>
     <string name="plus_plan_12m">12 شهراً</string>
-    <string name="plus_badge_1m">يشمل تجربة مجانية لمدة أسبوع!</string>
-    <string name="plus_badge_6m">تجربة مجانية لأسبوعين · $1.83/شهرياً · وفّر 54%</string>
-    <string name="plus_badge_12m">تجربة مجانية لشهر · $1.50/شهرياً · وفّر 62%</string>
     <string name="tip_jar_title">صندوق إكرامية Kurozora</string>
     <string name="tip_jar_desc">يبني Kurozora فريق صغير مستقل! كل إكرامية تساعد على استمرار الخوادم دون إعلانات وبخصوصية تامة. أي مبلغ يفتح أيضاً Kurozora Pro 🚀</string>
     <string name="tip_jar_btn">تقديم %1$s</string>
@@ -1065,7 +1062,7 @@
     <string name="tip_jar_feat_chars_desc">لديك المزيد لتقوله؟ عبّر عن نفسك بحرية مع حد 500 حرف لرسائل الموجز الخاصة بك.</string>
     <string name="tip_jar_feat_pro_badge_title">افتح شارة Pro</string>
     <string name="tip_jar_feat_pro_badge_desc">ارتقِ بمكانتك في مجتمع Kurozora مع شارة Pro المميزة بجانب اسم المستخدم الخاص بك وأظهر دعمك لـ Kurozora.</string>
-    <string name="tip_jar_legal_disclaimer">الإكراميات مساهمات اختيارية لمرة واحدة ولا تتجدد تلقائياً. أي مبلغ يفتح Kurozora Pro في حسابك. تتم معالجة عمليات الشراء بأمان عبر Kurozora.</string>
+    <string name="tip_jar_legal_disclaimer">الإكراميات مساهمات اختيارية لمرة واحدة ولا تتجدد تلقائياً. أي إكرامية تفتح Kurozora Pro في حسابك. يتم تحصيل المبلغ من حسابك في Google Play.</string>
     <string name="settings_tip_jar_subtitle">ادعم Kurozora بمساهمة لمرة واحدة</string>
 
     <!-- Parental Guide UI -->
@@ -1097,16 +1094,14 @@
     <string name="pg_entries_count_fmt">%1$d تنبيهات</string>
     <string name="pg_breakdown_title">توزيع التصويتات</string>
     <string name="plus_tier_title_fmt">Kurozora+ (%1$s)</string>
-    <string name="plus_feat_chimes_title">نغمات التشغيل</string>
-    <string name="plus_feat_chimes_desc">انغمس في عالم الأنمي من اللحظة الأولى بنغمات هادئة وأصوات أنمي أيقونية عند فتح التطبيق.</string>
     <string name="plus_feat_username_title">غيّر هويتك</string>
     <string name="plus_feat_username_desc">جدّد حضورك من وقت لآخر باسم مستخدم جديد يعبّر عنك حقاً.</string>
     <string name="plus_feat_chars_title">حتى 1000 حرف</string>
     <string name="plus_feat_chars_desc">تعمّق أكثر في النقاشات مع حد موسّع يصل إلى 1000 حرف لمنشوراتك في الخلاصة.</string>
     <string name="plus_feat_support_title">ادعم المجتمع</string>
     <string name="plus_feat_support_desc">تساعد مساهمتك في صيانة الخوادم ودفع تراخيص البرمجيات وتمويل الفعاليات والأنشطة المجتمعية.</string>
-    <string name="plus_restore_purchase">استعادة المشتريات</string>
-    <string name="plus_legal_disclaimer">يتجدد الاشتراك تلقائياً ما لم يتم إلغاؤه قبل 24 ساعة على الأقل من نهاية الفترة الحالية. يمكنك إدارة اشتراكك أو إلغاؤه في أي وقت عبر إعدادات حسابك على kurozora.app.</string>
+    <string name="plus_restore_purchase">مزامنة المشتريات</string>
+    <string name="plus_legal_disclaimer">يتم تحصيل المبلغ من حسابك في Google Play. بعد انتهاء أي تجربة مجانية، يتجدد الاشتراك تلقائياً بالسعر المعروض ما لم تُلغِه قبل 24 ساعة على الأقل من نهاية الفترة الحالية. يمكنك إدارته أو إلغاؤه في أي وقت من Google Play ضمن الدفعات والاشتراكات.</string>
     <string name="plus_legal_and">و</string>
 
     <!-- Phase X-2: Blocked Accounts, Multi-Account Hero Cards & Deferred App Icons -->
@@ -2539,4 +2534,76 @@
     <string name="billing_error_payment_declined">تم رفض الدفع. تحقق من طريقة الدفع في Google Play.</string>
     <string name="billing_error_ineligible">أنت غير مؤهل لهذا العرض.</string>
     <string name="billing_error_generic">حدث خطأ أثناء الشراء. حاول مرة أخرى.</string>
+    <string name="plus_price_monthly_fmt">%1$s/شهر</string>
+    <string name="plus_price_six_months_fmt">%1$s/6 أشهر</string>
+    <string name="plus_price_yearly_fmt">%1$s/سنة</string>
+    <string name="plus_monthly_savings_fmt">%1$s/شهر · وفّر %2$d%%</string>
+    <string name="plus_renews_monthly">يتجدد كل شهر</string>
+    <string name="plus_renews_six_months">يتجدد كل 6 أشهر</string>
+    <string name="plus_renews_yearly">يتجدد كل سنة</string>
+    <string name="purchase_price_unavailable">غير متاح</string>
+    <string name="purchase_sign_in_message">سجّل الدخول إلى حسابك في Kurozora للشراء. سيُربط الشراء بهذا الحساب.</string>
+    <string name="plus_status_active_title">Kurozora+ مفعّل</string>
+    <string name="plus_status_active_play_message">يتم تحصيل رسوم اشتراكك عبر Google Play. غيّر خطتك أو ألغِ الاشتراك من هناك.</string>
+    <string name="plus_manage_in_play">الإدارة في Google Play</string>
+    <string name="plus_status_active_elsewhere_message">تم شراء اشتراكك خارج Google Play، من App Store أو kurozora.app. يمكنك إدارته من حيث اشتريته.</string>
+    <string name="plus_status_other_account_message">يدفع حساب Google هذا بالفعل مقابل Kurozora+ على حساب Kurozora آخر. سجّل الدخول إلى ذلك الحساب لاستخدامه.</string>
+    <string name="purchase_done_plus_title">مرحباً بك في Kurozora+</string>
+    <string name="purchase_done_plus_message">شكراً لدعمك Kurozora! مزايا Kurozora+ مفعّلة الآن في حسابك.</string>
+    <string name="purchase_done_tip_title">شكراً لك!</string>
+    <string name="purchase_done_tip_message">إكراميتك تعني لنا الكثير. أصبح Kurozora Pro الآن في حسابك.</string>
+    <string name="purchase_awaiting_payment_title">الدفع قيد الانتظار</string>
+    <string name="purchase_awaiting_payment_message">ينتظر Google Play اكتمال الدفع، مثل موافقة العائلة أو الدفع نقداً. ستُضاف مزاياك فور اكتماله.</string>
+    <string name="purchase_processing_title">تم استلام الشراء</string>
+    <string name="purchase_processing_message">تم الدفع، لكن لم نتمكن بعد من الاتصال بـ Kurozora لإضافته إلى حسابك. سنواصل المحاولة في الخلفية، فلا داعي للشراء مرة أخرى.</string>
+    <string name="purchase_other_account_title">مرتبط بحساب آخر</string>
+    <string name="purchase_other_account_message">ينتمي هذا الشراء إلى حساب Kurozora آخر على حساب Google هذا، لذا لا يمكن إضافته هنا. تواصل مع الدعم إذا بدا ذلك خطأً.</string>
+    <string name="purchase_rejected_title">تعذّر التحقق من الشراء</string>
+    <string name="purchase_rejected_message">أبلغ Google Play أن هذا الشراء غير صالح أو تم استرداده، لذا لم يُضف شيء إلى حسابك.</string>
+    <string name="purchase_failed_title">فشل الشراء</string>
+    <string name="purchase_sync_awaiting_payment">لا تزال بعض المدفوعات قيد الانتظار في Google Play.</string>
+    <string name="purchase_sync_processing">تعذّرت إضافة بعض المشتريات حتى الآن. سنواصل المحاولة في الخلفية.</string>
+    <string name="purchase_sync_other_account">بعض المشتريات على حساب Google هذا تنتمي إلى حساب Kurozora آخر.</string>
+    <string name="purchase_sync_nothing">كل شيء محدَّث. لم تكن هناك مشتريات لإضافتها.</string>
+    <string name="settings_plus_row_active">مفعّل · شكراً لدعمك</string>
+    <plurals name="purchase_sync_granted">
+        <item quantity="zero">أُضيف %d مشتريات إلى حسابك.</item>
+        <item quantity="one">أُضيف %d شراء إلى حسابك.</item>
+        <item quantity="two">أُضيف %d شراءان إلى حسابك.</item>
+        <item quantity="few">أُضيفت %d مشتريات إلى حسابك.</item>
+        <item quantity="many">أُضيف %d شراءً إلى حسابك.</item>
+        <item quantity="other">أُضيف %d شراء إلى حسابك.</item>
+    </plurals>
+    <plurals name="plus_trial_days">
+        <item quantity="zero">يتضمن تجربة مجانية لمدة %d يوم</item>
+        <item quantity="one">يتضمن تجربة مجانية لمدة %d يوم</item>
+        <item quantity="two">يتضمن تجربة مجانية لمدة %d يومين</item>
+        <item quantity="few">يتضمن تجربة مجانية لمدة %d أيام</item>
+        <item quantity="many">يتضمن تجربة مجانية لمدة %d يوماً</item>
+        <item quantity="other">يتضمن تجربة مجانية لمدة %d يوم</item>
+    </plurals>
+    <plurals name="plus_trial_weeks">
+        <item quantity="zero">يتضمن تجربة مجانية لمدة %d أسبوع</item>
+        <item quantity="one">يتضمن تجربة مجانية لمدة %d أسبوع</item>
+        <item quantity="two">يتضمن تجربة مجانية لمدة %d أسبوعين</item>
+        <item quantity="few">يتضمن تجربة مجانية لمدة %d أسابيع</item>
+        <item quantity="many">يتضمن تجربة مجانية لمدة %d أسبوعاً</item>
+        <item quantity="other">يتضمن تجربة مجانية لمدة %d أسبوع</item>
+    </plurals>
+    <plurals name="plus_trial_months">
+        <item quantity="zero">يتضمن تجربة مجانية لمدة %d شهر</item>
+        <item quantity="one">يتضمن تجربة مجانية لمدة %d شهر</item>
+        <item quantity="two">يتضمن تجربة مجانية لمدة %d شهرين</item>
+        <item quantity="few">يتضمن تجربة مجانية لمدة %d أشهر</item>
+        <item quantity="many">يتضمن تجربة مجانية لمدة %d شهراً</item>
+        <item quantity="other">يتضمن تجربة مجانية لمدة %d شهر</item>
+    </plurals>
+    <plurals name="plus_trial_years">
+        <item quantity="zero">يتضمن تجربة مجانية لمدة %d سنة</item>
+        <item quantity="one">يتضمن تجربة مجانية لمدة %d سنة</item>
+        <item quantity="two">يتضمن تجربة مجانية لمدة %d سنتين</item>
+        <item quantity="few">يتضمن تجربة مجانية لمدة %d سنوات</item>
+        <item quantity="many">يتضمن تجربة مجانية لمدة %d سنة</item>
+        <item quantity="other">يتضمن تجربة مجانية لمدة %d سنة</item>
+    </plurals>
 </resources>

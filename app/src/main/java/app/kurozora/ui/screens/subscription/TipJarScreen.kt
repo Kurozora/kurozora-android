@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,7 +35,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.alpha
+import app.kurozora.core.billing.PurchaseFlowState
+import app.kurozora.core.billing.TipTier
+import app.kurozora.core.billing.messageRes
 import app.kurozora.core.util.ExternalLinkUtils
+import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
 import app.kurozora.ui.components.KurozoraGlobalFooter
 import app.kurozora.ui.components.rememberKurozoraHaptics
@@ -44,19 +51,18 @@ import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
 import app.kurozora.ui.theme.LocalKurozoraColors
 
-private const val TIP_JAR_URL = "https://kurozora.app/tip-jar"
-
 private data class TipTierRowData(
     val emoji: String,
     val title: String,
     val description: String,
     val price: String,
     val accentStrength: Float = 0f,
+    val tier: TipTier,
+    val enabled: Boolean = true,
 )
 
 private enum class TipJarShowcaseKind {
     APP_ICONS,
-    STARTUP_CHIMES,
     GET_ANIMATED,
     CHANGE_IDENTITY,
     CHARACTER_LIMIT_500,
@@ -86,73 +92,110 @@ internal fun tipJarGridColumns(maxWidthDp: Float): Int = when {
  * 1. Centered Hero Header with static `R.drawable.kurozora_logo`, Pro supporter badge, title & 3-part story.
  * 2. 7 official horizontal tip tier rows (`Wolf` through `Eternal`) matching Kurozora's consumable tiers.
  * 3. Responsive 7-card Kurozora Pro visual showcase grid (`BoxWithConstraints`: 1 / 2 / 3 columns).
- * 4. Restore Purchase button, localized purchase disclosure, inline Terms/Privacy routes, and global footer.
+ * 4. Sync Purchases button, localized purchase disclosure, inline Terms/Privacy routes, and global footer.
+ *
+ * Prices come from Google Play and every tip is verified by the backend before Pro is granted.
  */
 @Composable
 fun TipJarScreen(
     appState: KurozoraAppState,
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val colors = LocalKurozoraColors.current
     val haptics = rememberKurozoraHaptics()
 
-    fun openTipJar() {
+    val viewModel: PurchaseStoreViewModel = kurozoraViewModel()
+    val billing by viewModel.state.collectAsState()
+    val syncResult by viewModel.syncResult.collectAsState()
+    LaunchedEffect(viewModel) { viewModel.loadCatalog() }
+
+    val isBusy = billing.purchase is PurchaseFlowState.InProgress || billing.purchase is PurchaseFlowState.Verifying
+    val canBuy = canBuyTips(billing, appState.isAuthenticated) && !isBusy
+    val loadingPrice = billing.catalog == null && billing.catalogError == null && billing.isAvailable != false
+    val unavailablePrice = stringResource(R.string.purchase_price_unavailable)
+
+    fun buy(tier: TipTier) {
         haptics.confirm()
         if (!appState.isAuthenticated) {
             appState.navigate("/sign-in")
-        } else if (!ExternalLinkUtils.openExternalUrl(context, TIP_JAR_URL)) {
-            appState.presentAlert(
-                resources.getString(R.string.tip_jar_title),
-                TIP_JAR_URL,
-            )
+            return
         }
+        val offer = tipPrice(billing.catalog, tier)?.first ?: return
+        if (canBuy) viewModel.buy(context.findActivity(), offer)
     }
+
+    fun priceOf(tier: TipTier): String =
+        tipPrice(billing.catalog, tier)?.second ?: if (loadingPrice) "…" else unavailablePrice
+
+    fun enabled(tier: TipTier): Boolean =
+        !appState.isAuthenticated || (canBuy && tipPrice(billing.catalog, tier) != null)
+
+    fun syncPurchases() {
+        haptics.confirm()
+        if (!appState.isAuthenticated) appState.navigate("/sign-in") else viewModel.syncPurchases()
+    }
+
+    PurchaseResultDialog(billing.purchase, onDismiss = viewModel::dismissPurchaseResult)
+    syncResult?.let { SyncResultDialog(it, onDismiss = viewModel::dismissSyncResult) }
 
     val tips = listOf(
         TipTierRowData(
             emoji = "🐺",
             title = stringResource(R.string.tip_tier_wolf_title),
             description = stringResource(R.string.tip_tier_wolf_desc),
-            price = "$0.99",
+            price = priceOf(TipTier.WOLF),
+            tier = TipTier.WOLF,
+            enabled = enabled(TipTier.WOLF),
         ),
         TipTierRowData(
             emoji = "🐯",
             title = stringResource(R.string.tip_tier_tiger_title),
             description = stringResource(R.string.tip_tier_tiger_desc),
-            price = "$2.99",
+            price = priceOf(TipTier.TIGER),
+            tier = TipTier.TIGER,
+            enabled = enabled(TipTier.TIGER),
         ),
         TipTierRowData(
             emoji = "👺",
             title = stringResource(R.string.tip_tier_demon_title),
             description = stringResource(R.string.tip_tier_demon_desc),
-            price = "$4.99",
+            price = priceOf(TipTier.DEMON),
+            tier = TipTier.DEMON,
+            enabled = enabled(TipTier.DEMON),
         ),
         TipTierRowData(
             emoji = "🐲",
             title = stringResource(R.string.tip_tier_dragon_title),
             description = stringResource(R.string.tip_tier_dragon_desc),
-            price = "$9.99",
+            price = priceOf(TipTier.DRAGON),
+            tier = TipTier.DRAGON,
+            enabled = enabled(TipTier.DRAGON),
         ),
         TipTierRowData(
             emoji = "🙏",
             title = stringResource(R.string.tip_tier_god_title),
             description = stringResource(R.string.tip_tier_god_desc),
-            price = "$19.99",
+            price = priceOf(TipTier.GOD),
+            tier = TipTier.GOD,
+            enabled = enabled(TipTier.GOD),
             accentStrength = 0.08f,
         ),
         TipTierRowData(
             emoji = "👽",
             title = stringResource(R.string.tip_tier_extraterrestrial_title),
             description = stringResource(R.string.tip_tier_extraterrestrial_desc),
-            price = "$49.99",
+            price = priceOf(TipTier.EXTRATERRESTRIAL),
+            tier = TipTier.EXTRATERRESTRIAL,
+            enabled = enabled(TipTier.EXTRATERRESTRIAL),
             accentStrength = 0.12f,
         ),
         TipTierRowData(
             emoji = "♾️",
             title = stringResource(R.string.tip_tier_eternal_title),
             description = stringResource(R.string.tip_tier_eternal_desc),
-            price = "$99.99",
+            price = priceOf(TipTier.ETERNAL),
+            tier = TipTier.ETERNAL,
+            enabled = enabled(TipTier.ETERNAL),
             accentStrength = 0.16f,
         ),
     )
@@ -177,12 +220,6 @@ fun TipJarScreen(
             kind = TipJarShowcaseKind.APP_ICONS,
             title = stringResource(R.string.plus_feat_icons_title),
             description = stringResource(R.string.plus_feat_icons_desc),
-        ),
-        TipJarFeatureShowcaseItem(
-            kind = TipJarShowcaseKind.STARTUP_CHIMES,
-            title = stringResource(R.string.plus_feat_chimes_title),
-            description = stringResource(R.string.plus_feat_chimes_desc),
-            artworkUrl = "$IAP_IMAGE_BASE/chimes.jpg",
         ),
         TipJarFeatureShowcaseItem(
             kind = TipJarShowcaseKind.GET_ANIMATED,
@@ -319,7 +356,25 @@ fun TipJarScreen(
                 }
             }
 
-            // Section 2 — 7 Official Horizontal Tip Tier Rows
+            // Section 2 — Purchase status and the 7 tip rows priced by Google Play
+            when {
+                billing.isAvailable == false -> PurchaseStatusCard(
+                    title = null,
+                    message = stringResource(R.string.billing_error_unavailable),
+                )
+                !appState.isAuthenticated -> PurchaseStatusCard(
+                    title = null,
+                    message = stringResource(R.string.purchase_sign_in_message),
+                    actionLabel = stringResource(R.string.nav_sign_in),
+                    onAction = { appState.navigate("/sign-in") },
+                )
+                billing.catalogError != null -> PurchaseStatusCard(
+                    title = null,
+                    message = stringResource(billing.catalogError!!.messageRes()),
+                    actionLabel = stringResource(R.string.action_retry),
+                    onAction = { viewModel.loadCatalog() },
+                )
+            }
             Column(
                 modifier = Modifier
                     .widthIn(max = 760.dp)
@@ -329,7 +384,7 @@ fun TipJarScreen(
                 tips.forEach { tier ->
                     TipTierRow(
                         tier = tier,
-                        onClick = { openTipJar() },
+                        onClick = { buy(tier.tier) },
                     )
                 }
             }
@@ -402,7 +457,7 @@ fun TipJarScreen(
                 termsLabel = stringResource(R.string.settings_about_terms_of_use),
                 andLabel = stringResource(R.string.plus_legal_and),
                 privacyLabel = stringResource(R.string.settings_about_privacy_policy),
-                onRestoreClick = { openTipJar() },
+                onRestoreClick = { syncPurchases() },
                 onTermsClick = {
                     haptics.tap()
                     appState.navigate("/legal/terms-of-use")
@@ -455,10 +510,11 @@ private fun TipTierRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .alpha(if (tier.enabled) 1f else 0.55f)
             .clip(rowShape)
             .background(rowBackground)
             .border(1.dp, borderColor, rowShape)
-            .clickable { onClick() }
+            .clickable(enabled = tier.enabled) { onClick() }
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -512,7 +568,7 @@ private fun TipTierRow(
             modifier = Modifier
                 .clip(KurozoraDimens.ShapeFull)
                 .background(colors.tint)
-                .clickable { onClick() }
+                .clickable(enabled = tier.enabled) { onClick() }
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -545,11 +601,6 @@ private fun TipJarFeatureShowcaseCard(
                 artworkUrl = feature.artworkUrl.orEmpty(),
                 contentDescription = feature.title,
                 fallbackContent = { ProBadgeShowcasePreview() },
-            )
-            TipJarShowcaseKind.STARTUP_CHIMES -> RemoteShowcaseArtwork(
-                artworkUrl = feature.artworkUrl.orEmpty(),
-                contentDescription = feature.title,
-                fallbackContent = { StartupChimesFallbackPreview() },
             )
             TipJarShowcaseKind.GET_ANIMATED -> RemoteShowcaseArtwork(
                 artworkUrl = feature.artworkUrl.orEmpty(),

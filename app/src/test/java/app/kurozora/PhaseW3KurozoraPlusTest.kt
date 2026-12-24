@@ -58,16 +58,18 @@ class PhaseW3KurozoraPlusTest {
             "R.drawable.iap_one_month",
             "R.drawable.iap_six_months",
             "R.drawable.iap_twelve_months",
-            "$3.99/1m",
-            "$10.99/6m",
-            "$17.99/1y",
             "R.string.plus_tier_title_fmt",
-            "R.string.plus_badge_1m",
-            "R.string.plus_badge_6m",
-            "R.string.plus_badge_12m",
+            "R.string.plus_price_monthly_fmt",
+            "R.string.plus_price_six_months_fmt",
+            "R.string.plus_price_yearly_fmt",
+            "plusPlanPricing(",
+            "PurchaseStoreViewModel",
         ).forEach { token ->
             assertTrue("Missing tier token '$token' in KurozoraPlusScreen.kt", source.contains(token))
         }
+        // Prices come from Google Play in the user's currency; Startup Chimes is iOS-only (plan §11/6).
+        assertFalse("Hard-coded dollar prices must not return", Regex("""\$\d""").containsMatchIn(source))
+        assertFalse("Startup Chimes does not exist on Android", source.contains("chimes"))
 
         // Section 3: All 10 official showcase cards & 7 remote artworks
         listOf(
@@ -79,8 +81,6 @@ class PhaseW3KurozoraPlusTest {
             "R.string.plus_feat_themes_desc",
             "R.string.plus_feat_icons_title",
             "R.string.plus_feat_icons_desc",
-            "R.string.plus_feat_chimes_title",
-            "R.string.plus_feat_chimes_desc",
             "R.string.plus_feat_gif_title",
             "R.string.plus_feat_gif_desc",
             "R.string.plus_feat_username_title",
@@ -93,7 +93,6 @@ class PhaseW3KurozoraPlusTest {
             "R.string.plus_feat_support_desc",
             "unified_anime_linking.png",
             "reminders.png",
-            "chimes.jpg",
             "gifs.png",
             "username.jpg",
             "character_count_1000.jpg",
@@ -112,10 +111,11 @@ class PhaseW3KurozoraPlusTest {
             "/legal/terms-of-use",
             "/legal/privacy-policy",
             "/sign-in",
-            "https://kurozora.app/kurozora-plus",
+            "syncPurchases()",
         ).forEach { token ->
             assertTrue("Missing footer/legal token '$token' in KurozoraPlusScreen.kt", source.contains(token))
         }
+        assertFalse("Purchases must not be sent to the website", source.contains("\"https://kurozora.app/kurozora-plus\""))
     }
 
     @Test
@@ -187,9 +187,10 @@ class PhaseW3KurozoraPlusTest {
             "plus_plan_6m",
             "plus_plan_12m",
             "plus_tier_title_fmt",
-            "plus_badge_1m",
-            "plus_badge_6m",
-            "plus_badge_12m",
+            "plus_price_monthly_fmt",
+            "plus_price_six_months_fmt",
+            "plus_price_yearly_fmt",
+            "plus_monthly_savings_fmt",
             "plus_feat_linking_title",
             "plus_feat_linking_desc",
             "plus_feat_ical_title",
@@ -198,8 +199,6 @@ class PhaseW3KurozoraPlusTest {
             "plus_feat_themes_desc",
             "plus_feat_icons_title",
             "plus_feat_icons_desc",
-            "plus_feat_chimes_title",
-            "plus_feat_chimes_desc",
             "plus_feat_gif_title",
             "plus_feat_gif_desc",
             "plus_feat_username_title",

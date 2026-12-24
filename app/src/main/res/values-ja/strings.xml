@@ -815,9 +815,6 @@
     <string name="plus_plan_1m">1か月</string>
     <string name="plus_plan_6m">6か月</string>
     <string name="plus_plan_12m">12か月</string>
-    <string name="plus_badge_1m">1週間の無料トライアル付き！</string>
-    <string name="plus_badge_6m">2週間の無料トライアル · 月額$1.83 · 54%お得</string>
-    <string name="plus_badge_12m">1か月の無料トライアル · 月額$1.50 · 62%お得</string>
     <string name="tip_jar_title">Kurozora チップジャー</string>
     <string name="tip_jar_desc">Kurozoraは小さな独立チームで開発されています！皆さまの応援が広告なし・プライバシー重視のサーバー運営を支えています。チップを送るとKurozora Proも解放されます 🚀</string>
     <string name="tip_jar_btn">%1$s を送る</string>
@@ -1020,7 +1017,7 @@
     <string name="tip_jar_feat_chars_desc">もっと語りたいですか？フィード投稿の文字数上限が500文字に拡張され、思いをたっぷり伝えられます。</string>
     <string name="tip_jar_feat_pro_badge_title">Proバッジを解放</string>
     <string name="tip_jar_feat_pro_badge_desc">ユーザー名の横に誇り高いProバッジを表示し、Kurozoraコミュニティでのステータスを高めて支援をアピールしましょう。</string>
-    <string name="tip_jar_legal_disclaimer">チップは自動更新されない1回限りの任意支援です。いずれの金額でもアカウントでKurozora Proが解放されます。お支払いはKurozoraを通じて安全に処理されます。</string>
+    <string name="tip_jar_legal_disclaimer">チップは自動更新されない1回限りの任意支援です。いずれのチップでもアカウントでKurozora Proが解放されます。お支払いはGoogle Playアカウントに請求されます。</string>
     <string name="settings_tip_jar_subtitle">1回限りの支援でKurozoraを応援</string>
 
     <!-- Parental Guide UI -->
@@ -1052,16 +1049,14 @@
     <string name="pg_entries_count_fmt">%1$d件のガイド</string>
     <string name="pg_breakdown_title">投票の内訳</string>
     <string name="plus_tier_title_fmt">Kurozora+ (%1$s)</string>
-    <string name="plus_feat_chimes_title">起動チャイム</string>
-    <string name="plus_feat_chimes_desc">心地よいチャイムや象徴的なアニメサウンドで、起動した瞬間からアニメの世界に浸りましょう。</string>
     <string name="plus_feat_username_title">ユーザー名を変更</string>
     <string name="plus_feat_username_desc">あなたらしさを表現する新しいユーザー名に、いつでも気分に合わせて切り替えられます。</string>
     <string name="plus_feat_chars_title">最大1000文字まで投稿</string>
     <string name="plus_feat_chars_desc">フィード投稿の文字数制限が1000文字に拡張され、より深い語り合いを楽しめます。</string>
     <string name="plus_feat_support_title">コミュニティを支援</string>
     <string name="plus_feat_support_desc">ご支援はサーバーの維持管理、ソフトウェアライセンス費用、イベントや活動の運営に役立てられます。</string>
-    <string name="plus_restore_purchase">購入を復元</string>
-    <string name="plus_legal_disclaimer">現在の期間終了の24時間前までに解約されない限り、サブスクリプションは自動更新されます。いつでもkurozora.appのアカウント設定から管理・解約できます。</string>
+    <string name="plus_restore_purchase">購入を同期</string>
+    <string name="plus_legal_disclaimer">お支払いはGoogle Playアカウントに請求されます。無料トライアル終了後、現在の期間終了の24時間前までに解約しない限り、表示価格で自動更新されます。Google Playの「お支払いと定期購入」からいつでも管理・解約できます。</string>
     <string name="plus_legal_and">および</string>
 
     <!-- Phase X-2: Blocked Accounts, Multi-Account Hero Cards & Deferred App Icons -->
@@ -2415,4 +2410,51 @@
     <string name="billing_error_payment_declined">お支払いが拒否されました。Google Playのお支払い方法をご確認ください。</string>
     <string name="billing_error_ineligible">このオファーの対象外です。</string>
     <string name="billing_error_generic">購入中に問題が発生しました。もう一度お試しください。</string>
+    <string name="plus_price_monthly_fmt">%1$s/月</string>
+    <string name="plus_price_six_months_fmt">%1$s/6か月</string>
+    <string name="plus_price_yearly_fmt">%1$s/年</string>
+    <string name="plus_monthly_savings_fmt">月あたり%1$s・%2$d%%お得</string>
+    <string name="plus_renews_monthly">毎月自動更新</string>
+    <string name="plus_renews_six_months">6か月ごとに自動更新</string>
+    <string name="plus_renews_yearly">毎年自動更新</string>
+    <string name="purchase_price_unavailable">利用不可</string>
+    <string name="purchase_sign_in_message">購入するにはKurozoraアカウントにサインインしてください。購入はそのアカウントに紐付けられます。</string>
+    <string name="plus_status_active_title">Kurozora+は有効です</string>
+    <string name="plus_status_active_play_message">サブスクリプションはGoogle Playで請求されています。プランの変更や解約はGoogle Playで行えます。</string>
+    <string name="plus_manage_in_play">Google Playで管理</string>
+    <string name="plus_status_active_elsewhere_message">サブスクリプションはGoogle Play以外（App Storeまたはkurozora.app）で購入されています。購入した場所で管理してください。</string>
+    <string name="plus_status_other_account_message">このGoogleアカウントは別のKurozoraアカウントでKurozora+を購入済みです。利用するにはそのアカウントにサインインしてください。</string>
+    <string name="purchase_done_plus_title">Kurozora+へようこそ</string>
+    <string name="purchase_done_plus_message">Kurozoraを応援していただきありがとうございます！Kurozora+の特典がアカウントで有効になりました。</string>
+    <string name="purchase_done_tip_title">ありがとうございます！</string>
+    <string name="purchase_done_tip_message">チップをありがとうございます。Kurozora Proがアカウントに追加されました。</string>
+    <string name="purchase_awaiting_payment_title">支払い保留中</string>
+    <string name="purchase_awaiting_payment_message">Google Playが支払いの完了を待っています（ファミリーの承認や現金払いなど）。支払いが完了すると特典が追加されます。</string>
+    <string name="purchase_processing_title">購入を受け付けました</string>
+    <string name="purchase_processing_message">お支払いは完了しましたが、まだKurozoraに接続してアカウントに反映できていません。バックグラウンドで再試行するため、再度購入する必要はありません。</string>
+    <string name="purchase_other_account_title">別のアカウントに紐付け済み</string>
+    <string name="purchase_other_account_message">この購入はこのGoogleアカウント上の別のKurozoraアカウントのものであるため、ここには追加できません。お心当たりがない場合はサポートにお問い合わせください。</string>
+    <string name="purchase_rejected_title">購入を確認できませんでした</string>
+    <string name="purchase_rejected_message">Google Playがこの購入を無効または返金済みと報告したため、アカウントには何も追加されませんでした。</string>
+    <string name="purchase_failed_title">購入に失敗しました</string>
+    <string name="purchase_sync_awaiting_payment">Google Playで保留中の支払いがあります。</string>
+    <string name="purchase_sync_processing">まだ反映できていない購入があります。バックグラウンドで再試行します。</string>
+    <string name="purchase_sync_other_account">このGoogleアカウントには別のKurozoraアカウントの購入があります。</string>
+    <string name="purchase_sync_nothing">すべて最新の状態です。追加する購入はありませんでした。</string>
+    <string name="settings_plus_row_active">有効・ご支援ありがとうございます</string>
+    <plurals name="purchase_sync_granted">
+        <item quantity="other">%d件の購入がアカウントに追加されました。</item>
+    </plurals>
+    <plurals name="plus_trial_days">
+        <item quantity="other">%d日間の無料トライアル付き</item>
+    </plurals>
+    <plurals name="plus_trial_weeks">
+        <item quantity="other">%d週間の無料トライアル付き</item>
+    </plurals>
+    <plurals name="plus_trial_months">
+        <item quantity="other">%dか月の無料トライアル付き</item>
+    </plurals>
+    <plurals name="plus_trial_years">
+        <item quantity="other">%d年間の無料トライアル付き</item>
+    </plurals>
 </resources>

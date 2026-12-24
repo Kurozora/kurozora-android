@@ -51,19 +51,11 @@ class PhaseProd1BuildManifestLintTest {
             elementsByName[element.getAttribute("name")] = element
         }
 
-        val badge6m = elementsByName["plus_badge_6m"]
-        val badge12m = elementsByName["plus_badge_12m"]
-        assertNotNull("Missing plus_badge_6m in values-de/strings.xml", badge6m)
-        assertNotNull("Missing plus_badge_12m in values-de/strings.xml", badge12m)
-
-        listOf(badge6m!!, badge12m!!).forEach { elem ->
-            val value = elem.textContent.orEmpty()
-            assertFalse("Invalid '% s' format specifier found in ${elem.getAttribute("name")}: $value", value.contains("% s"))
-            assertEquals("false", elem.getAttribute("formatted"))
-            // Escaped percent check confirms no stray Java format conversion tokens remain
-            val formatted = String.format(Locale.GERMANY, value.replace("%", "%%"))
-            assertEquals(value, formatted)
-        }
+        // The old hard-coded "$1.83/Mo. · Spare 54%" badges were replaced by a Play-priced format string.
+        val savings = elementsByName["plus_monthly_savings_fmt"]
+        assertNotNull("Missing plus_monthly_savings_fmt in values-de/strings.xml", savings)
+        val value = savings!!.textContent.orEmpty()
+        assertEquals("1,83 €/Monat · 54 % sparen", String.format(Locale.GERMANY, value, "1,83 €", 54))
 
         val subscriberSince = elementsByName["badge_subscriber_desc_since"]?.textContent.orEmpty()
         assertFalse("Unexpected German typo 'seit dem' in badge_subscriber_desc_since", subscriberSince.contains("seit dem"))

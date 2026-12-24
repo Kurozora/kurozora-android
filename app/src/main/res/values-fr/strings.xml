@@ -824,9 +824,6 @@
     <string name="plus_plan_1m">1 Mois</string>
     <string name="plus_plan_6m">6 Mois</string>
     <string name="plus_plan_12m">12 Mois</string>
-    <string name="plus_badge_1m">Inclut 1 semaine d’essai gratuit !</string>
-    <string name="plus_badge_6m">2 semaines d’essai gratuit · 1,83 $/mois · Économisez 54 %</string>
-    <string name="plus_badge_12m">1 mois d’essai gratuit · 1,50 $/mois · Économisez 62 %</string>
     <string name="tip_jar_title">Boîte à pourboires Kurozora</string>
     <string name="tip_jar_desc">Kurozora est créé par une petite équipe indépendante ! Chaque pourboire aide à faire tourner les serveurs sans publicité et dans le respect de la vie privée. Tout pourboire débloque aussi Kurozora Pro 🚀</string>
     <string name="tip_jar_btn">DONNER %1$s</string>
@@ -1029,7 +1026,7 @@
     <string name="tip_jar_feat_chars_desc">Vous avez plus à dire ? Exprimez-vous pleinement avec une limite de 500 caractères pour vos messages du fil.</string>
     <string name="tip_jar_feat_pro_badge_title">Débloquer le badge Pro</string>
     <string name="tip_jar_feat_pro_badge_desc">Rehaussez votre statut dans la communauté Kurozora avec le prestigieux badge Pro à côté de votre pseudo et affichez votre soutien.</string>
-    <string name="tip_jar_legal_disclaimer">Les pourboires sont des contributions uniques facultatives sans renouvellement automatique. Tout montant débloque Kurozora Pro sur votre compte. Les achats sont traités en toute sécurité via Kurozora.</string>
+    <string name="tip_jar_legal_disclaimer">Les pourboires sont des contributions uniques facultatives sans renouvellement automatique. Tout pourboire débloque Kurozora Pro sur votre compte. Le paiement est débité de votre compte Google Play.</string>
     <string name="settings_tip_jar_subtitle">Soutenez Kurozora avec une contribution unique</string>
 
     <!-- Parental Guide UI -->
@@ -1061,16 +1058,14 @@
     <string name="pg_entries_count_fmt">%1$d avis</string>
     <string name="pg_breakdown_title">Répartition des votes</string>
     <string name="plus_tier_title_fmt">Kurozora+ (%1$s)</string>
-    <string name="plus_feat_chimes_title">Sons de démarrage</string>
-    <string name="plus_feat_chimes_desc">Plongez dès l’ouverture dans l’univers de l’anime grâce à des carillons apaisants et des sons cultes.</string>
     <string name="plus_feat_username_title">Changez d’identité</string>
     <string name="plus_feat_username_desc">Renouvelez votre profil de temps en temps avec un nouveau nom d’utilisateur qui vous ressemble vraiment.</string>
     <string name="plus_feat_chars_title">Jusqu’à 1000 caractères</string>
     <string name="plus_feat_chars_desc">Approfondissez vos discussions grâce à une limite étendue à 1000 caractères pour vos publications.</string>
     <string name="plus_feat_support_title">Soutenir la communauté</string>
     <string name="plus_feat_support_desc">Votre contribution aide à maintenir les serveurs, financer les licences logicielles et organiser des événements.</string>
-    <string name="plus_restore_purchase">Restaurer l’achat</string>
-    <string name="plus_legal_disclaimer">L’abonnement est renouvelé automatiquement sauf annulation au moins 24 heures avant la fin de la période en cours. Vous pouvez gérer ou annuler votre abonnement à tout moment dans vos paramètres sur kurozora.app.</string>
+    <string name="plus_restore_purchase">Synchroniser les achats</string>
+    <string name="plus_legal_disclaimer">Le paiement est débité de votre compte Google Play. Après l’éventuel essai gratuit, l’abonnement est renouvelé automatiquement au prix affiché, sauf résiliation au moins 24 heures avant la fin de la période en cours. Gérez-le ou résiliez-le à tout moment dans Google Play, rubrique Paiements et abonnements.</string>
     <string name="plus_legal_and">et</string>
 
     <!-- Phase X-2: Blocked Accounts, Multi-Account Hero Cards & Deferred App Icons -->
@@ -2447,4 +2442,61 @@
     <string name="billing_error_payment_declined">Votre paiement a été refusé. Vérifiez votre moyen de paiement dans Google Play.</string>
     <string name="billing_error_ineligible">Vous n’êtes pas éligible à cette offre.</string>
     <string name="billing_error_generic">Un problème est survenu lors de l’achat. Réessayez.</string>
+    <string name="plus_price_monthly_fmt">%1$s/mois</string>
+    <string name="plus_price_six_months_fmt">%1$s/6 mois</string>
+    <string name="plus_price_yearly_fmt">%1$s/an</string>
+    <string name="plus_monthly_savings_fmt">%1$s/mois · %2$d %% d’économie</string>
+    <string name="plus_renews_monthly">Renouvelé chaque mois</string>
+    <string name="plus_renews_six_months">Renouvelé tous les 6 mois</string>
+    <string name="plus_renews_yearly">Renouvelé chaque année</string>
+    <string name="purchase_price_unavailable">Indisponible</string>
+    <string name="purchase_sign_in_message">Connectez-vous à votre compte Kurozora pour acheter. L’achat y sera associé.</string>
+    <string name="plus_status_active_title">Kurozora+ est actif</string>
+    <string name="plus_status_active_play_message">Votre abonnement est facturé via Google Play. Changez de formule ou résiliez-le depuis Google Play.</string>
+    <string name="plus_manage_in_play">Gérer dans Google Play</string>
+    <string name="plus_status_active_elsewhere_message">Votre abonnement a été acheté hors de Google Play, sur l’App Store ou kurozora.app. Gérez-le là où vous l’avez acheté.</string>
+    <string name="plus_status_other_account_message">Ce compte Google paie déjà Kurozora+ pour un autre compte Kurozora. Connectez-vous à ce compte pour en profiter.</string>
+    <string name="purchase_done_plus_title">Bienvenue dans Kurozora+</string>
+    <string name="purchase_done_plus_message">Merci de soutenir Kurozora ! Vos avantages Kurozora+ sont maintenant actifs sur votre compte.</string>
+    <string name="purchase_done_tip_title">Merci !</string>
+    <string name="purchase_done_tip_message">Votre pourboire compte beaucoup pour nous. Kurozora Pro est maintenant sur votre compte.</string>
+    <string name="purchase_awaiting_payment_title">Paiement en attente</string>
+    <string name="purchase_awaiting_payment_message">Google Play attend la finalisation du paiement, par exemple une approbation familiale ou un paiement en espèces. Vos avantages seront ajoutés dès qu’il aboutira.</string>
+    <string name="purchase_processing_title">Achat reçu</string>
+    <string name="purchase_processing_message">Votre paiement a abouti, mais nous n’avons pas encore pu joindre Kurozora pour l’ajouter à votre compte. Nous réessaierons en arrière-plan : inutile d’acheter à nouveau.</string>
+    <string name="purchase_other_account_title">Associé à un autre compte</string>
+    <string name="purchase_other_account_message">Cet achat appartient à un autre compte Kurozora de ce compte Google : il ne peut pas être ajouté ici. Contactez l’assistance si cela vous semble anormal.</string>
+    <string name="purchase_rejected_title">Achat non vérifié</string>
+    <string name="purchase_rejected_message">Google Play a signalé cet achat comme non valide ou remboursé : rien n’a été ajouté à votre compte.</string>
+    <string name="purchase_failed_title">Échec de l’achat</string>
+    <string name="purchase_sync_awaiting_payment">Certains paiements sont encore en attente dans Google Play.</string>
+    <string name="purchase_sync_processing">Certains achats n’ont pas encore pu être ajoutés. Nous réessaierons en arrière-plan.</string>
+    <string name="purchase_sync_other_account">Certains achats de ce compte Google appartiennent à un autre compte Kurozora.</string>
+    <string name="purchase_sync_nothing">Tout est à jour. Aucun achat à ajouter.</string>
+    <string name="settings_plus_row_active">Actif · Merci pour votre soutien</string>
+    <plurals name="purchase_sync_granted">
+        <item quantity="one">%d achat a été ajouté à votre compte.</item>
+        <item quantity="many">%d achats ont été ajoutés à votre compte.</item>
+        <item quantity="other">%d achats ont été ajoutés à votre compte.</item>
+    </plurals>
+    <plurals name="plus_trial_days">
+        <item quantity="one">Inclut %d jour d’essai gratuit</item>
+        <item quantity="many">Inclut %d jours d’essai gratuit</item>
+        <item quantity="other">Inclut %d jours d’essai gratuit</item>
+    </plurals>
+    <plurals name="plus_trial_weeks">
+        <item quantity="one">Inclut %d semaine d’essai gratuit</item>
+        <item quantity="many">Inclut %d semaines d’essai gratuit</item>
+        <item quantity="other">Inclut %d semaines d’essai gratuit</item>
+    </plurals>
+    <plurals name="plus_trial_months">
+        <item quantity="one">Inclut %d mois d’essai gratuit</item>
+        <item quantity="many">Inclut %d mois d’essai gratuit</item>
+        <item quantity="other">Inclut %d mois d’essai gratuit</item>
+    </plurals>
+    <plurals name="plus_trial_years">
+        <item quantity="one">Inclut %d an d’essai gratuit</item>
+        <item quantity="many">Inclut %d ans d’essai gratuit</item>
+        <item quantity="other">Inclut %d ans d’essai gratuit</item>
+    </plurals>
 </resources>

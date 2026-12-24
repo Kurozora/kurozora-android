@@ -56,6 +56,10 @@ data class BillingState(
     /** Products the user paid for or started paying for that the backend has not finished with. */
     val pendingProductIds: Set<String> = emptySet(),
     val isSyncing: Boolean = false,
+    /** This account's Kurozora+ subscription in Google Play, from the last sync (Play has no base plan here). */
+    val activeSubscription: BillingPurchase? = null,
+    /** This Google account already pays for Kurozora+ on another Kurozora account. */
+    val subscriptionOwnedByOtherAccount: Boolean = false,
 )
 
 enum class SyncReason { ACCOUNT_CHANGED, APP_RESUMED, USER_REQUESTED, ALREADY_OWNED, BACKGROUND }
@@ -122,6 +126,8 @@ class BillingCoordinator(
                     it.copy(
                         purchase = PurchaseFlowState.Idle,
                         pendingProductIds = next?.let { acc -> pendingIds(acc) }.orEmpty(),
+                        activeSubscription = null,
+                        subscriptionOwnedByOtherAccount = false,
                     )
                 }
                 if (next == null) scheduler.cancel() else sync(SyncReason.ACCOUNT_CHANGED)
@@ -221,6 +227,20 @@ class BillingCoordinator(
             pendingStore.retainTokens(current.accountId, owned.map { it.purchaseToken }.toSet())
         }
 
+        if (queryError == null) {
+            val subscriptions = owned.filter {
+                it.productType == BillingProductType.SUBSCRIPTION && it.state == BillingPurchaseState.PURCHASED
+            }
+            _state.update { state ->
+                state.copy(
+                    activeSubscription = subscriptions.firstOrNull { it.belongsTo(current.userUuid) },
+                    subscriptionOwnedByOtherAccount = subscriptions.any {
+                        it.obfuscatedAccountId != null && !it.belongsTo(current.userUuid)
+                    },
+                )
+            }
+        }
+
         var summary = SyncSummary(error = queryError)
         for (purchase in owned) {
             if (!purchase.belongsTo(current.userUuid)) {
@@ -279,7 +299,15 @@ class BillingCoordinator(
                             if (!purchase.needsServerProcessing) continue
                             _state.update { it.copy(purchase = PurchaseFlowState.Verifying(productId)) }
                             val outcome = verify(current, purchase) ?: continue
-                            _state.update { it.copy(purchase = outcome.toFlowState(productId)) }
+                            _state.update {
+                                it.copy(
+                                    purchase = outcome.toFlowState(productId),
+                                    activeSubscription = if (
+                                        outcome is VerificationOutcome.Granted &&
+                                        purchase.productType == BillingProductType.SUBSCRIPTION
+                                    ) purchase else it.activeSubscription,
+                                )
+                            }
                             if (outcome is VerificationOutcome.Unreachable ||
                                 (outcome is VerificationOutcome.Granted && !outcome.processed)
                             ) {

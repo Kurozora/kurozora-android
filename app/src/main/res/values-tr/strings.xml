@@ -824,9 +824,6 @@
     <string name="plus_plan_1m">1 Ay</string>
     <string name="plus_plan_6m">6 Ay</string>
     <string name="plus_plan_12m">12 Ay</string>
-    <string name="plus_badge_1m">1 hafta ücretsiz deneme dahil!</string>
-    <string name="plus_badge_6m">2 hafta ücretsiz deneme · Aylık $1.83 · %54 Tasarruf</string>
-    <string name="plus_badge_12m">1 ay ücretsiz deneme · Aylık $1.50 · %62 Tasarruf</string>
     <string name="tip_jar_title">Kurozora Bahşiş Kutusu</string>
     <string name="tip_jar_desc">Kurozora küçük ve bağımsız bir ekip tarafından geliştiriliyor—ben ve küçük kız kardeşim! Her bahşiş sunucuların reklamsız ve gizlilik odaklı çalışmasına yardımcı olur. Herhangi bir bahşiş ayrıca Kurozora Pro\'yu açar 🚀</string>
     <string name="tip_jar_btn">BAHŞİŞ %1$s</string>
@@ -1029,7 +1026,7 @@
     <string name="tip_jar_feat_chars_desc">Söyleyecek daha fazla sözünüz mü var? Akış mesajlarınız için 500 karakter sınırıyla kendinizi özgürce ifade edin.</string>
     <string name="tip_jar_feat_pro_badge_title">Pro Rozetini Aç</string>
     <string name="tip_jar_feat_pro_badge_desc">Kullanıcı adınızın yanındaki prestijli Pro rozetiyle Kurozora topluluğundaki statünüzü yükseltin ve Kurozora’ya desteğinizi gösterin.</string>
-    <string name="tip_jar_legal_disclaimer">Bahşişler isteğe bağlı tek seferlik katkılardır ve otomatik olarak yenilenmez. Herhangi bir bahşiş miktarı hesabınızda Kurozora Pro’yu açar. Satın alımlar Kurozora üzerinden güvenle işlenir.</string>
+    <string name="tip_jar_legal_disclaimer">Bahşişler isteğe bağlı tek seferlik katkılardır ve otomatik olarak yenilenmez. Herhangi bir bahşiş hesabında Kurozora Pro\'yu açar. Ödeme Google Play hesabından alınır.</string>
     <string name="settings_tip_jar_subtitle">Tek seferlik bir katkıyla Kurozora’yı destekleyin</string>
 
     <!-- Parental Guide UI -->
@@ -1061,16 +1058,14 @@
     <string name="pg_entries_count_fmt">%1$d uyarı</string>
     <string name="pg_breakdown_title">Oy Dağılımı</string>
     <string name="plus_tier_title_fmt">Kurozora+ (%1$s)</string>
-    <string name="plus_feat_chimes_title">Açılış Melodileri</string>
-    <string name="plus_feat_chimes_desc">Huzurlu tınılar ve ikonik anime sesleriyle uygulamayı açtığın andan itibaren anime dünyasına dal.</string>
     <string name="plus_feat_username_title">Kimliğini Değiştir</string>
     <string name="plus_feat_username_desc">Seni gerçekten yansıtan yepyeni bir kullanıcı adıyla dilediğin zaman değişiklik yap.</string>
     <string name="plus_feat_chars_title">1000 Karaktere Kadar</string>
     <string name="plus_feat_chars_desc">Akış gönderilerin için 1000 karakterlik genişletilmiş sınırla tartışmalara daha derinlemesine katıl.</string>
     <string name="plus_feat_support_title">Topluluğu Destekle</string>
     <string name="plus_feat_support_desc">Katkın sunucuların bakımına, yazılım lisanslarına ve topluluk etkinliklerinin finanse edilmesine yardımcı olur.</string>
-    <string name="plus_restore_purchase">Satın Alımı Geri Yükle</string>
-    <string name="plus_legal_disclaimer">Abonelik, mevcut dönemin bitiminden en az 24 saat önce iptal edilmediği sürece otomatik olarak yenilenir. Aboneliğini istediğin zaman kurozora.app hesap ayarlarından yönetebilir veya iptal edebilirsin.</string>
+    <string name="plus_restore_purchase">Satın Almaları Eşitle</string>
+    <string name="plus_legal_disclaimer">Ödeme Google Play hesabından alınır. Ücretsiz deneme bittikten sonra abonelik, mevcut dönem bitmeden en az 24 saat önce iptal etmediğin sürece gösterilen fiyattan otomatik olarak yenilenir. İstediğin zaman Google Play\'de Ödemeler ve abonelikler bölümünden yönetebilir veya iptal edebilirsin.</string>
     <string name="plus_legal_and">ve</string>
 
     <!-- Phase X-2: Blocked Accounts, Multi-Account Hero Cards & Deferred App Icons -->
@@ -2443,4 +2438,56 @@
     <string name="billing_error_payment_declined">Ödemen reddedildi. Google Play\'deki ödeme yöntemini kontrol et.</string>
     <string name="billing_error_ineligible">Bu teklif için uygun değilsin.</string>
     <string name="billing_error_generic">Satın alma sırasında bir sorun oluştu. Tekrar dene.</string>
+    <string name="plus_price_monthly_fmt">%1$s/ay</string>
+    <string name="plus_price_six_months_fmt">%1$s/6 ay</string>
+    <string name="plus_price_yearly_fmt">%1$s/yıl</string>
+    <string name="plus_monthly_savings_fmt">Aylık %1$s · %%%2$d tasarruf</string>
+    <string name="plus_renews_monthly">Her ay yenilenir</string>
+    <string name="plus_renews_six_months">6 ayda bir yenilenir</string>
+    <string name="plus_renews_yearly">Her yıl yenilenir</string>
+    <string name="purchase_price_unavailable">Kullanılamıyor</string>
+    <string name="purchase_sign_in_message">Satın almak için Kurozora hesabına giriş yap. Satın alman bu hesaba bağlanır.</string>
+    <string name="plus_status_active_title">Kurozora+ aktif</string>
+    <string name="plus_status_active_play_message">Aboneliğin Google Play üzerinden faturalandırılıyor. Planını değiştirmek veya iptal etmek için orayı kullan.</string>
+    <string name="plus_manage_in_play">Google Play\'de yönet</string>
+    <string name="plus_status_active_elsewhere_message">Aboneliğin Google Play dışında, App Store\'da veya kurozora.app\'te satın alındı. Satın aldığın yerden yönetebilirsin.</string>
+    <string name="plus_status_other_account_message">Bu Google hesabı Kurozora+ için zaten başka bir Kurozora hesabında ödeme yapıyor. Kullanmak için o hesaba giriş yap.</string>
+    <string name="purchase_done_plus_title">Kurozora+\'a hoş geldin</string>
+    <string name="purchase_done_plus_message">Kurozora\'yı desteklediğin için teşekkürler! Kurozora+ ayrıcalıkların artık hesabında aktif.</string>
+    <string name="purchase_done_tip_title">Teşekkürler!</string>
+    <string name="purchase_done_tip_message">Bahşişin bizim için çok değerli. Kurozora Pro artık hesabında.</string>
+    <string name="purchase_awaiting_payment_title">Ödeme bekleniyor</string>
+    <string name="purchase_awaiting_payment_message">Google Play ödemenin tamamlanmasını bekliyor; örneğin aile onayı ya da nakit ödeme. Ödeme tamamlanınca ayrıcalıkların hesabına eklenir.</string>
+    <string name="purchase_processing_title">Satın alma alındı</string>
+    <string name="purchase_processing_message">Ödemen alındı ama hesabına eklemek için henüz Kurozora\'ya ulaşamadık. Arka planda denemeye devam edeceğiz; tekrar satın almana gerek yok.</string>
+    <string name="purchase_other_account_title">Başka bir hesaba bağlı</string>
+    <string name="purchase_other_account_message">Bu satın alma, bu Google hesabındaki başka bir Kurozora hesabına ait; bu yüzden buraya eklenemiyor. Bir yanlışlık olduğunu düşünüyorsan destekle iletişime geç.</string>
+    <string name="purchase_rejected_title">Satın alma doğrulanamadı</string>
+    <string name="purchase_rejected_message">Google Play bu satın almayı geçersiz ya da iade edilmiş olarak bildirdi; bu yüzden hesabına bir şey eklenmedi.</string>
+    <string name="purchase_failed_title">Satın alma başarısız</string>
+    <string name="purchase_sync_awaiting_payment">Bazı ödemeler Google Play\'de hâlâ bekliyor.</string>
+    <string name="purchase_sync_processing">Bazı satın almalar henüz eklenemedi. Arka planda denemeye devam edeceğiz.</string>
+    <string name="purchase_sync_other_account">Bu Google hesabındaki bazı satın almalar başka bir Kurozora hesabına ait.</string>
+    <string name="purchase_sync_nothing">Her şey güncel. Eklenecek bir satın alma yoktu.</string>
+    <string name="settings_plus_row_active">Aktif · Desteğin için teşekkürler</string>
+    <plurals name="purchase_sync_granted">
+        <item quantity="one">%d satın alma hesabına eklendi.</item>
+        <item quantity="other">%d satın alma hesabına eklendi.</item>
+    </plurals>
+    <plurals name="plus_trial_days">
+        <item quantity="one">%d gün ücretsiz deneme</item>
+        <item quantity="other">%d gün ücretsiz deneme</item>
+    </plurals>
+    <plurals name="plus_trial_weeks">
+        <item quantity="one">%d hafta ücretsiz deneme</item>
+        <item quantity="other">%d hafta ücretsiz deneme</item>
+    </plurals>
+    <plurals name="plus_trial_months">
+        <item quantity="one">%d ay ücretsiz deneme</item>
+        <item quantity="other">%d ay ücretsiz deneme</item>
+    </plurals>
+    <plurals name="plus_trial_years">
+        <item quantity="one">%d yıl ücretsiz deneme</item>
+        <item quantity="other">%d yıl ücretsiz deneme</item>
+    </plurals>
 </resources>

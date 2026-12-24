@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
@@ -182,53 +181,6 @@ internal fun AppIconsGridShowcasePreview(
                                 ),
                         )
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun StartupChimesFallbackPreview() {
-    val chimes = listOf("Ryoiki Tenkai", "Tutturu~", "Upupupu...", "Yare Yare Daze")
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF2B3144))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        chimes.forEach { chime ->
-            val selected = chime == "Tutturu~"
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (selected) Color(0xFF39415A) else Color.Transparent)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
-                    contentDescription = null,
-                    tint = Color(0xFFFF9300),
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = chime,
-                    color = Color(0xFFEEEEEE),
-                    fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    modifier = Modifier.weight(1f),
-                )
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = Color(0xFFFF9300),
-                        modifier = Modifier.size(16.dp),
-                    )
                 }
             }
         }
