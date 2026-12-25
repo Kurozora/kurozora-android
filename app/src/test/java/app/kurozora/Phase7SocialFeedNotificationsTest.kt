@@ -546,9 +546,14 @@ class Phase7SocialFeedNotificationsTest {
         }
         val vm = mainDispatcherRule.track(RecapItemViewModel(populatedKit, null, ItemBatchFetcher(populatedKit)))
         vm.fetchRecaps()
-        awaitUntil { vm.state.value.recaps.isNotEmpty() && !vm.state.value.isLoading && !vm.state.value.isLoadingDetails }
+        // Details load in a job started after the recap list arrives, so wait for their result,
+        // not just for both loading flags to be false (they briefly are in between).
+        awaitUntil(description = "recap details to load") {
+            val s = vm.state.value
+            s.recaps.isNotEmpty() && !s.isLoading && !s.isLoadingDetails &&
+                (s.recapItems.isNotEmpty() || s.recapStats.isNotEmpty())
+        }
         assertNotNull(vm.state.value.selectedRecap)
-        assertTrue(vm.state.value.recapItems.isNotEmpty() || vm.state.value.recapStats.isNotEmpty())
         vm.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
         Unit
     }
