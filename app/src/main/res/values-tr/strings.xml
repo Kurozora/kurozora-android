@@ -2271,6 +2271,14 @@
     <string name="feed_emoji_food">Yiyecek</string>
     <string name="feed_emoji_activities">Etkinlikler</string>
     <string name="feed_emoji_symbols">Semboller</string>
+    <string name="feed_composer_add_image">Resim ekle</string>
+    <string name="feed_composer_remove_image">Resmi kaldır</string>
+    <string name="feed_composer_image_n">Resim %1$d</string>
+    <string name="feed_composer_alt_edit">Resmi açıkla</string>
+    <string name="feed_composer_alt_title">Resim açıklaması</string>
+    <string name="feed_composer_alt_hint">Bu resmi göremeyenler için açıkla.</string>
+    <string name="feed_composer_media_limit">En fazla %1$d resim ekleyebilirsin.</string>
+    <string name="feed_composer_media_blocked">Resimler henüz paylaşılamıyor: Kurozora API ekleri kabul etmiyor. Paylaşmak için resimleri kaldır.</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d karakter kaldı</item>
         <item quantity="other">%1$d karakter kaldı</item>

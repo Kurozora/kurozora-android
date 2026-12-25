@@ -29,6 +29,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.ui.platform.LocalContext
+import app.kurozora.core.feed.media.ComposerMedia
+import app.kurozora.core.feed.media.ComposerMediaRules
+import app.kurozora.core.settings.AndroidAppIconManager
+import app.kurozora.ui.screens.feed.compose.components.ComposerAltTextSheet
+import app.kurozora.ui.screens.feed.compose.components.ComposerMediaBlockedNotice
+import app.kurozora.ui.screens.feed.compose.components.ComposerMediaRow
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.material.icons.outlined.EmojiEmotions
@@ -191,6 +202,16 @@ fun FeedComposerHost(
             )
         }
 
+        state.altTextUri?.let { uri ->
+            state.media.firstOrNull { it.uri == uri }?.let { media ->
+                ComposerAltTextSheet(
+                    media = media,
+                    onSave = { viewModel.saveAltText(uri, it) },
+                    onDismiss = viewModel::dismissAltText,
+                )
+            }
+        }
+
         state.linkDraft?.let { draft ->
             ComposerLinkDialog(
                 draft = draft,
@@ -253,6 +274,17 @@ private fun FeedComposerScreen(
         }
     }
     BackHandler(enabled = state.expressionTab != null) { viewModel.showExpressionPanel(null) }
+
+    val context = LocalContext.current
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(ComposerMediaRules.MAX_ATTACHMENTS)
+    ) { uris ->
+        viewModel.addMedia(uris.map { ComposerMedia(it.toString(), context.contentResolver.getType(it)) })
+    }
+    val pickImages: () -> Unit = {
+        AndroidAppIconManager.suppressNextBackgroundApply()
+        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
 
     val actions = remember(viewModel) {
         ComposerEditorActions(
@@ -321,6 +353,26 @@ private fun FeedComposerScreen(
                 }
             }
 
+            if (state.media.isNotEmpty()) {
+                ComposerMediaRow(
+                    media = state.media,
+                    onRemove = viewModel::removeMedia,
+                    onDescribe = viewModel::openAltText,
+                    modifier = Modifier.padding(start = 52.dp),
+                )
+            }
+            state.mediaNotice?.let { notice ->
+                Text(
+                    text = notice,
+                    color = colors.textSecondary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(start = 52.dp),
+                )
+            }
+            if (state.isBlockedByMedia) {
+                ComposerMediaBlockedNotice(Modifier.padding(start = 52.dp))
+            }
+
             if (state.mode == ComposerMode.QUOTE && target != null) {
                 QuotedMessage(target, modifier = Modifier.padding(start = 52.dp))
             }
@@ -339,6 +391,7 @@ private fun FeedComposerScreen(
             state = state,
             onToggleFormatBar = viewModel::toggleFormatBar,
             onToggleExpressions = toggleExpressions,
+            onPickImages = pickImages,
             onToggleNSFW = viewModel::toggleNSFW,
             onToggleSpoiler = viewModel::toggleSpoiler,
         )
@@ -427,6 +480,7 @@ private fun FeedComposerBottomBar(
     state: FeedComposerUiState,
     onToggleFormatBar: () -> Unit,
     onToggleExpressions: () -> Unit,
+    onPickImages: () -> Unit,
     onToggleNSFW: () -> Unit,
     onToggleSpoiler: () -> Unit,
 ) {
@@ -465,6 +519,16 @@ private fun FeedComposerBottomBar(
                 ),
                 tint = if (state.isPreviewing) colors.textSecondary.copy(alpha = 0.5f) else colors.textPrimary,
             )
+        }
+        if (state.mode != ComposerMode.EDIT) {
+            val canPick = state.canAttachMedia && !state.isPreviewing
+            IconButton(onClick = onPickImages, enabled = canPick, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.Outlined.Image,
+                    contentDescription = stringResource(R.string.feed_composer_add_image),
+                    tint = if (canPick) colors.textPrimary else colors.textSecondary.copy(alpha = 0.5f),
+                )
+            }
         }
         ComposerFlagChip(stringResource(R.string.feed_nsfw), state.isNSFW, colors.dangerRed, onToggleNSFW)
         ComposerFlagChip(stringResource(R.string.feed_spoiler), state.isSpoiler, colors.tint, onToggleSpoiler)

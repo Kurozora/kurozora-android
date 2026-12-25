@@ -6,6 +6,7 @@ import app.kurozora.core.feed.editing.ComposerFormat
 import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.core.feed.glyphs.BundledKuroChanGlyphSource
 import app.kurozora.core.feed.glyphs.RecentGlyphStore
+import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
@@ -315,5 +316,53 @@ class FeedComposerViewModelTest {
         vm.insertEmoji("🔥")
         assertEquals("🔥", vm.state.value.text)
         assertTrue(vm.state.value.recentGlyphs.isEmpty())
+    }
+
+    @Test
+    fun attachedImagesBlockPostingUntilTheApiTakesThem() {
+        val vm = composer(mockKit())
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.updateText("look at this")
+        assertTrue(vm.state.value.canPost)
+
+        val picked = (1..5).map { ComposerMedia("content://media/picker/$it", "image/png") }
+        vm.addMedia(picked)
+        assertEquals(4, vm.state.value.media.size)
+        assertEquals("@string/${R.string.feed_composer_media_limit}(4)", vm.state.value.mediaNotice)
+        assertTrue(vm.state.value.isBlockedByMedia)
+        assertFalse(vm.state.value.canPost)
+        assertFalse(vm.state.value.canAttachMedia)
+
+        vm.post()
+        assertFalse(vm.state.value.isPosting)
+
+        vm.openAltText(picked[0].uri)
+        assertEquals(picked[0].uri, vm.state.value.altTextUri)
+        vm.saveAltText(picked[0].uri, "a sleepy cat")
+        assertEquals("a sleepy cat", vm.state.value.media[0].altText)
+        assertNull(vm.state.value.altTextUri)
+
+        picked.take(4).forEach { vm.removeMedia(it.uri) }
+        assertTrue(vm.state.value.media.isEmpty())
+        assertNull(vm.state.value.mediaNotice)
+        assertTrue(vm.state.value.canPost)
+    }
+
+    @Test
+    fun imagesCountAsChangesAndCannotBeAddedToAnEdit() = runBlocking {
+        val kit = mockKit()
+        val events = FeedComposerEvents()
+        val message: FeedMessage = loadedFeed(kit, events).state.value.explorePaged.items.first()
+        val vm = composer(kit, events)
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        assertFalse(vm.state.value.hasChanges)
+        vm.addMedia(listOf(ComposerMedia("content://media/picker/1")))
+        assertTrue(vm.state.value.hasChanges)
+
+        vm.reset()
+        vm.open(FeedComposerRequest(ComposerMode.EDIT, target = message, id = 2))
+        assertFalse(vm.state.value.canAttachMedia)
+        vm.addMedia(listOf(ComposerMedia("content://media/picker/1")))
+        assertTrue(vm.state.value.media.isEmpty())
     }
 }

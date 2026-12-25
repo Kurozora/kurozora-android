@@ -2275,6 +2275,14 @@
     <string name="feed_emoji_food">Comida</string>
     <string name="feed_emoji_activities">Actividades</string>
     <string name="feed_emoji_symbols">Símbolos</string>
+    <string name="feed_composer_add_image">Añadir imágenes</string>
+    <string name="feed_composer_remove_image">Quitar imagen</string>
+    <string name="feed_composer_image_n">Imagen %1$d</string>
+    <string name="feed_composer_alt_edit">Describir imagen</string>
+    <string name="feed_composer_alt_title">Descripción de la imagen</string>
+    <string name="feed_composer_alt_hint">Describe esta imagen para quienes no pueden verla.</string>
+    <string name="feed_composer_media_limit">Puedes adjuntar hasta %1$d imágenes.</string>
+    <string name="feed_composer_media_blocked">Aún no se pueden publicar imágenes: la API de Kurozora no acepta adjuntos. Quítalas para publicar.</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">Queda %1$d carácter</item>
         <item quantity="other">Quedan %1$d caracteres</item>

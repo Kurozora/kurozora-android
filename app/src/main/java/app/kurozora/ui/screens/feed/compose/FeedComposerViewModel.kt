@@ -9,6 +9,9 @@ import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.core.feed.editing.EditHistory
 import app.kurozora.core.feed.editing.MarkdownEditOps
 import app.kurozora.core.feed.glyphs.FeedGlyph
+import app.kurozora.core.feed.media.ComposerCapabilities
+import app.kurozora.core.feed.media.ComposerMedia
+import app.kurozora.core.feed.media.ComposerMediaRules
 import app.kurozora.core.feed.glyphs.RecentGlyphStore
 import app.kurozora.core.feed.markdown.FeedCharCounter
 import app.kurozora.core.i18n.AppStrings
@@ -41,6 +44,7 @@ class FeedComposerViewModel(
     private val strings: AppStrings = AppStrings.ResourceIds,
     private val charLimit: () -> Int = { FeedMessage.maxCharacterLimit },
     private val recentGlyphStore: RecentGlyphStore? = null,
+    private val capabilities: ComposerCapabilities = ComposerCapabilities.Current,
 ) : ViewModel() {
 
     /** The last keyboard height seen, in pixels, so the panel opens at the keyboard's size. */
@@ -69,7 +73,47 @@ class FeedComposerViewModel(
             charCount = FeedCharCounter.count(text),
             charLimit = charLimit(),
             recentGlyphs = recentGlyphStore?.recent().orEmpty(),
+            imagesSupported = capabilities.images,
         )
+    }
+
+    /** Attaches what the Photo Picker returned, up to the limit, and says if some did not fit. */
+    fun addMedia(picked: List<ComposerMedia>) {
+        if (picked.isEmpty() || !_state.value.canAttachMedia) return
+        val result = ComposerMediaRules.add(_state.value.media, picked)
+        _state.update {
+            it.copy(
+                media = result.media,
+                mediaNotice = if (result.dropped > 0) {
+                    strings.get(R.string.feed_composer_media_limit, ComposerMediaRules.MAX_ATTACHMENTS)
+                } else {
+                    null
+                },
+            )
+        }
+    }
+
+    fun removeMedia(uri: String) {
+        _state.update {
+            it.copy(
+                media = ComposerMediaRules.remove(it.media, uri),
+                mediaNotice = null,
+                altTextUri = it.altTextUri.takeUnless { open -> open == uri },
+            )
+        }
+    }
+
+    fun openAltText(uri: String) {
+        if (_state.value.media.none { it.uri == uri }) return
+        _state.update { it.copy(altTextUri = uri) }
+    }
+
+    fun dismissAltText() {
+        _state.update { it.copy(altTextUri = null) }
+    }
+
+    fun saveAltText(uri: String, altText: String) {
+        _state.update { it.copy(media = ComposerMediaRules.withAltText(it.media, uri, altText), altTextUri = null) }
     }
 
     /** Replaces the whole text, with the caret at its end. */
@@ -189,7 +233,7 @@ class FeedComposerViewModel(
     /** Forgets the closed composer, so the next request starts empty. */
     fun reset() {
         history.clear()
-        _state.value = FeedComposerUiState(charLimit = charLimit())
+        _state.value = FeedComposerUiState(charLimit = charLimit(), imagesSupported = capabilities.images)
     }
 
     fun post() {

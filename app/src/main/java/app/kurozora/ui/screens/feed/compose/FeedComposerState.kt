@@ -1,6 +1,8 @@
 package app.kurozora.ui.screens.feed.compose
 
 import app.kurozora.core.feed.editing.ComposerText
+import app.kurozora.core.feed.media.ComposerMedia
+import app.kurozora.core.feed.media.ComposerMediaRules
 import app.kurozora.ui.screens.feed.ComposerMode
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -82,6 +84,14 @@ data class FeedComposerUiState(
     val expressionTab: ExpressionTab? = null,
     /** Emoji as themselves and glyphs as `:token:`, newest first. */
     val recentGlyphs: List<String> = emptyList(),
+    /** Images picked for the post, in order. */
+    val media: List<ComposerMedia> = emptyList(),
+    /** Whether the API takes images; while it does not, attached ones keep the post from going out. */
+    val imagesSupported: Boolean = false,
+    /** The image whose description is being written. */
+    val altTextUri: String? = null,
+    /** Said once under the images, such as when more were picked than fit. */
+    val mediaNotice: String? = null,
 ) {
     val text: String get() = value.text
 
@@ -91,9 +101,17 @@ data class FeedComposerUiState(
     val remaining: Int get() = charLimit - charCount
     val isOverLimit: Boolean get() = charCount > charLimit
 
-    /** Closing now would lose something the user typed. */
-    val hasChanges: Boolean get() = text != initialText
+    /** Closing now would lose something the user typed or picked. */
+    val hasChanges: Boolean get() = text != initialText || media.isNotEmpty()
 
+    /** An edit changes only the text, so images can be added to new posts, replies and quotes. */
+    val canAttachMedia: Boolean
+        get() = mode != ComposerMode.EDIT && media.size < ComposerMediaRules.MAX_ATTACHMENTS && !isPosting
+
+    /** Images are attached but the API cannot take them yet. */
+    val isBlockedByMedia: Boolean get() = media.isNotEmpty() && !imagesSupported
+
+    // Sending images is not written yet; when the API takes them, post() and this rule change together.
     val canPost: Boolean
-        get() = request != null && text.isNotBlank() && !isOverLimit && !isPosting && !isFinished
+        get() = request != null && text.isNotBlank() && !isBlockedByMedia && !isOverLimit && !isPosting && !isFinished
 }

@@ -2351,6 +2351,14 @@
     <string name="feed_emoji_food">طعام</string>
     <string name="feed_emoji_activities">أنشطة</string>
     <string name="feed_emoji_symbols">رموز</string>
+    <string name="feed_composer_add_image">إضافة صور</string>
+    <string name="feed_composer_remove_image">إزالة الصورة</string>
+    <string name="feed_composer_image_n">الصورة %1$d</string>
+    <string name="feed_composer_alt_edit">وصف الصورة</string>
+    <string name="feed_composer_alt_title">وصف الصورة</string>
+    <string name="feed_composer_alt_hint">صِف هذه الصورة لمن لا يستطيع رؤيتها.</string>
+    <string name="feed_composer_media_limit">يمكنك إرفاق %1$d صور كحد أقصى.</string>
+    <string name="feed_composer_media_blocked">لا يمكن نشر الصور بعد: واجهة ⁨Kurozora API⁩ لا تقبل المرفقات. أزلها لتتمكن من النشر.</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="zero">الأحرف المتبقية: %1$d</item>
         <item quantity="one">الأحرف المتبقية: %1$d</item>

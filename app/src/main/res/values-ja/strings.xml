@@ -2247,6 +2247,14 @@
     <string name="feed_emoji_food">食べ物</string>
     <string name="feed_emoji_activities">アクティビティ</string>
     <string name="feed_emoji_symbols">記号</string>
+    <string name="feed_composer_add_image">画像を追加</string>
+    <string name="feed_composer_remove_image">画像を削除</string>
+    <string name="feed_composer_image_n">画像 %1$d</string>
+    <string name="feed_composer_alt_edit">画像の説明を追加</string>
+    <string name="feed_composer_alt_title">画像の説明</string>
+    <string name="feed_composer_alt_hint">画像が見えない人のために、この画像を説明してください。</string>
+    <string name="feed_composer_media_limit">添付できる画像は最大 %1$d 枚です。</string>
+    <string name="feed_composer_media_blocked">画像はまだ投稿できません。Kurozora API が添付ファイルに対応していないためです。投稿するには画像を削除してください。</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="other">残り %1$d 文字</item>
     </plurals>

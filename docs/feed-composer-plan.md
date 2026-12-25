@@ -253,7 +253,7 @@ Her faz kendi içinde derlenir ve test edilir. Fazlar ayrı commit'ler olacak.
 - GIF sekmesi: `GifSource` arayüzü, karolar, staggered grid, favoriler; bugün dürüst boş durum.
 - Uzun basınca önizleme, "hareketi azalt" desteği.
 
-**Faz 5: Medya ekleri**
+**Faz 5: Medya ekleri** ✅ *(2026-12-25: Photo Picker (en fazla 4, izin gerektirmiyor), X tarzı yatay önizleme, kaldırma, ALT açıklama sheet'i (1000 karakter). kurozora-web `PostFeedRequest` ek kabul etmediği için `ComposerCapabilities.images = false`; resim ekliyken gönderim engelleniyor ve nedeni yazıyor (K7). Düzenleme modunda resim eklenemiyor. **Gboard `contentReceiver` eklenmedi:** Compose'da yalnızca `TextFieldState` tabanlı alan içerik alabiliyor, editörümüz Faz 3'te bilerek `TextFieldValue` ile yazıldı; bunun için editörün taşınması ayrı bir iş. Kırpma aracı ve `animateBounds` yerine `animateItem` kullanıldı.)*
 - Photo Picker (`PickMultipleVisualMedia`, en fazla 4) ve `contentReceiver` (Gboard).
 - Grid önizleme (heron): kaldır, ALT sheet'i, `animateBounds`.
 - İsteğe bağlı: mevcut `ProfileImageStudio` kırpma aracını yeniden kullanmak.
