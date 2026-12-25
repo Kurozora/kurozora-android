@@ -9,6 +9,7 @@ import app.kurozora.core.settings.KeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.core.util.withLibraryStatus
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.auth.AuthViewModel
 import app.kurozora.ui.screens.favorite.FavoriteViewModel
 import app.kurozora.ui.screens.library.LibraryViewModel
@@ -17,7 +18,6 @@ import app.kurozora.ui.screens.reminder.ReminderViewModel
 import app.kurozora.ui.state.KurozoraAppState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -68,14 +68,6 @@ class Phase6AuthProfileLibraryTest {
         override fun keys(): Set<String> = map.keys.toSet()
     }
 
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
-
     @Test
     fun authSignInPersistsSessionAcrossColdRestartAndHandles401VsTransientErrors() = runBlocking {
         val store = InMemoryKeyValueStore()
@@ -87,7 +79,7 @@ class Phase6AuthProfileLibraryTest {
             requireAuthForMeEndpoints = false
         }
 
-        val authVm = AuthViewModel(kit, accountManager)
+        val authVm = mainDispatcherRule.track(AuthViewModel(kit, accountManager))
         authVm.updateEmail("tester@kurozora.app")
         authVm.updatePassword("unit-test-secret")
 
@@ -257,12 +249,12 @@ class Phase6AuthProfileLibraryTest {
             .build()
 
         val testAccountManager = AccountManager(SettingsManager(InMemoryKeyValueStore()))
-        val vm = ProfileViewModel(
+        val vm = mainDispatcherRule.track(ProfileViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             userActionHandler = UserActionHandler(kit, OfflineActionQueue(testAccountManager)),
             accountManager = null,
-        )
+        ))
 
         vm.fetchUserDetails("2001")
         awaitUntil {
@@ -356,12 +348,12 @@ class Phase6AuthProfileLibraryTest {
             .build()
 
         val testAccountManager = AccountManager(SettingsManager(InMemoryKeyValueStore()))
-        val vm = LibraryViewModel(
+        val vm = mainDispatcherRule.track(LibraryViewModel(
             kurozoraKit = kit,
             userActionHandler = UserActionHandler(kit, OfflineActionQueue(testAccountManager)),
             accountManager = null,
             itemBatchFetcher = ItemBatchFetcher(kit),
-        )
+        ))
 
         vm.loadLibrary(KKLibrary.Kind.SHOWS, KKLibrary.Status.INPROGRESS)
         awaitUntil { vm.state.value.shows.size == 1 && !vm.state.value.isLoading }
@@ -435,7 +427,7 @@ class Phase6AuthProfileLibraryTest {
         val handler = UserActionHandler(kit, OfflineActionQueue(testAccountManager))
 
         // Favorites
-        val favVm = FavoriteViewModel(kit, handler, null)
+        val favVm = mainDispatcherRule.track(FavoriteViewModel(kit, handler, null))
         favVm.loadFavorites(KKLibrary.Kind.SHOWS)
         awaitUntil { favVm.state.value.shows.size == 1 && !favVm.state.value.isLoading }
         favVm.loadMore()
@@ -449,7 +441,7 @@ class Phase6AuthProfileLibraryTest {
         awaitUntil { favVm.state.value.games.map { it.id } == listOf(game1.id) }
 
         // Reminders (Anime-only)
-        val remVm = ReminderViewModel(kit, handler, null)
+        val remVm = mainDispatcherRule.track(ReminderViewModel(kit, handler, null))
         remVm.loadReminders()
         awaitUntil { remVm.state.value.shows.size == 1 && !remVm.state.value.isLoading }
         remVm.loadMore()

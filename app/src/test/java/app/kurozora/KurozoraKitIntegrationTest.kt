@@ -9,6 +9,7 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.components.ErrorMessageProvider
 import app.kurozora.ui.screens.airseason.AirSeasonViewModel
 import app.kurozora.ui.screens.auth.AuthViewModel
@@ -26,7 +27,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -63,18 +63,10 @@ class KurozoraKitIntegrationTest {
             requireTwoFactorOnSignIn = requireTwoFactor
         }
 
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
-
     @Test
     fun exploreViewModelHydratesCategoriesDirectlyFromSdk() = runBlocking {
         val kit = createMockKit()
-        val vm = ExploreViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(ExploreViewModel(kit, ItemBatchFetcher(kit)))
 
         val state = withTimeout(5_000L) {
             vm.uiState.first { !it.isLoading && it.categories.isNotEmpty() }
@@ -90,7 +82,7 @@ class KurozoraKitIntegrationTest {
         val kit = createMockKit()
         val accountManager = AccountManager(SettingsManager(InMemoryKeyValueStore()))
         val handler = UserActionHandler(kit, OfflineActionQueue(accountManager))
-        val vm = ShowDetailViewModel(kit, ItemBatchFetcher(kit), handler)
+        val vm = mainDispatcherRule.track(ShowDetailViewModel(kit, ItemBatchFetcher(kit), handler))
 
         vm.fetchShowDetails("2")
         val success = withTimeout(5_000L) {
@@ -112,20 +104,20 @@ class KurozoraKitIntegrationTest {
         val kit = createMockKit()
         val fetcher = ItemBatchFetcher(kit)
 
-        val searchVm = SearchViewModel(kit, fetcher)
+        val searchVm = mainDispatcherRule.track(SearchViewModel(kit, fetcher))
         searchVm.configureCatalog("search", "Search", null, initialQuery = "Frieren")
         val searchState = withTimeout(5_000L) {
             searchVm.state.first { !it.isLoading && it.shows.isNotEmpty() }
         }
         assertTrue(searchState.shows.any { it.attributes.slug == "frieren" })
 
-        val scheduleVm = ScheduleViewModel(kit)
+        val scheduleVm = mainDispatcherRule.track(ScheduleViewModel(kit))
         val schedState = withTimeout(5_000L) {
             scheduleVm.state.first { !it.isLoading && it.shows.isNotEmpty() }
         }
         assertTrue(schedState.shows.isNotEmpty())
 
-        val seasonVm = AirSeasonViewModel(kit)
+        val seasonVm = mainDispatcherRule.track(AirSeasonViewModel(kit))
         seasonVm.fetchAirSeason("anime", "2026", "Fall")
         val seasonState = withTimeout(5_000L) {
             seasonVm.state.first { !it.isLoading && it.shows.isNotEmpty() }
@@ -138,7 +130,7 @@ class KurozoraKitIntegrationTest {
         val accountManager = AccountManager(SettingsManager(InMemoryKeyValueStore()))
 
         val standardKit = createMockKit(requireTwoFactor = false)
-        val authVm = AuthViewModel(standardKit, accountManager)
+        val authVm = mainDispatcherRule.track(AuthViewModel(standardKit, accountManager))
         authVm.updateEmail("mock@kurozora.app")
         authVm.updatePassword("password123")
         var signedInUser: String? = null
@@ -148,7 +140,7 @@ class KurozoraKitIntegrationTest {
         assertNotNull(accountManager.activeAccount.value)
 
         val twoFactorKit = createMockKit(requireTwoFactor = true)
-        val twoFaVm = AuthViewModel(twoFactorKit, accountManager)
+        val twoFaVm = mainDispatcherRule.track(AuthViewModel(twoFactorKit, accountManager))
         twoFaVm.updateEmail("mock@kurozora.app")
         twoFaVm.updatePassword("password123")
         var twoFaCompleted = false
@@ -193,7 +185,7 @@ class KurozoraKitIntegrationTest {
             kit.mockState!!.library[KKLibrary.Kind.SHOWS.value to "2"]?.status
         )
 
-        val feedVm = FeedViewModel(kit)
+        val feedVm = mainDispatcherRule.track(FeedViewModel(kit))
         feedVm.loadExploreFeed()
         awaitUntil {
             val ui = feedVm.state.value.uiState
@@ -207,12 +199,12 @@ class KurozoraKitIntegrationTest {
         }
         assertTrue(kit.mockState!!.feedMessages.any { it.attributes.content == "Testing KurozoraKit Direct SDK!" })
 
-        val notifVm = NotificationViewModel(kit, accountManager)
+        val notifVm = mainDispatcherRule.track(NotificationViewModel(kit, accountManager))
         notifVm.fetchNotifications()
         awaitUntil { notifVm.state.value.notifications.any { it.id == "4001" } }
         assertTrue(notifVm.state.value.notifications.any { it.id == "4001" })
 
-        val sessionsVm = ActiveSessionsViewModel(kit, accountManager)
+        val sessionsVm = mainDispatcherRule.track(ActiveSessionsViewModel(kit, accountManager))
         sessionsVm.fetchSessions()
         awaitUntil { sessionsVm.state.value.sessions.any { it.id == "sess-1001" } }
         assertTrue(sessionsVm.state.value.sessions.any { it.id == "sess-1001" })

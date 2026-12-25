@@ -4,6 +4,7 @@ import app.kurozora.core.navigation.KurozoraDeepLinkParser
 import app.kurozora.core.util.categoryLabel
 import app.kurozora.core.util.targetRoute
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.components.ErrorMessageProvider
 import app.kurozora.ui.components.UserBadgeType
 import app.kurozora.ui.components.resolveUserBadges
@@ -28,7 +29,6 @@ import app.kurozora.ui.screens.contribution.staff.StaffReviewViewModel
 import app.kurozora.ui.state.KurozoraAppState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.api.IdentityCredential
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.ContributionEntryKind
@@ -53,14 +53,6 @@ class UserContributionSystemTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     private fun mockKit(): KurozoraKit = KurozoraKit.mock {
         latencyMs = 0L
@@ -166,7 +158,7 @@ class UserContributionSystemTest {
     @Test
     fun `MyContributionsViewModel loads progress for non-staff, hides for staff, and withdraws pending`() = runBlocking {
         val kit = mockKit()
-        val vm = MyContributionsViewModel(kit)
+        val vm = mainDispatcherRule.track(MyContributionsViewModel(kit))
 
         vm.load(includeProgress = true)
         awaitUntil { vm.state.value.progress != null && vm.state.value.paged.items.isNotEmpty() }
@@ -187,7 +179,7 @@ class UserContributionSystemTest {
     @Test
     fun `CommunityReviewViewModel requires a note to reject and removes the voted change`() = runBlocking {
         val kit = mockKit()
-        val vm = CommunityReviewViewModel(kit)
+        val vm = mainDispatcherRule.track(CommunityReviewViewModel(kit))
 
         vm.load()
         awaitUntil { vm.state.value.paged.items.isNotEmpty() }
@@ -213,7 +205,7 @@ class UserContributionSystemTest {
     @Test
     fun `CatalogEditorViewModel handles edits, translations, rows, images, seenValues, and 409 conflict`() = runBlocking {
         val kit = mockKit()
-        val vm = CatalogEditorViewModel(kit)
+        val vm = mainDispatcherRule.track(CatalogEditorViewModel(kit))
 
         vm.load(CatalogEditorTarget.Entry(ContributionEntryKind.SHOW, "1"))
         awaitUntil { !vm.state.value.isLoading && vm.state.value.fields.isNotEmpty() }
@@ -288,7 +280,7 @@ class UserContributionSystemTest {
         val kit = mockKit()
 
         // Staff Review
-        val staffVm = StaffReviewViewModel(kit)
+        val staffVm = mainDispatcherRule.track(StaffReviewViewModel(kit))
         staffVm.load()
         awaitUntil { staffVm.state.value.paged.items.isNotEmpty() }
         assertTrue(staffVm.state.value.paged.items.isNotEmpty())
@@ -297,7 +289,7 @@ class UserContributionSystemTest {
         assertTrue(staffVm.state.value.paged.items.isEmpty())
 
         // Importer Suggestions
-        val sugVm = ImporterSuggestionsViewModel(kit)
+        val sugVm = mainDispatcherRule.track(ImporterSuggestionsViewModel(kit))
         sugVm.load()
         awaitUntil { sugVm.state.value.paged.items.isNotEmpty() }
         assertTrue(sugVm.state.value.paged.items.isNotEmpty())
@@ -306,7 +298,7 @@ class UserContributionSystemTest {
         assertTrue(sugVm.state.value.paged.items.isEmpty())
 
         // Entry History & Revert
-        val histVm = EntryHistoryViewModel(kit)
+        val histVm = mainDispatcherRule.track(EntryHistoryViewModel(kit))
         histVm.load(ContributionEntryKind.SHOW, "1")
         awaitUntil { histVm.state.value.paged.items.isNotEmpty() }
         val histChangeId = histVm.state.value.paged.items.first().attributes.changes.first().id
@@ -316,7 +308,7 @@ class UserContributionSystemTest {
         assertTrue(histChangeId in histVm.state.value.revertedChangeIds)
 
         // Locks
-        val lockVm = EntryLocksViewModel(kit)
+        val lockVm = mainDispatcherRule.track(EntryLocksViewModel(kit))
         lockVm.load(ContributionEntryKind.SHOW, "1")
         awaitUntil { lockVm.state.value.lockableFields.isNotEmpty() }
         var lockedOk = false
@@ -327,7 +319,7 @@ class UserContributionSystemTest {
         assertTrue(lockedOk)
 
         // Refresh Sources (only missing==null pre-selected)
-        val refreshVm = RefreshSourcesViewModel(kit)
+        val refreshVm = mainDispatcherRule.track(RefreshSourcesViewModel(kit))
         refreshVm.load(ContributionEntryKind.SHOW, "1")
         awaitUntil { refreshVm.state.value.sources.isNotEmpty() }
         assertEquals(setOf("anidb", "mal"), refreshVm.state.value.selectedKeys)
@@ -336,7 +328,7 @@ class UserContributionSystemTest {
         assertTrue(refreshVm.state.value.submitted)
 
         // Episode Tools & Renumbering
-        val epToolsVm = EpisodeToolsViewModel(kit)
+        val epToolsVm = mainDispatcherRule.track(EpisodeToolsViewModel(kit))
         epToolsVm.load("1")
         awaitUntil { epToolsVm.state.value.form != null }
         assertNotNull(epToolsVm.state.value.form)
@@ -346,7 +338,7 @@ class UserContributionSystemTest {
         awaitUntil { epToolsVm.state.value.applied }
         assertTrue(epToolsVm.state.value.applied)
 
-        val renumVm = RenumberEpisodesViewModel(kit)
+        val renumVm = mainDispatcherRule.track(RenumberEpisodesViewModel(kit))
         renumVm.load("1")
         awaitUntil { renumVm.state.value.preview.isNotEmpty() }
         assertTrue(renumVm.state.value.preview.isNotEmpty())
@@ -356,7 +348,7 @@ class UserContributionSystemTest {
         assertTrue(renumVm.state.value.applied)
 
         // Merge Plan (self-merge blocked; distinct keeper allowed) + Merge submit & DeletedEntries list
-        val mergeVm = EntryRemovalViewModel(kit)
+        val mergeVm = mainDispatcherRule.track(EntryRemovalViewModel(kit))
         mergeVm.load(ContributionEntryKind.SHOW, "1")
         awaitUntil { !mergeVm.state.value.isLoading }
         mergeVm.selectKeeper(EditableMatch(ContributionValue.of(1), "Self"))
@@ -370,7 +362,7 @@ class UserContributionSystemTest {
         awaitUntil { mergeVm.state.value.completed }
         assertTrue(mergeVm.state.value.completed)
 
-        val deletedListVm = DeletedEntriesViewModel(kit)
+        val deletedListVm = mainDispatcherRule.track(DeletedEntriesViewModel(kit))
         deletedListVm.load()
         awaitUntil { deletedListVm.state.value.paged.items.isNotEmpty() }
         assertTrue(deletedListVm.state.value.paged.items.isNotEmpty())
@@ -389,7 +381,7 @@ class UserContributionSystemTest {
     @Test
     fun `CatalogEditorViewModel resets cleanly on discard and submit, reloads on new session, and handles decimal and image undo`() = runBlocking {
         val kit = mockKit()
-        val vm = CatalogEditorViewModel(kit)
+        val vm = mainDispatcherRule.track(CatalogEditorViewModel(kit))
         val target = CatalogEditorTarget.Entry(ContributionEntryKind.SHOW, "1")
 
         // 1. Load session A, mutate, then Discard -> state must be completely reset

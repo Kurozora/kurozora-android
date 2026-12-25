@@ -201,7 +201,7 @@ class KurozoraAppStateTest {
         val kit = createMockKit()
         val fetcher = ItemBatchFetcher(kit)
 
-        val authVm = AuthViewModel(kit)
+        val authVm = mainDispatcherRule.track(AuthViewModel(kit))
         authVm.setMode("sign-up")
         authVm.updateUsername("kirito")
         authVm.updateEmail("kirito@kurozora.app")
@@ -211,13 +211,13 @@ class KurozoraAppStateTest {
         assertEquals("kirito@kurozora.app", authVm.state.value.email)
         assertEquals("secret123", authVm.state.value.password)
 
-        val libraryVm = LibraryViewModel(kit)
+        val libraryVm = mainDispatcherRule.track(LibraryViewModel(kit))
         libraryVm.selectKind(KKLibrary.Kind.LITERATURES)
         libraryVm.selectStatus(KKLibrary.Status.COMPLETED)
         assertEquals(KKLibrary.Kind.LITERATURES, libraryVm.state.value.selectedKind)
         assertEquals(KKLibrary.Status.COMPLETED, libraryVm.state.value.selectedStatus)
 
-        val settingsVm = SettingsViewModel(kit)
+        val settingsVm = mainDispatcherRule.track(SettingsViewModel(kit))
         settingsVm.selectLetter("S")
         settingsVm.setActiveEditingSlot("tint")
         settingsVm.toggleSoundEffects()
@@ -227,23 +227,23 @@ class KurozoraAppStateTest {
         assertFalse(settingsVm.state.value.soundEffectsEnabled)
         assertTrue(settingsVm.state.value.showSpoilersByDefault)
 
-        val sessionsVm = ActiveSessionsViewModel(kit)
+        val sessionsVm = mainDispatcherRule.track(ActiveSessionsViewModel(kit))
         sessionsVm.toggleSelectMode()
         assertTrue(sessionsVm.state.value.isSelectMode)
 
-        val notifVm = NotificationViewModel(kit)
+        val notifVm = mainDispatcherRule.track(NotificationViewModel(kit))
         notifVm.toggleSelectMode()
         assertTrue(notifVm.state.value.isSelectMode)
 
-        val recapVm = RecapItemViewModel(kit)
+        val recapVm = mainDispatcherRule.track(RecapItemViewModel(kit))
         recapVm.setArchiveMode(true)
         assertTrue(recapVm.state.value.isArchiveMode)
 
-        val seasonVm = SeasonDetailViewModel(kit, fetcher)
+        val seasonVm = mainDispatcherRule.track(SeasonDetailViewModel(kit, fetcher))
         seasonVm.selectCanonFilter("FILLER")
         assertEquals("FILLER", seasonVm.state.value.selectedCanonFilter)
 
-        val welcomeVm = WelcomeViewModel(kit)
+        val welcomeVm = mainDispatcherRule.track(WelcomeViewModel(kit))
         welcomeVm.setPageSlug("compare")
         welcomeVm.toggleFaq(0)
         assertEquals("compare", welcomeVm.state.value.pageSlug)

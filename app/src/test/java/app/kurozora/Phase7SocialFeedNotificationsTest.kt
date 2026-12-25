@@ -9,6 +9,7 @@ import app.kurozora.core.util.isReadUi
 import app.kurozora.core.util.locationSummaryText
 import app.kurozora.core.util.platformName
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.components.PrimaryNavItems
 import app.kurozora.ui.components.TabletTopbarNavItems
 import app.kurozora.ui.screens.feed.ComposerMode
@@ -25,7 +26,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate as KxLocalDate
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -68,14 +68,6 @@ class Phase7SocialFeedNotificationsTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     private fun testFeedMessage(
         id: String,
@@ -223,7 +215,7 @@ class Phase7SocialFeedNotificationsTest {
             }
         }
 
-        val vm = FeedViewModel(kit)
+        val vm = mainDispatcherRule.track(FeedViewModel(kit))
         vm.loadExploreFeed()
         awaitUntil { vm.state.value.explorePaged.items.size == 1 && !vm.state.value.explorePaged.isLoading }
         assertEquals("exp-1", vm.state.value.explorePaged.items.first().id)
@@ -262,7 +254,7 @@ class Phase7SocialFeedNotificationsTest {
             .maxRetries(0)
             .build()
         val emptyAccountManager = AccountManager(SettingsManager(InMemoryKeyValueStore()))
-        val guestVm = FeedViewModel(liveGuestKit, emptyAccountManager)
+        val guestVm = mainDispatcherRule.track(FeedViewModel(liveGuestKit, emptyAccountManager))
         guestVm.selectTab(FeedTab.HOME)
         delay(80L)
         assertTrue(guestVm.state.value.isHomeRequiresAuth)
@@ -297,7 +289,7 @@ class Phase7SocialFeedNotificationsTest {
             }
         }
 
-        val vm = FeedViewModel(kit)
+        val vm = mainDispatcherRule.track(FeedViewModel(kit))
         vm.loadExploreFeed()
         awaitUntil { vm.state.value.explorePaged.items.any { it.id == "2001" } }
 
@@ -413,7 +405,7 @@ class Phase7SocialFeedNotificationsTest {
             }
         }
 
-        val vm = NotificationViewModel(kit)
+        val vm = mainDispatcherRule.track(NotificationViewModel(kit))
         vm.fetchNotifications()
         awaitUntil { vm.state.value.notifications.size == 1 && !vm.state.value.isLoading }
         assertEquals(1, vm.state.value.unreadCount)
@@ -494,7 +486,7 @@ class Phase7SocialFeedNotificationsTest {
             }
         }
 
-        val vm = ActiveSessionsViewModel(kit)
+        val vm = mainDispatcherRule.track(ActiveSessionsViewModel(kit))
         vm.fetchSessions()
         awaitUntil { vm.state.value.sessions.size == 2 && !vm.state.value.isLoading }
 
@@ -539,7 +531,7 @@ class Phase7SocialFeedNotificationsTest {
                 MockRouteResponse(200, json.encodeToString(RecapResponse(emptyList(), next = null)))
             }
         }
-        val emptyVm = RecapItemViewModel(emptyKit)
+        val emptyVm = mainDispatcherRule.track(RecapItemViewModel(emptyKit))
         emptyVm.fetchRecaps()
         awaitUntil { !emptyVm.state.value.isLoading }
         assertTrue(emptyVm.state.value.recaps.isEmpty())
@@ -552,7 +544,7 @@ class Phase7SocialFeedNotificationsTest {
             latencyMs = 0L
             jitterMs = 0L
         }
-        val vm = RecapItemViewModel(populatedKit, null, ItemBatchFetcher(populatedKit))
+        val vm = mainDispatcherRule.track(RecapItemViewModel(populatedKit, null, ItemBatchFetcher(populatedKit)))
         vm.fetchRecaps()
         awaitUntil { vm.state.value.recaps.isNotEmpty() && !vm.state.value.isLoading && !vm.state.value.isLoadingDetails }
         assertNotNull(vm.state.value.selectedRecap)
@@ -600,7 +592,7 @@ class Phase7SocialFeedNotificationsTest {
             }
         }
 
-        val vm = LeaderboardViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(LeaderboardViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchLeaderboard()
         awaitUntil { vm.state.value.entries.size == 2 && !vm.state.value.isLoading }
         assertEquals(listOf("u-103", "u-101"), vm.state.value.entries.map { it.id })

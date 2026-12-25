@@ -7,6 +7,7 @@ import app.kurozora.core.navigation.DeepLinkRequest
 import app.kurozora.core.navigation.DeepLinkResolver
 import app.kurozora.core.navigation.KurozoraDeepLinkParser
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.components.BottomBarNavItems
 import app.kurozora.ui.components.shouldShowPrimaryNav
 import app.kurozora.ui.navigation.canonicalTransitionKey
@@ -20,9 +21,7 @@ import app.kurozora.ui.screens.schedule.ScheduleViewModel
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.state.NavigationDirection
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -58,14 +57,6 @@ class PhaseE1NavigationHapticsDeepLinksTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     private fun testShow(id: String, title: String, slug: String = title.lowercase().replace(" ", "-")): Show = Show(
         id = id,
@@ -499,7 +490,7 @@ class PhaseE1NavigationHapticsDeepLinksTest {
         }
 
         // 1. LibraryViewModel PTR preserves existing items while isRefreshing == true
-        val libVm = LibraryViewModel(kit)
+        val libVm = mainDispatcherRule.track(LibraryViewModel(kit))
         libVm.loadLibrary(KKLibrary.Kind.SHOWS, KKLibrary.Status.INPROGRESS)
         awaitUntil { libVm.state.value.shows.size == 2 && !libVm.state.value.isLoading }
 
@@ -511,7 +502,7 @@ class PhaseE1NavigationHapticsDeepLinksTest {
         assertEquals(2, libVm.state.value.shows.size)
 
         // 2. FavoriteViewModel PTR preserves existing items while isRefreshing == true
-        val favVm = FavoriteViewModel(kit)
+        val favVm = mainDispatcherRule.track(FavoriteViewModel(kit))
         favVm.loadFavorites(KKLibrary.Kind.SHOWS)
         awaitUntil { favVm.state.value.shows.size == 1 && !favVm.state.value.isLoading }
 
@@ -523,7 +514,7 @@ class PhaseE1NavigationHapticsDeepLinksTest {
         assertEquals(1, favVm.state.value.shows.size)
 
         // 3. ReminderViewModel PTR preserves existing items while isRefreshing == true
-        val remVm = ReminderViewModel(kit)
+        val remVm = mainDispatcherRule.track(ReminderViewModel(kit))
         remVm.loadReminders()
         awaitUntil { remVm.state.value.shows.size == 1 && !remVm.state.value.isLoading }
 
@@ -535,7 +526,7 @@ class PhaseE1NavigationHapticsDeepLinksTest {
         assertEquals(1, remVm.state.value.shows.size)
 
         // 4. ChartsViewModel PTR preserves existing IDs & hydrated items while isRefreshing == true
-        val chartsVm = ChartsViewModel(kit, ItemBatchFetcher(kit))
+        val chartsVm = mainDispatcherRule.track(ChartsViewModel(kit, ItemBatchFetcher(kit)))
         chartsVm.selectTab(ChartTab.ANIME)
         awaitUntil { chartsVm.state.value.activeIds.size == 1 && chartsVm.state.value.activeHydrated.containsKey("1") }
 
@@ -564,7 +555,7 @@ class PhaseE1NavigationHapticsDeepLinksTest {
             }
         }
 
-        val feedVm = FeedViewModel(kit)
+        val feedVm = mainDispatcherRule.track(FeedViewModel(kit))
         feedVm.openMessageById("msg-888")
 
         awaitUntil {

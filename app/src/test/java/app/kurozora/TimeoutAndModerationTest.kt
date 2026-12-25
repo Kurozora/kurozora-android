@@ -6,6 +6,7 @@ import app.kurozora.core.local.sync.classifyModerationNotificationEvent
 import app.kurozora.core.util.categoryLabel
 import app.kurozora.core.util.targetRoute
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.components.ErrorMessageProvider
 import app.kurozora.ui.components.ErrorType
 import app.kurozora.ui.components.errorTypeFromError
@@ -29,10 +30,8 @@ import app.kurozora.ui.screens.moderation.validateAppealMessage
 import app.kurozora.ui.screens.moderation.validateIssueTimeoutNote
 import app.kurozora.ui.state.KurozoraAppState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeout
 import kurozorakit.api.IdentityCredential
 import kurozorakit.core.KurozoraKit
 import kurozorakit.core.realtime.UserNotificationEvent
@@ -303,14 +302,6 @@ class TimeoutAndModerationTest {
         assertTrue(appState.isAuthenticated)
     }
 
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
-
     @Test
     fun feedViewModelPreservesDraftAndFlagsTimedOutEventOn423() = runBlocking {
         val kit = KurozoraKit.mock {
@@ -326,7 +317,7 @@ class TimeoutAndModerationTest {
             )
         }
 
-        val vm = FeedViewModel(kit)
+        val vm = mainDispatcherRule.track(FeedViewModel(kit))
         vm.openComposer(ComposerMode.NEW_MESSAGE)
         vm.updateComposerContent("Draft post preserved on 423")
         vm.postMessage()
@@ -345,7 +336,7 @@ class TimeoutAndModerationTest {
         val mockState = kit.mockState!!
         val targetId = mockState.users.first { it.id != mockState.currentUserId && it.attributes.role == null }.id
 
-        val vm = StaffUserModerationViewModel(kit, strings = AppStrings.ResourceIds)
+        val vm = mainDispatcherRule.track(StaffUserModerationViewModel(kit, strings = AppStrings.ResourceIds))
         vm.load(targetId, canModerate = true, canEditCatalog = true, forceRefresh = true)
         awaitUntil { vm.state.value.targetUser != null && !vm.state.value.isLoadingTimeout }
 

@@ -195,30 +195,30 @@ class PhaseN3PreferenceInfrastructureTest {
             setDefaultSearchScope(KKSearchScope.library)
         }
 
-        val libraryVm = LibraryViewModel(
+        val libraryVm = mainDispatcherRule.track(LibraryViewModel(
             kurozoraKit = kit,
             settingsManager = settingsManager,
-        )
+        ))
         assertEquals(KKLibrary.Kind.LITERATURES, libraryVm.state.value.selectedKind)
         assertEquals(MediaCardViewMode.List, libraryVm.state.value.mediaCard)
         assertEquals(4, libraryVm.state.value.columnCount)
 
-        val seasonVm = SeasonDetailViewModel(
+        val seasonVm = mainDispatcherRule.track(SeasonDetailViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             settingsManager = settingsManager,
-        )
+        ))
         assertTrue(seasonVm.state.value.hideFillers)
         assertEquals("HIDE FILLERS", seasonVm.state.value.selectedCanonFilter)
 
-        val searchVm = SearchViewModel(
+        val searchVm = mainDispatcherRule.track(SearchViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             keyValueStore = store,
             debounceMillis = 0L,
             suggestionsDebounceMillis = 0L,
             settingsManager = settingsManager,
-        )
+        ))
         // Authenticated global search honors KKSearchScope.library default
         searchVm.configureCatalog(
             catalogType = "search",
@@ -231,14 +231,14 @@ class PhaseN3PreferenceInfrastructureTest {
         assertEquals(SearchTab.libraryTabs, searchVm.state.value.availableTabs)
 
         // Guest global search falls back safely to KKSearchScope.kurozora (no doomed 401)
-        val guestSearchVm = SearchViewModel(
+        val guestSearchVm = mainDispatcherRule.track(SearchViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             keyValueStore = store,
             debounceMillis = 0L,
             suggestionsDebounceMillis = 0L,
             settingsManager = settingsManager,
-        )
+        ))
         guestSearchVm.configureCatalog(
             catalogType = "search",
             title = "Search Kurozora",

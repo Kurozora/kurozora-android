@@ -15,13 +15,12 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.library.LibraryViewModel
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
 import app.kurozora.ui.state.KurozoraAppState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.api.AccountUser
 import kurozorakit.core.KurozoraKit
 import kurozorakit.core.mock.KurozoraMockConfig
@@ -82,18 +81,6 @@ class LibrarySyncIntegrationTest {
         genresJson = LocalTrackableEntity.encodeGenres(genres),
         updatedAtEpoch = 1_700_000_000L,
     )
-
-    private suspend fun awaitCondition(
-        timeoutMs: Long = 3_000L,
-        pollMs: Long = 10L,
-        predicate: () -> Boolean,
-    ) {
-        withTimeout(timeoutMs) {
-            while (!predicate()) {
-                delay(pollMs)
-            }
-        }
-    }
 
     // -------------------------------------------------------------------------
     // 1. UserActionHandler zero-double-queue & idempotent unwatch
@@ -256,7 +243,7 @@ class LibrarySyncIntegrationTest {
         )
         val realtimeBridge = LibraryRealtimeBridge(kit, syncEngine, importClearDelayMs = 0L)
 
-        val vm = LibraryViewModel(
+        val vm = mainDispatcherRule.track(LibraryViewModel(
             kurozoraKit = kit,
             userActionHandler = actionHandler,
             accountManager = accountManager,
@@ -264,12 +251,12 @@ class LibrarySyncIntegrationTest {
             libraryOutbox = outbox,
             librarySyncEngine = syncEngine,
             libraryRealtimeBridge = realtimeBridge,
-        )
+        ))
 
         // 2a. triggerSync() syncs from KurozoraKit.mock() into LibraryStore, populates showsPage,
         //     mediaTypeBreakdown, and real lastSyncedAtEpoch.
         vm.triggerSync()
-        awaitCondition {
+        awaitUntil {
             val s = vm.state.value
             s.isServingLocalStore &&
                 s.showsPage.items.isNotEmpty() &&
@@ -311,7 +298,7 @@ class LibrarySyncIntegrationTest {
         mockState.recordedRequests.clear()
 
         vm.selectSort(KKLibrary.SortType.ALPHABETICALLY, KKLibrary.Option.ASCENDING)
-        awaitCondition {
+        awaitUntil {
             val ids = vm.state.value.showsPage.items.map { it.id }
             val idxA = ids.indexOf("loc-a")
             val idxM = ids.indexOf("loc-m")
@@ -332,7 +319,7 @@ class LibrarySyncIntegrationTest {
         vm.updateQuery("Nebula")
         mainDispatcherRule.dispatcher.scheduler.advanceTimeBy(100L)
         mainDispatcherRule.dispatcher.scheduler.runCurrent()
-        awaitCondition {
+        awaitUntil {
             val items = vm.state.value.showsPage.items
             items.size == 1 && items.first().id == "loc-m"
         }
@@ -349,13 +336,13 @@ class LibrarySyncIntegrationTest {
         val nextRewatchCount = initialOverlay.rewatchCount + 3
 
         vm.toggleItemHidden(itemId = targetId, kind = KKLibrary.Kind.SHOWS, currentlyHidden = initialHidden)
-        awaitCondition {
+        awaitUntil {
             libraryStore.effectiveLibrary(accountA, KKLibrary.Kind.SHOWS.value, targetId)?.isHidden == nextHidden
         }
         assertEquals(nextHidden, libraryStore.effectiveLibrary(accountA, KKLibrary.Kind.SHOWS.value, targetId)?.isHidden)
 
         vm.updateRewatchCount(itemId = targetId, kind = KKLibrary.Kind.SHOWS, rewatchCount = nextRewatchCount)
-        awaitCondition {
+        awaitUntil {
             libraryStore.effectiveLibrary(accountA, KKLibrary.Kind.SHOWS.value, targetId)?.rewatchCount == nextRewatchCount
         }
         assertEquals(nextRewatchCount, libraryStore.effectiveLibrary(accountA, KKLibrary.Kind.SHOWS.value, targetId)?.rewatchCount)
@@ -398,13 +385,13 @@ class LibrarySyncIntegrationTest {
         assertNotNull(libraryStore.effectiveLibrary(accountA, KKLibrary.Kind.SHOWS.value, "show-101"))
         assertNotNull(libraryStore.effectiveLibrary(accountA, KKLibrary.Kind.LITERATURES.value, "lit-202"))
 
-        val settingsVm = SettingsViewModel(
+        val settingsVm = mainDispatcherRule.track(SettingsViewModel(
             kurozoraKit = kit,
             accountManager = accountManager,
             settingsManager = settingsManager,
             libraryStore = libraryStore,
             libraryOutbox = outbox,
-        )
+        ))
 
         settingsVm.selectDeleteLibraryKind("Anime")
         mockState.recordedRequests.clear()
@@ -414,7 +401,7 @@ class LibrarySyncIntegrationTest {
             clearedKind = kind
         }
 
-        awaitCondition { clearedKind == KKLibrary.Kind.SHOWS && !settingsVm.state.value.isDangerActionLoading }
+        awaitUntil { clearedKind == KKLibrary.Kind.SHOWS && !settingsVm.state.value.isDangerActionLoading }
 
         // Verify server DELETE /v1/me/library/clear was invoked
         val clearReq = mockState.recordedRequests.firstOrNull {
@@ -598,7 +585,7 @@ class LibrarySyncIntegrationTest {
             accountId = accountA,
             scope = this,
         )
-        awaitCondition {
+        awaitUntil {
             bridge.importProgress.value == null &&
                 mockState.recordedRequests.any { it.method == "POST" && it.path == "me/library/sync" }
         }
