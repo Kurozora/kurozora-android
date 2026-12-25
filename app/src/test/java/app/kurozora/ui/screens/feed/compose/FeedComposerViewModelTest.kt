@@ -4,6 +4,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import app.kurozora.core.feed.editing.ComposerFormat
 import app.kurozora.core.feed.editing.ComposerText
+import app.kurozora.core.feed.glyphs.BundledKuroChanGlyphSource
+import app.kurozora.core.feed.glyphs.RecentGlyphStore
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
@@ -267,4 +269,51 @@ class FeedComposerViewModelTest {
         assertFalse(vm.state.value.isFormatBarVisible)
     }
 
+    @Test
+    fun expressionPanelInsertsOverTheSelectionAndRemembersWhatWasPicked() {
+        val saved = InMemoryKeyValueStore()
+        val store = RecentGlyphStore({ saved.getStringOrNull("recent") }, { saved.putString("recent", it) })
+        val vm = mainDispatcherRule.track(
+            FeedComposerViewModel(mockKit(), FeedComposerEvents(), charLimit = { 280 }, recentGlyphStore = store)
+        )
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.onEditorChange(ComposerText("hi there", 3, 8))
+
+        vm.showExpressionPanel(ExpressionTab.Stickers)
+        assertEquals(ExpressionTab.Stickers, vm.state.value.expressionTab)
+
+        vm.insertEmoji("👋")
+        assertEquals("hi 👋", vm.state.value.text)
+
+        val heart = BundledKuroChanGlyphSource.find("kurochan-heart")!!
+        vm.insertGlyph(heart)
+        assertEquals("hi 👋:kurochan-heart:", vm.state.value.text)
+        assertEquals(listOf(":kurochan-heart:", "👋"), vm.state.value.recentGlyphs)
+
+        vm.insertRecent("👋")
+        assertEquals("hi 👋:kurochan-heart:👋", vm.state.value.text)
+        assertEquals(listOf("👋", ":kurochan-heart:"), vm.state.value.recentGlyphs)
+
+        vm.undo()
+        assertEquals("hi 👋:kurochan-heart:", vm.state.value.text)
+
+        // A new composer for the same account starts with what was used before.
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 2))
+        assertEquals(listOf("👋", ":kurochan-heart:"), vm.state.value.recentGlyphs)
+        assertNull(vm.state.value.expressionTab)
+    }
+
+    @Test
+    fun previewingClosesTheExpressionPanel() {
+        val vm = composer(mockKit())
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.showExpressionPanel(ExpressionTab.Emoji)
+
+        vm.setPreviewing(true)
+        assertNull(vm.state.value.expressionTab)
+
+        vm.insertEmoji("🔥")
+        assertEquals("🔥", vm.state.value.text)
+        assertTrue(vm.state.value.recentGlyphs.isEmpty())
+    }
 }

@@ -48,6 +48,9 @@ class FeedComposerEvents {
     }
 }
 
+/** The expression panel's tabs, in the kurozora.app order. */
+enum class ExpressionTab { Gifs, Stickers, Emoji }
+
 /** The link dialog: [label] starts as the selected text; [isInvalid] once a bad address was tried. */
 data class ComposerLinkDraft(val label: String, val isInvalid: Boolean = false)
 
@@ -75,6 +78,10 @@ data class FeedComposerUiState(
     /** Showing the post as the feed will show it instead of the editor. */
     val isPreviewing: Boolean = false,
     val linkDraft: ComposerLinkDraft? = null,
+    /** The open tab of the GIF, sticker and emoji panel; null while the keyboard has the space. */
+    val expressionTab: ExpressionTab? = null,
+    /** Emoji as themselves and glyphs as `:token:`, newest first. */
+    val recentGlyphs: List<String> = emptyList(),
 ) {
     val text: String get() = value.text
 

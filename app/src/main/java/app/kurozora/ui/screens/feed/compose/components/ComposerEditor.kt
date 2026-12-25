@@ -70,9 +70,9 @@ internal fun ComposerTextField(
     onValueChange: (ComposerText) -> Unit,
     actions: ComposerEditorActions,
     modifier: Modifier = Modifier,
+    focusRequester: FocusRequester = remember { FocusRequester() },
 ) {
     val colors = LocalKurozoraColors.current
-    val focusRequester = remember { FocusRequester() }
     var field by remember(requestId) { mutableStateOf(value.toFieldValue()) }
     // Kept while the view model agrees, so the keyboard's composing word survives; replaced when
     // the view model changed the text, as after a formatting command or undo.

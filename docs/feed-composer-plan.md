@@ -246,7 +246,7 @@ Her faz kendi içinde derlenir ve test edilir. Fazlar ayrı commit'ler olacak.
 - "Aa" biçim satırı, link diyaloğu, yapıştırma normalleştirme.
 - Önizleme sekmesi (Faz 1 parser'ı + basit bir Compose renderer).
 
-**Faz 4: İfade paneli (Discord tarzı)**
+**Faz 4: İfade paneli (Discord tarzı)** ✅ *(2026-12-25: emoji listesi sitedeki `window.emojiCategories`'ten üretildi (7 kategori, 257 emoji), sticker'lar webdeki `kurochan-*` token'larıyla birebir; arama kuralları webdekiyle aynı. Son kullanılanlar hesap bazında `SettingsManager`'da. Web'de olmayan ten rengi ve emoji favorileri eklenmedi; Compose grid'de yapışkan başlık olmadığından kategori şeridi + bölüm başlıkları kullanıldı. Sürükleyerek genişletme yapılmadı. GIF araması sunucuda (`$wire.searchGifs`) ve API'de karşılığı yok: sekme dürüst bir "henüz yok" mesajı gösteriyor, `GifSource` arayüzü hazır. One Piece özel emojileri yalnızca sunucuda olduğundan gösterilmiyor.)*
 - Panel altyapısı (klavye yüksekliği hafızası, yer değiştirme, sürükleyerek genişletme): Stoat yöntemiyle, sıfırdan yazılarak.
 - Sticker sekmesi (paketli Kuro-chan, gerçek veri).
 - Emoji sekmesi: Unicode kategorileri, kategori şeridi, yapışkan başlıklar, favoriler, sık kullanılanlar, ten rengi.

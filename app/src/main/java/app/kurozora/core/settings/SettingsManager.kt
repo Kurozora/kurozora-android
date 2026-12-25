@@ -177,6 +177,7 @@ class SettingsManager(
         const val PREF_NOTIFIED_BROADCAST_KEYS = "app.kurozora.pref.notified_broadcast_keys"
         const val PREF_SCHEDULED_REMINDER_COUNT = "app.kurozora.pref.scheduled_reminder_count"
         const val PREF_IDENTITY_CONFIRMATION_METHOD = "app.kurozora.pref.identity_confirmation_method"
+        const val PREF_FEED_RECENT_GLYPHS = "app.kurozora.pref.feed_recent_glyphs"
 
         const val DEFAULT_EPISODE_REMINDER_LEAD_MINUTES = 15
         val ALLOWED_EPISODE_REMINDER_LEAD_MINUTES = setOf(0, 15, 30, 60)
@@ -216,6 +217,7 @@ class SettingsManager(
             PREF_NOTIFIED_BROADCAST_KEYS,
             PREF_SCHEDULED_REMINDER_COUNT,
             PREF_IDENTITY_CONFIRMATION_METHOD,
+            PREF_FEED_RECENT_GLYPHS,
         )
     }
 
@@ -374,6 +376,13 @@ class SettingsManager(
     }
 
     // --- Theme & App Icon Persistence ---
+
+    /** The composer's recently used emoji and stickers, as JSON, for the active account. */
+    fun getFeedRecentGlyphs(): String? = readScoped(PREF_FEED_RECENT_GLYPHS)
+
+    fun setFeedRecentGlyphs(raw: String) {
+        writeScoped(PREF_FEED_RECENT_GLYPHS, raw)
+    }
 
     fun getSelectedThemeId(): String? = readScoped(SELECTED_THEME_ID_KEY)
 

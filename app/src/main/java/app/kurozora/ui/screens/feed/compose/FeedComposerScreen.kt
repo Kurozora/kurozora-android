@@ -29,6 +29,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import app.kurozora.ui.screens.feed.compose.expression.ExpressionPanel
+import app.kurozora.ui.screens.feed.compose.expression.ExpressionPanelActions
+import app.kurozora.ui.screens.feed.compose.expression.KeyboardOrPanel
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -174,10 +183,11 @@ fun FeedComposerHost(
                 currentUser = appState.currentUser,
                 viewModel = viewModel,
                 onClose = requestClose,
+                managesKeyboard = true,
                 modifier = Modifier
                     .fillMaxSize()
                     .background(colors.bgPrimary)
-                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime)),
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
             )
         }
 
@@ -208,8 +218,42 @@ private fun FeedComposerScreen(
     viewModel: FeedComposerViewModel,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    managesKeyboard: Boolean = false,
 ) {
     val colors = LocalKurozoraColors.current
+    val editorFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var lastTab by rememberSaveable { mutableStateOf(ExpressionTab.Emoji) }
+    var awaitingKeyboard by remember { mutableStateOf(false) }
+    var isSearching by remember { mutableStateOf(false) }
+    val panelActions = remember(viewModel) {
+        ExpressionPanelActions(
+            onEmoji = viewModel::insertEmoji,
+            onGlyph = viewModel::insertGlyph,
+            onRecent = viewModel::insertRecent,
+            onTabChange = { tab ->
+                lastTab = tab
+                viewModel.showExpressionPanel(tab)
+            },
+            onSearchFocusChange = { isSearching = it },
+        )
+    }
+    val showKeyboard: () -> Unit = {
+        viewModel.showExpressionPanel(null)
+        awaitingKeyboard = managesKeyboard
+        editorFocus.requestFocus()
+        keyboard?.show()
+    }
+    val toggleExpressions: () -> Unit = {
+        if (state.expressionTab == null) {
+            keyboard?.hide()
+            viewModel.showExpressionPanel(lastTab)
+        } else {
+            showKeyboard()
+        }
+    }
+    BackHandler(enabled = state.expressionTab != null) { viewModel.showExpressionPanel(null) }
+
     val actions = remember(viewModel) {
         ComposerEditorActions(
             onFormat = viewModel::applyFormat,
@@ -272,6 +316,7 @@ private fun FeedComposerScreen(
                         onValueChange = viewModel::onEditorChange,
                         actions = actions,
                         modifier = Modifier.weight(1f),
+                        focusRequester = editorFocus,
                     )
                 }
             }
@@ -293,9 +338,33 @@ private fun FeedComposerScreen(
         FeedComposerBottomBar(
             state = state,
             onToggleFormatBar = viewModel::toggleFormatBar,
+            onToggleExpressions = toggleExpressions,
             onToggleNSFW = viewModel::toggleNSFW,
             onToggleSpoiler = viewModel::toggleSpoiler,
         )
+        if (managesKeyboard) {
+            KeyboardOrPanel(
+                tab = state.expressionTab,
+                recent = state.recentGlyphs,
+                actions = panelActions,
+                keyboardHeightPx = viewModel.keyboardHeightPx,
+                onKeyboardHeight = { viewModel.keyboardHeightPx = it },
+                awaitingKeyboard = awaitingKeyboard,
+                onKeyboardSettled = { awaitingKeyboard = false },
+                isSearching = isSearching,
+                onKeyboardOverPanel = { viewModel.showExpressionPanel(null) },
+            )
+        } else {
+            state.expressionTab?.let { tab ->
+                HorizontalDivider(color = colors.borderPrimary)
+                ExpressionPanel(
+                    tab = tab,
+                    recent = state.recentGlyphs,
+                    actions = panelActions,
+                    modifier = Modifier.fillMaxWidth().height(300.dp),
+                )
+            }
+        }
     }
 }
 
@@ -357,6 +426,7 @@ private fun FeedComposerTopBar(
 private fun FeedComposerBottomBar(
     state: FeedComposerUiState,
     onToggleFormatBar: () -> Unit,
+    onToggleExpressions: () -> Unit,
     onToggleNSFW: () -> Unit,
     onToggleSpoiler: () -> Unit,
 ) {
@@ -386,6 +456,16 @@ private fun FeedComposerBottomBar(
                 .semantics { contentDescription = formatLabel }
                 .padding(horizontal = 12.dp, vertical = 5.dp),
         )
+        val isPanelOpen = state.expressionTab != null
+        IconButton(onClick = onToggleExpressions, enabled = !state.isPreviewing, modifier = Modifier.size(36.dp)) {
+            Icon(
+                imageVector = if (isPanelOpen) Icons.Outlined.Keyboard else Icons.Outlined.EmojiEmotions,
+                contentDescription = stringResource(
+                    if (isPanelOpen) R.string.feed_composer_keyboard else R.string.feed_composer_expressions
+                ),
+                tint = if (state.isPreviewing) colors.textSecondary.copy(alpha = 0.5f) else colors.textPrimary,
+            )
+        }
         ComposerFlagChip(stringResource(R.string.feed_nsfw), state.isNSFW, colors.dangerRed, onToggleNSFW)
         ComposerFlagChip(stringResource(R.string.feed_spoiler), state.isSpoiler, colors.tint, onToggleSpoiler)
         Spacer(Modifier.weight(1f))

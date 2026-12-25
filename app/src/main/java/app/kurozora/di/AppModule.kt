@@ -54,6 +54,7 @@ import java.io.File
 import app.kurozora.core.settings.KeyValueStore
 import app.kurozora.core.settings.SecureAuthKeyValueStore
 import app.kurozora.core.settings.SettingsManager
+import app.kurozora.core.feed.glyphs.RecentGlyphStore
 import app.kurozora.core.settings.SharedPreferencesKeyValueStore
 import app.kurozora.core.translation.MlKitOnDeviceTranslationBackend
 import app.kurozora.core.translation.OnDeviceTranslationManager
@@ -463,7 +464,16 @@ val appModule = module {
         )
     }
     viewModel { FeedViewModel(get(), get(), strings = get(), composerEvents = get(), messageSync = get()) }
-    viewModel { FeedComposerViewModel(get(), get(), get(), strings = get()) }
+    viewModel {
+        val settings: SettingsManager = get()
+        FeedComposerViewModel(
+            get(),
+            get(),
+            get(),
+            strings = get(),
+            recentGlyphStore = RecentGlyphStore(settings::getFeedRecentGlyphs, settings::setFeedRecentGlyphs),
+        )
+    }
     viewModel { NotificationViewModel(get(), get()) }
     viewModel {
         SettingsViewModel(

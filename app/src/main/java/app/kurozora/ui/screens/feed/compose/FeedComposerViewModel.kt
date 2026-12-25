@@ -8,6 +8,8 @@ import app.kurozora.core.feed.editing.ComposerLink
 import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.core.feed.editing.EditHistory
 import app.kurozora.core.feed.editing.MarkdownEditOps
+import app.kurozora.core.feed.glyphs.FeedGlyph
+import app.kurozora.core.feed.glyphs.RecentGlyphStore
 import app.kurozora.core.feed.markdown.FeedCharCounter
 import app.kurozora.core.i18n.AppStrings
 import app.kurozora.core.settings.AccountManager
@@ -38,7 +40,11 @@ class FeedComposerViewModel(
     private val accountManager: AccountManager? = null,
     private val strings: AppStrings = AppStrings.ResourceIds,
     private val charLimit: () -> Int = { FeedMessage.maxCharacterLimit },
+    private val recentGlyphStore: RecentGlyphStore? = null,
 ) : ViewModel() {
+
+    /** The last keyboard height seen, in pixels, so the panel opens at the keyboard's size. */
+    var keyboardHeightPx: Int = 0
 
     private val _state = MutableStateFlow(FeedComposerUiState(charLimit = charLimit()))
     private val history = EditHistory()
@@ -62,6 +68,7 @@ class FeedComposerViewModel(
             isSpoiler = isEdit && target?.attributes?.isSpoiler == true,
             charCount = FeedCharCounter.count(text),
             charLimit = charLimit(),
+            recentGlyphs = recentGlyphStore?.recent().orEmpty(),
         )
     }
 
@@ -96,7 +103,7 @@ class FeedComposerViewModel(
     }
 
     fun setPreviewing(previewing: Boolean) {
-        _state.update { it.copy(isPreviewing = previewing) }
+        _state.update { it.copy(isPreviewing = previewing, expressionTab = if (previewing) null else it.expressionTab) }
     }
 
     fun openLinkDialog() {
@@ -117,6 +124,37 @@ class FeedComposerViewModel(
         val before = _state.value.value
         _state.update { it.copy(linkDraft = null) }
         commit(before, MarkdownEditOps.insertLink(before, address, label.trim()))
+    }
+
+    /** Shows [tab] in place of the keyboard, or hides the panel when null. */
+    fun showExpressionPanel(tab: ExpressionTab?) {
+        _state.update { it.copy(expressionTab = tab) }
+    }
+
+    /** Types [character] over the selection, as the keyboard would. */
+    fun insertEmoji(character: String) {
+        val before = _state.value.value
+        commit(before, MarkdownEditOps.replaceSelection(before, character))
+        rememberRecent(character)
+    }
+
+    /** Writes [glyph] as its `:token:`, which the feed shows as the image. */
+    fun insertGlyph(glyph: FeedGlyph) {
+        val before = _state.value.value
+        commit(before, MarkdownEditOps.insertGlyph(before, glyph.token))
+        rememberRecent(glyph.markdown)
+    }
+
+    /** Inserts an entry of [FeedComposerUiState.recentGlyphs] as it was first picked. */
+    fun insertRecent(entry: String) {
+        val before = _state.value.value
+        commit(before, MarkdownEditOps.replaceSelection(before, entry))
+        rememberRecent(entry)
+    }
+
+    private fun rememberRecent(entry: String) {
+        val recent = recentGlyphStore?.record(entry) ?: return
+        _state.update { it.copy(recentGlyphs = recent) }
     }
 
     private fun commit(before: ComposerText, after: ComposerText) {

@@ -2229,6 +2229,24 @@
     <string name="feed_composer_link_text">テキスト</string>
     <string name="feed_composer_link_url">アドレス</string>
     <string name="feed_composer_link_invalid">kurozora.app のようなウェブアドレスを入力してください。</string>
+    <string name="feed_composer_expressions">絵文字・ステッカー・GIF</string>
+    <string name="feed_composer_keyboard">キーボード</string>
+    <string name="feed_composer_tab_gifs">GIF</string>
+    <string name="feed_composer_tab_stickers">ステッカー</string>
+    <string name="feed_composer_tab_emoji">絵文字</string>
+    <string name="feed_composer_search_stickers">ステッカーを検索</string>
+    <string name="feed_composer_search_emoji">絵文字を検索</string>
+    <string name="feed_composer_recent">最近使用したもの</string>
+    <string name="feed_composer_no_stickers">ステッカーが見つかりません</string>
+    <string name="feed_composer_no_emoji">絵文字が見つかりません</string>
+    <string name="feed_composer_gifs_unavailable">GIF はまだアプリでは利用できません。</string>
+    <string name="feed_emoji_smileys">スマイリー</string>
+    <string name="feed_emoji_gestures">ジェスチャー</string>
+    <string name="feed_emoji_hearts">ハート</string>
+    <string name="feed_emoji_animals">動物</string>
+    <string name="feed_emoji_food">食べ物</string>
+    <string name="feed_emoji_activities">アクティビティ</string>
+    <string name="feed_emoji_symbols">記号</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="other">残り %1$d 文字</item>
     </plurals>
