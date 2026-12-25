@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.feed.compose
 
+import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.ui.screens.feed.ComposerMode
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -47,9 +48,13 @@ class FeedComposerEvents {
     }
 }
 
+/** The link dialog: [label] starts as the selected text; [isInvalid] once a bad address was tried. */
+data class ComposerLinkDraft(val label: String, val isInvalid: Boolean = false)
+
 data class FeedComposerUiState(
     val request: FeedComposerRequest? = null,
-    val text: String = "",
+    /** The text with its selection, so formatting commands know what they apply to. */
+    val value: ComposerText = ComposerText(""),
     val initialText: String = "",
     val isNSFW: Boolean = false,
     val isSpoiler: Boolean = false,
@@ -63,7 +68,16 @@ data class FeedComposerUiState(
     val isFinished: Boolean = false,
     /** Said in a banner once the composer closes after a successful post or edit. */
     val successMessage: String? = null,
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false,
+    /** The second toolbar row, with bold, lists, tables and links. */
+    val isFormatBarVisible: Boolean = false,
+    /** Showing the post as the feed will show it instead of the editor. */
+    val isPreviewing: Boolean = false,
+    val linkDraft: ComposerLinkDraft? = null,
 ) {
+    val text: String get() = value.text
+
     val mode: ComposerMode get() = request?.mode ?: ComposerMode.NEW_MESSAGE
     val target: FeedMessage? get() = request?.target
 

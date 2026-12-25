@@ -2,6 +2,12 @@ package app.kurozora.ui.screens.feed.compose
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.kurozora.core.feed.editing.ComposerFormat
+import app.kurozora.core.feed.editing.ComposerInput
+import app.kurozora.core.feed.editing.ComposerLink
+import app.kurozora.core.feed.editing.ComposerText
+import app.kurozora.core.feed.editing.EditHistory
+import app.kurozora.core.feed.editing.MarkdownEditOps
 import app.kurozora.core.feed.markdown.FeedCharCounter
 import app.kurozora.core.i18n.AppStrings
 import app.kurozora.core.settings.AccountManager
@@ -35,6 +41,7 @@ class FeedComposerViewModel(
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(FeedComposerUiState(charLimit = charLimit()))
+    private val history = EditHistory()
     val state: StateFlow<FeedComposerUiState> = _state.asStateFlow()
 
     private fun hasSession(): Boolean =
@@ -46,9 +53,10 @@ class FeedComposerViewModel(
         val target = request.target
         val isEdit = request.mode == ComposerMode.EDIT && target != null
         val text = if (isEdit) target?.displayContent().orEmpty() else ""
+        history.clear()
         _state.value = FeedComposerUiState(
             request = request,
-            text = text,
+            value = ComposerText(text),
             initialText = text,
             isNSFW = isEdit && target?.attributes?.isNSFW == true,
             isSpoiler = isEdit && target?.attributes?.isSpoiler == true,
@@ -57,8 +65,75 @@ class FeedComposerViewModel(
         )
     }
 
+    /** Replaces the whole text, with the caret at its end. */
     fun updateText(text: String) {
-        _state.update { it.copy(text = text, charCount = FeedCharCounter.count(text), errorMessage = null) }
+        onEditorChange(ComposerText(text))
+    }
+
+    /** What the text field reports: typing, deleting, pasting or moving the caret. */
+    fun onEditorChange(value: ComposerText) {
+        val before = _state.value.value
+        commit(before, ComposerInput.apply(before, value))
+    }
+
+    fun applyFormat(format: ComposerFormat) {
+        val before = _state.value.value
+        commit(before, format.apply(before) { column -> strings.get(R.string.feed_composer_table_column, column) })
+    }
+
+    fun undo() {
+        val current = _state.value.value
+        history.undo(current)?.let { set(it) }
+    }
+
+    fun redo() {
+        val current = _state.value.value
+        history.redo(current)?.let { set(it) }
+    }
+
+    fun toggleFormatBar() {
+        _state.update { it.copy(isFormatBarVisible = !it.isFormatBarVisible) }
+    }
+
+    fun setPreviewing(previewing: Boolean) {
+        _state.update { it.copy(isPreviewing = previewing) }
+    }
+
+    fun openLinkDialog() {
+        _state.update { it.copy(linkDraft = ComposerLinkDraft(label = it.value.selectedText)) }
+    }
+
+    fun dismissLinkDialog() {
+        _state.update { it.copy(linkDraft = null) }
+    }
+
+    /** Inserts `[label](url)`; keeps the dialog open, marked invalid, if [url] is not a web address. */
+    fun confirmLink(label: String, url: String) {
+        val address = ComposerLink.normalize(url)
+        if (address == null) {
+            _state.update { it.copy(linkDraft = ComposerLinkDraft(label = label, isInvalid = true)) }
+            return
+        }
+        val before = _state.value.value
+        _state.update { it.copy(linkDraft = null) }
+        commit(before, MarkdownEditOps.insertLink(before, address, label.trim()))
+    }
+
+    private fun commit(before: ComposerText, after: ComposerText) {
+        history.record(before, after)
+        set(after)
+    }
+
+    private fun set(value: ComposerText) {
+        _state.update {
+            it.copy(
+                value = value,
+                charCount = if (value.text == it.text) it.charCount else FeedCharCounter.count(value.text),
+                errorMessage = if (value.text == it.text) it.errorMessage else null,
+                canUndo = history.canUndo,
+                canRedo = history.canRedo,
+            )
+        }
     }
 
     fun toggleNSFW() {
@@ -75,6 +150,7 @@ class FeedComposerViewModel(
 
     /** Forgets the closed composer, so the next request starts empty. */
     fun reset() {
+        history.clear()
         _state.value = FeedComposerUiState(charLimit = charLimit())
     }
 

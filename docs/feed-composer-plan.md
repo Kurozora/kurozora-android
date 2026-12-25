@@ -241,7 +241,7 @@ Her faz kendi içinde derlenir ve test edilir. Fazlar ayrı commit'ler olacak.
 - Yanıt bağlamı (primal), dört mod, mevcut gönderim yolunun yeni ekrana taşınması.
 - Gömülü composer'ın feed'den kaldırılması.
 
-**Faz 3: Editör**
+**Faz 3: Editör** ✅ *(2026-12-25: `TextFieldState` yerine durum ViewModel'de saf Kotlin `ComposerText` olarak tutuldu, stil `VisualTransformation` ile uygulandı; böylece geri al/yinele, akıllı Enter ve biçim komutları JVM testleriyle doğrulanıyor. Gboard `contentReceiver` Faz 5'e kaldı.)*
 - `ComposerTextField`: `TextFieldState`, yazarken biçimleme, akıllı Enter, donanım kısayolları, geri al/yinele.
 - "Aa" biçim satırı, link diyaloğu, yapıştırma normalleştirme.
 - Önizleme sekmesi (Faz 1 parser'ı + basit bir Compose renderer).

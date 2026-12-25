@@ -115,11 +115,10 @@ object MarkdownEditOps {
     fun insertTable(value: ComposerText, firstHeading: String, secondHeading: String): ComposerText =
         insertBlock(value, "| $firstHeading | $secondHeading |\n| --- | --- |\n|  |  |", 2, firstHeading.length)
 
-    /** `[selection](url)`, using the address as the label when nothing is selected. */
-    fun insertLink(value: ComposerText, url: String): ComposerText {
+    /** `[label](url)` in place of the selection; [label] defaults to the selection, then the address. */
+    fun insertLink(value: ComposerText, url: String, label: String = value.selectedText): ComposerText {
         if (url.isEmpty()) return value
-        val label = value.selectedText.ifEmpty { url }
-        return replaceSelection(value, "[$label]($url)")
+        return replaceSelection(value, "[${label.ifEmpty { url }}]($url)")
     }
 
     /** Inserts a sticker or custom emoji as its `:token:`. */

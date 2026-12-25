@@ -1,5 +1,14 @@
 package app.kurozora.ui.screens.feed.compose
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import app.kurozora.ui.screens.feed.compose.components.ComposerEditorActions
+import app.kurozora.ui.screens.feed.compose.components.ComposerFormatBar
+import app.kurozora.ui.screens.feed.compose.components.ComposerLinkDialog
+import app.kurozora.ui.screens.feed.compose.components.ComposerTextField
+import app.kurozora.ui.screens.feed.compose.components.FeedMarkdownPreview
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
@@ -151,10 +160,7 @@ fun FeedComposerHost(
                 FeedComposerScreen(
                     state = state,
                     currentUser = appState.currentUser,
-                    onTextChange = viewModel::updateText,
-                    onToggleNSFW = viewModel::toggleNSFW,
-                    onToggleSpoiler = viewModel::toggleSpoiler,
-                    onPost = viewModel::post,
+                    viewModel = viewModel,
                     onClose = requestClose,
                     modifier = Modifier
                         .widthIn(max = 600.dp)
@@ -166,15 +172,20 @@ fun FeedComposerHost(
             FeedComposerScreen(
                 state = state,
                 currentUser = appState.currentUser,
-                onTextChange = viewModel::updateText,
-                onToggleNSFW = viewModel::toggleNSFW,
-                onToggleSpoiler = viewModel::toggleSpoiler,
-                onPost = viewModel::post,
+                viewModel = viewModel,
                 onClose = requestClose,
                 modifier = Modifier
                     .fillMaxSize()
                     .background(colors.bgPrimary)
                     .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime)),
+            )
+        }
+
+        state.linkDraft?.let { draft ->
+            ComposerLinkDialog(
+                draft = draft,
+                onConfirm = viewModel::confirmLink,
+                onDismiss = viewModel::dismissLinkDialog,
             )
         }
 
@@ -191,17 +202,22 @@ fun FeedComposerHost(
 }
 
 @Composable
-fun FeedComposerScreen(
+private fun FeedComposerScreen(
     state: FeedComposerUiState,
     currentUser: User?,
-    onTextChange: (String) -> Unit,
-    onToggleNSFW: () -> Unit,
-    onToggleSpoiler: () -> Unit,
-    onPost: () -> Unit,
+    viewModel: FeedComposerViewModel,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalKurozoraColors.current
+    val actions = remember(viewModel) {
+        ComposerEditorActions(
+            onFormat = viewModel::applyFormat,
+            onLink = viewModel::openLinkDialog,
+            onUndo = viewModel::undo,
+            onRedo = viewModel::redo,
+        )
+    }
     val title = stringResource(
         when (state.mode) {
             ComposerMode.NEW_MESSAGE -> R.string.feed_composer_new_post
@@ -212,7 +228,12 @@ fun FeedComposerScreen(
     )
 
     Column(modifier = modifier.semantics { paneTitle = title }) {
-        FeedComposerTopBar(state = state, onPost = onPost, onClose = onClose)
+        FeedComposerTopBar(
+            state = state,
+            onPost = viewModel::post,
+            onClose = onClose,
+            onPreviewChange = viewModel::setPreviewing,
+        )
         HorizontalDivider(color = colors.borderPrimary)
 
         Column(
@@ -235,19 +256,24 @@ fun FeedComposerScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AuthorAvatar(currentUser, size = 40)
-                ComposerTextField(
-                    requestId = state.request?.id ?: 0L,
-                    text = state.text,
-                    placeholder = stringResource(
-                        when (state.mode) {
-                            ComposerMode.REPLY -> R.string.feed_reply_placeholder
-                            ComposerMode.QUOTE -> R.string.feed_composer_quote_placeholder
-                            else -> R.string.feed_compose_placeholder
-                        }
-                    ),
-                    onTextChange = onTextChange,
-                    modifier = Modifier.weight(1f),
-                )
+                if (state.isPreviewing) {
+                    FeedMarkdownPreview(text = state.text, modifier = Modifier.weight(1f))
+                } else {
+                    ComposerTextField(
+                        requestId = state.request?.id ?: 0L,
+                        value = state.value,
+                        placeholder = stringResource(
+                            when (state.mode) {
+                                ComposerMode.REPLY -> R.string.feed_reply_placeholder
+                                ComposerMode.QUOTE -> R.string.feed_composer_quote_placeholder
+                                else -> R.string.feed_compose_placeholder
+                            }
+                        ),
+                        onValueChange = viewModel::onEditorChange,
+                        actions = actions,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
 
             if (state.mode == ComposerMode.QUOTE && target != null) {
@@ -260,7 +286,16 @@ fun FeedComposerScreen(
         }
 
         HorizontalDivider(color = colors.borderPrimary)
-        FeedComposerBottomBar(state = state, onToggleNSFW = onToggleNSFW, onToggleSpoiler = onToggleSpoiler)
+        if (state.isFormatBarVisible && !state.isPreviewing) {
+            ComposerFormatBar(canUndo = state.canUndo, canRedo = state.canRedo, actions = actions)
+            HorizontalDivider(color = colors.borderPrimary)
+        }
+        FeedComposerBottomBar(
+            state = state,
+            onToggleFormatBar = viewModel::toggleFormatBar,
+            onToggleNSFW = viewModel::toggleNSFW,
+            onToggleSpoiler = viewModel::toggleSpoiler,
+        )
     }
 }
 
@@ -269,6 +304,7 @@ private fun FeedComposerTopBar(
     state: FeedComposerUiState,
     onPost: () -> Unit,
     onClose: () -> Unit,
+    onPreviewChange: (Boolean) -> Unit,
 ) {
     val colors = LocalKurozoraColors.current
     Row(
@@ -280,6 +316,8 @@ private fun FeedComposerTopBar(
         IconButton(onClick = onClose, enabled = !state.isPosting) {
             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close), tint = colors.textPrimary)
         }
+        Spacer(Modifier.weight(1f))
+        ComposerModeTabs(isPreviewing = state.isPreviewing, onPreviewChange = onPreviewChange)
         Spacer(Modifier.weight(1f))
         Button(
             onClick = onPost,
@@ -316,48 +354,9 @@ private fun FeedComposerTopBar(
 }
 
 @Composable
-private fun ComposerTextField(
-    requestId: Long,
-    text: String,
-    placeholder: String,
-    onTextChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalKurozoraColors.current
-    val focusRequester = remember { FocusRequester() }
-    // Starts with the caret at the end, so editing continues where the post ends.
-    var value by remember(requestId) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
-    if (value.text != text) value = value.copy(text = text)
-
-    LaunchedEffect(requestId) { focusRequester.requestFocus() }
-
-    BasicTextField(
-        value = value,
-        onValueChange = {
-            value = it
-            if (it.text != text) onTextChange(it.text)
-        },
-        textStyle = TextStyle(color = colors.textPrimary, fontSize = 17.sp, lineHeight = 24.sp),
-        cursorBrush = SolidColor(colors.tint),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = modifier
-            .heightIn(min = 120.dp)
-            .padding(top = 8.dp)
-            .focusRequester(focusRequester),
-        decorationBox = { inner ->
-            Box {
-                if (value.text.isEmpty()) {
-                    Text(text = placeholder, color = colors.textSecondary, fontSize = 17.sp, lineHeight = 24.sp)
-                }
-                inner()
-            }
-        },
-    )
-}
-
-@Composable
 private fun FeedComposerBottomBar(
     state: FeedComposerUiState,
+    onToggleFormatBar: () -> Unit,
     onToggleNSFW: () -> Unit,
     onToggleSpoiler: () -> Unit,
 ) {
@@ -369,6 +368,24 @@ private fun FeedComposerBottomBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val formatLabel = stringResource(R.string.feed_composer_format_toggle)
+        Text(
+            text = "Aa",
+            color = if (state.isFormatBarVisible) colors.btnTintedText else colors.textPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .heightIn(min = 32.dp)
+                .background(if (state.isFormatBarVisible) colors.tint else colors.bgSecondary, RoundedCornerShape(50))
+                .toggleable(
+                    value = state.isFormatBarVisible,
+                    enabled = !state.isPreviewing,
+                    role = Role.Switch,
+                    onValueChange = { onToggleFormatBar() },
+                )
+                .semantics { contentDescription = formatLabel }
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+        )
         ComposerFlagChip(stringResource(R.string.feed_nsfw), state.isNSFW, colors.dangerRed, onToggleNSFW)
         ComposerFlagChip(stringResource(R.string.feed_spoiler), state.isSpoiler, colors.tint, onToggleSpoiler)
         Spacer(Modifier.weight(1f))
@@ -522,4 +539,31 @@ private fun FeedComposerDiscardDialog(onDiscard: () -> Unit, onKeepEditing: () -
         },
         shape = KurozoraDimens.ShapeMd,
     )
+}
+
+/** Write or Preview, side by side in the top bar. */
+@Composable
+private fun ComposerModeTabs(isPreviewing: Boolean, onPreviewChange: (Boolean) -> Unit) {
+    val colors = LocalKurozoraColors.current
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier
+            .background(colors.bgSecondary, shape)
+            .padding(3.dp)
+            .selectableGroup(),
+    ) {
+        listOf(false to R.string.feed_composer_write, true to R.string.feed_composer_preview).forEach { (preview, label) ->
+            val selected = isPreviewing == preview
+            Text(
+                text = stringResource(label),
+                color = if (selected) colors.btnTintedText else colors.textSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .background(if (selected) colors.tint else Color.Transparent, shape)
+                    .selectable(selected = selected, role = Role.Tab, onClick = { onPreviewChange(preview) })
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
+    }
 }

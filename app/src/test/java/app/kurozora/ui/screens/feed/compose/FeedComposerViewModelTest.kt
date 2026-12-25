@@ -2,6 +2,8 @@ package app.kurozora.ui.screens.feed.compose
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import app.kurozora.core.feed.editing.ComposerFormat
+import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
@@ -201,4 +203,68 @@ class FeedComposerViewModelTest {
         fab.connection.onPreScroll(Offset(0f, 40f), NestedScrollSource.UserInput)
         assertTrue(fab.expanded)
     }
+
+    @Test
+    fun formattingWorksOnTheSelectionAndUndoes() {
+        val vm = composer(mockKit())
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.updateText("hello world")
+        vm.onEditorChange(ComposerText("hello world", 6, 11))
+        vm.applyFormat(ComposerFormat.Bold)
+
+        assertEquals("hello **world**", vm.state.value.text)
+        // Markers are not counted, so the counter does not move.
+        assertEquals(11, vm.state.value.charCount)
+        assertTrue(vm.state.value.canUndo)
+
+        vm.undo()
+        assertEquals("hello world", vm.state.value.text)
+        assertTrue(vm.state.value.canRedo)
+        vm.redo()
+        assertEquals("hello **world**", vm.state.value.text)
+    }
+
+    @Test
+    fun enterContinuesAListThroughTheViewModel() {
+        val vm = composer(mockKit())
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.updateText("1. one")
+        vm.onEditorChange(ComposerText("1. one\n", 7))
+        assertEquals("1. one\n2. ", vm.state.value.text)
+        assertEquals(10, vm.state.value.value.selectionStart)
+    }
+
+    @Test
+    fun theLinkDialogInsertsALinkAndRejectsOtherAddresses() {
+        val vm = composer(mockKit())
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.updateText("see this")
+        vm.onEditorChange(ComposerText("see this", 4, 8))
+        vm.openLinkDialog()
+        assertEquals("this", vm.state.value.linkDraft?.label)
+
+        vm.confirmLink("this", "javascript:alert(1)")
+        assertEquals(true, vm.state.value.linkDraft?.isInvalid)
+        assertEquals("see this", vm.state.value.text)
+
+        vm.confirmLink("this", "kurozora.app")
+        assertNull(vm.state.value.linkDraft)
+        assertEquals("see [this](https://kurozora.app)", vm.state.value.text)
+    }
+
+    @Test
+    fun aNewRequestForgetsTheLastOnesHistory() {
+        val vm = composer(mockKit())
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.updateText("draft")
+        vm.toggleFormatBar()
+        vm.setPreviewing(true)
+        assertTrue(vm.state.value.canUndo)
+
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 2))
+        assertFalse(vm.state.value.canUndo)
+        assertFalse(vm.state.value.isPreviewing)
+        assertFalse(vm.state.value.isFormatBarVisible)
+    }
+
 }
