@@ -60,6 +60,8 @@ import app.kurozora.ui.components.rememberInlineTranslation
 import app.kurozora.ui.theme.LocalKurozoraColors
 import coil3.compose.AsyncImage
 import app.kurozora.core.navigation.DeepLinkBus
+import app.kurozora.ui.components.InlineTranslationPhase
+import app.kurozora.core.feed.markdown.FeedMarkdownPlainText
 import org.koin.core.context.GlobalContext
 
 private val YOUTUBE_ACCENT_RED = Color(0xFFFF0000)
@@ -111,7 +113,10 @@ fun FeedRichMessageContent(
 ) {
     val colors = LocalKurozoraColors.current
     val parsed = remember(bodyText) { parseFeedMessageContent(bodyText) }
-    val translation = rememberInlineTranslation(originalText = parsed.displayText)
+    // Translation works on the words alone: markers could come back moved or lost, and a lost
+    // `||` would show a spoiler. Spoilers go out masked, so their words never reach the translator.
+    val translatable = remember(parsed.displayText) { FeedMarkdownPlainText.of(parsed.displayText) }
+    val translation = rememberInlineTranslation(originalText = translatable)
     val resolver = remember {
         runCatching { GlobalContext.getOrNull()?.get<FeedLinkPreviewResolver>() }.getOrNull()
     }
@@ -132,17 +137,21 @@ fun FeedRichMessageContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (parsed.displayText.isNotBlank()) {
-            val displayedProse = translation.displayedText
+            val translated = (translation.phase as? InlineTranslationPhase.Translated)?.text
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                FeedMarkdownBody(
-                    text = displayedProse,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    links = markdownLinks,
-                )
+                if (translated != null) {
+                    Text(text = translated, color = colors.textPrimary, fontSize = 14.sp, lineHeight = 20.sp)
+                } else {
+                    FeedMarkdownBody(
+                        text = parsed.displayText,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        links = markdownLinks,
+                    )
+                }
                 InlineTranslateActionRow(
                     controller = translation,
                     translateLabelRes = if (isReply) R.string.translate_reply else R.string.translate_post,

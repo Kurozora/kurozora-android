@@ -40,7 +40,8 @@ object FeedMarkdownParser {
 
     private val emojiName = Regex("[\\w+\\-]+")
     private val catalogQuery = Regex("^[A-Za-z0-9\\-_ ]{1,100}")
-    private val urlPattern = Regex("^https?://[^$JS_WHITESPACE`<>\\[\\]()]+")
+    // Phone keyboards capitalize the first word of a line, so "Https://" is a link too.
+    private val urlPattern = Regex("^https?://[^$JS_WHITESPACE`<>\\[\\]()]+", RegexOption.IGNORE_CASE)
     private val mentionPattern = Regex("^@([\\w_]+)")
     private val hashtagPattern = Regex("^#([\\w-]+)")
 
@@ -181,7 +182,7 @@ object FeedMarkdownParser {
             if (!inCode && text.startsWithHttp(position)) {
                 val url = urlPattern.find(text.substring(position))?.value
                 if (url != null) {
-                    val scheme = if (url.startsWith("https://")) "https://" else "http://"
+                    val scheme = url.substring(0, url.indexOf("://") + 3)
                     val children = inline(url.substring(scheme.length), base + position + scheme.length, inCode = false)
                     tokens += FeedInline.Url(url, scheme, children, base + position, base + position + url.length)
                     position += url.length
@@ -220,7 +221,7 @@ object FeedMarkdownParser {
     }
 
     private fun String.startsWithHttp(index: Int): Boolean =
-        startsWith("http://", index) || startsWith("https://", index)
+        startsWith("http://", index, ignoreCase = true) || startsWith("https://", index, ignoreCase = true)
 
     private fun codeBlock(lines: List<String>, index: Int): Pair<FeedBlock, Int>? {
         if (!codeFenceOpen.matches(lines[index])) return null

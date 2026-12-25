@@ -1,5 +1,6 @@
 package app.kurozora.ui.components.messages
 
+import app.kurozora.core.feed.markdown.FeedMarkdownUrls
 import java.net.URI
 
 private val FEED_URL_REGEX = Regex(
@@ -119,6 +120,11 @@ fun isGifSharePageUrl(url: String): Boolean {
     return isGifProviderHost(hostOfUrl(url))
 }
 
+private val SCHEME_REGEX = Regex("^https?://", RegexOption.IGNORE_CASE)
+
+/** "Https://…", as a phone keyboard may write it, with the scheme in lower case. */
+internal fun lowerScheme(url: String): String = SCHEME_REGEX.replace(url) { it.value.lowercase() }
+
 internal fun stripTrailingUrlPunctuation(rawUrl: String): String {
     var end = rawUrl.length
     while (end > 0) {
@@ -163,11 +169,14 @@ fun parseFeedMessageContent(
     }
 
     val limit = maxAttachments.coerceAtLeast(0)
+    // Addresses inside spoilers or code get no card: a card would show what they hide.
+    val shown = FeedMarkdownUrls.of(content).visible
     val deduplicatedUrls = LinkedHashSet<String>()
     for (match in FEED_URL_REGEX.findAll(content)) {
         val cleaned = stripTrailingUrlPunctuation(match.value)
-        if (cleaned.length > "https://".length && hostOfUrl(cleaned) != null) {
-            deduplicatedUrls.add(cleaned)
+        if (cleaned.length > "https://".length && hostOfUrl(cleaned) != null && FeedMarkdownUrls.isVisible(cleaned, shown)) {
+            // "Https://" from a phone keyboard: the preview fetch wants the scheme in lower case.
+            deduplicatedUrls.add(lowerScheme(cleaned))
         }
     }
     val attachmentUrls = deduplicatedUrls.take(limit)
@@ -185,7 +194,7 @@ fun parseFeedMessageContent(
             val isStandaloneDirectImage = match.range.first == 0 &&
                 trimmedLine.length == match.value.length &&
                 isDirectImageUrl(cleaned) &&
-                cleaned in attachmentUrlSet
+                lowerScheme(cleaned) in attachmentUrlSet
             !isStandaloneDirectImage
         }
 
@@ -205,9 +214,12 @@ fun parseFeedMessageContent(
         }
     }
 
+    // Pictures the body already draws as a gallery get no second card.
+    val drawn = FeedMarkdownUrls.of(displayText).drawn.map(::lowerScheme)
+
     return ParsedFeedMessageContent(
         displayText = displayText,
         links = links,
-        attachmentUrls = attachmentUrls,
+        attachmentUrls = attachmentUrls.filterNot { FeedMarkdownUrls.isVisible(it, drawn) },
     )
 }

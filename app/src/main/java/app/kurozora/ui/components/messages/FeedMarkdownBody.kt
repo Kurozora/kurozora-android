@@ -247,8 +247,18 @@ private fun InlineParagraph(
     )
 }
 
-/** What [appendInline] needs to draw and open spoilers and to collect stickers. */
-private class InlineContext(val scope: String, val style: BodyStyle, val stickers: MutableSet<String>)
+/**
+ * What [appendInline] needs to draw and open spoilers and to collect stickers. [hidden] is true
+ * inside a closed spoiler, where nothing may show: not a link's color, a code box or a sticker.
+ */
+private class InlineContext(
+    val scope: String,
+    val style: BodyStyle,
+    val stickers: MutableSet<String>,
+    val hidden: Boolean = false,
+) {
+    fun hiding() = InlineContext(scope, style, stickers, hidden = true)
+}
 
 /**
  * Hidden spoiler words are only drawn transparent, so TalkBack would read them aloud. While any
@@ -393,10 +403,14 @@ private val inlineStyles = mapOf(
     FeedInlineStyle.Subscript to EditorStyle.Subscript,
 )
 
-/** Only web addresses open; anything else in a link, such as `javascript:`, stays text. */
-private fun webAddress(raw: String): String? {
+/**
+ * Only web addresses open; anything else in a link, such as `javascript:`, stays text. The
+ * scheme comes back in lower case, since a keyboard may have written "Https://".
+ */
+internal fun webAddress(raw: String): String? {
     val trimmed = raw.trim()
-    return trimmed.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) }
+    val scheme = listOf("https://", "http://").firstOrNull { trimmed.startsWith(it, ignoreCase = true) } ?: return null
+    return scheme + trimmed.substring(scheme.length)
 }
 
 /**
@@ -423,7 +437,10 @@ private fun AnnotatedString.Builder.appendInline(
     tokens.forEach { token ->
         when (token) {
             is FeedInline.Text -> append(token.content)
-            is FeedInline.Styled -> if (token.style == FeedInlineStyle.Spoiler) {
+            is FeedInline.Styled -> if (token.style == FeedInlineStyle.Spoiler && context.hidden) {
+                // A spoiler inside a closed one opens with it.
+                appendInline(token.children, colors, context, links = null)
+            } else if (token.style == FeedInlineStyle.Spoiler) {
                 val key = spoilerKey(context.scope, token)
                 if (key in context.style.revealed) {
                     withStyle(SpanStyle(background = colors.textPrimary.copy(alpha = 0.1f))) {
@@ -437,7 +454,12 @@ private fun AnnotatedString.Builder.appendInline(
                             styles = TextLinkStyles(hidden),
                             linkInteractionListener = { context.style.onReveal(listOf(key)) },
                         )
-                    ) { appendInline(token.children, colors, context, links = null) }
+                    ) {
+                        val start = length
+                        appendInline(token.children, colors, context.hiding(), links = null)
+                        // Added last, so it wins over every color and background the words inside set.
+                        addStyle(hidden, start, length)
+                    }
                 }
             } else {
                 withStyle(editorSpanStyle(inlineStyles.getValue(token.style), colors)) {
@@ -450,7 +472,7 @@ private fun AnnotatedString.Builder.appendInline(
             is FeedInline.Emoji -> {
                 val isSticker = token.name.startsWith(STICKER_PREFIX) &&
                     KuroChanStickerCatalog.stickers.any { it.id == token.name.removePrefix(STICKER_PREFIX) }
-                if (isSticker) {
+                if (isSticker && !context.hidden) {
                     stickers += token.name
                     appendInlineContent(token.name, ":${token.name}:")
                 } else {
