@@ -4,12 +4,11 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.profile.settings.family.FamilySettingsViewModel
 import app.kurozora.ui.screens.profile.settings.family.FamilyTvRatingRules
 import app.kurozora.ui.state.KurozoraAppState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.api.AccountUser
 import kurozorakit.api.IdentityCredential
 import kurozorakit.core.KurozoraKit
@@ -28,14 +27,6 @@ class FamilyManagementTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(10L)
-            }
-        }
-    }
-
     @Test
     fun familyTvRatingRules_hidesAdultRatingsUnlessParentOrChildAlreadyPermitsThem() {
         assertEquals(listOf(1, 2, 3, 4), FamilyTvRatingRules.allowedRatingsForChild(parentPreferredRating = 3, childCurrentRating = 2))
@@ -52,7 +43,7 @@ class FamilyManagementTest {
         val accountManager = AccountManager(settings)
         accountManager.addAccount(AccountUser(id = "1001", token = "tok|sec", username = "parent", profileUrl = null, userJson = ""))
 
-        val vm = FamilySettingsViewModel(kurozoraKit = kit, accountManager = accountManager)
+        val vm = mainDispatcherRule.track(FamilySettingsViewModel(kurozoraKit = kit, accountManager = accountManager))
         vm.loadFamily(forceRefresh = true)
         awaitUntil { !vm.state.value.isLoading }
 

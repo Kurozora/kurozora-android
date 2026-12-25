@@ -1,5 +1,6 @@
 package app.kurozora
 
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.R
 import app.kurozora.core.i18n.AppStrings
 import app.kurozora.core.settings.AccountManager
@@ -10,9 +11,7 @@ import app.kurozora.ui.screens.auth.AuthViewModel
 import app.kurozora.ui.screens.profile.settings.ChangePasswordViewModel
 import app.kurozora.ui.screens.profile.settings.TwoFactorPhase
 import app.kurozora.ui.screens.profile.settings.TwoFactorSettingsViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.api.AccountUser
 import kurozorakit.api.IdentityCredential
 import kurozorakit.core.KurozoraKit
@@ -31,14 +30,6 @@ class ChangePasswordTwoFactorAndSignUpTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(10L)
-            }
-        }
-    }
-
     @Test
     fun changePassword_validatesPolicyAndUpdatesViaIdentityCredential() = runBlocking {
         val kit = KurozoraKit.mock()
@@ -47,7 +38,7 @@ class ChangePasswordTwoFactorAndSignUpTest {
         val accountManager = AccountManager(settings)
         accountManager.addAccount(AccountUser(id = "1001", token = "tok|sec", username = "kuro", profileUrl = null, userJson = ""))
 
-        val vm = ChangePasswordViewModel(kurozoraKit = kit, accountManager = accountManager)
+        val vm = mainDispatcherRule.track(ChangePasswordViewModel(kurozoraKit = kit, accountManager = accountManager))
         vm.updateNewPassword("weak")
         vm.updateConfirmPassword("weak")
         assertFalse(vm.state.value.canSubmit)
@@ -77,7 +68,7 @@ class ChangePasswordTwoFactorAndSignUpTest {
         val accountManager = AccountManager(settings)
         accountManager.addAccount(AccountUser(id = "1001", token = "tok|sec", username = "kuro", profileUrl = null, userJson = ""))
 
-        val vm = TwoFactorSettingsViewModel(kurozoraKit = kit, accountManager = accountManager)
+        val vm = mainDispatcherRule.track(TwoFactorSettingsViewModel(kurozoraKit = kit, accountManager = accountManager))
         assertEquals(TwoFactorPhase.Off, vm.state.value.phase)
 
         // 1. Enable -> SettingUp
@@ -117,7 +108,7 @@ class ChangePasswordTwoFactorAndSignUpTest {
         val store = InMemoryKeyValueStore()
         val settings = SettingsManager(rootStore = store, authStore = store)
         val accountManager = AccountManager(settings)
-        val vm = AuthViewModel(kurozoraKit = kit, accountManager = accountManager)
+        val vm = mainDispatcherRule.track(AuthViewModel(kurozoraKit = kit, accountManager = accountManager))
         vm.setMode("sign-up")
         vm.updateUsername("newmember")
         vm.updateEmail("newmember@kurozora.app")

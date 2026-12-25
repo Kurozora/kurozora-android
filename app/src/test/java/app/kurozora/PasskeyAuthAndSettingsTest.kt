@@ -7,11 +7,10 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.auth.AuthViewModel
 import app.kurozora.ui.screens.profile.settings.PasskeysSettingsViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.api.AccountUser
 import kurozorakit.api.IdentityCredential
 import kurozorakit.core.KurozoraKit
@@ -26,14 +25,6 @@ class PasskeyAuthAndSettingsTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(10L)
-            }
-        }
-    }
 
     private class FakePasskeyClient(
         override val isSupported: Boolean = true,
@@ -71,11 +62,11 @@ class PasskeyAuthAndSettingsTest {
         val accountManager = AccountManager(settings)
         val fakeClient = FakePasskeyClient()
 
-        val vm = AuthViewModel(
+        val vm = mainDispatcherRule.track(AuthViewModel(
             kurozoraKit = kit,
             accountManager = accountManager,
             passkeyClient = fakeClient,
-        )
+        ))
 
         // 1. Direct passkey sign-in
         var authedToken: String? = null
@@ -101,11 +92,11 @@ class PasskeyAuthAndSettingsTest {
         val accountManager = AccountManager(settings)
         val fakeClient = FakePasskeyClient()
 
-        val vm = AuthViewModel(
+        val vm = mainDispatcherRule.track(AuthViewModel(
             kurozoraKit = kit,
             accountManager = accountManager,
             passkeyClient = fakeClient,
-        )
+        ))
         vm.setMode("sign-up")
         vm.updateUsername("passkey_hero")
         vm.updateEmail("passkey_hero@kurozora.app")
@@ -127,11 +118,11 @@ class PasskeyAuthAndSettingsTest {
         accountManager.addAccount(AccountUser(id = "1001", token = "tok|sec", username = "kuro", profileUrl = null, userJson = ""))
         val fakeClient = FakePasskeyClient()
 
-        val vm = PasskeysSettingsViewModel(
+        val vm = mainDispatcherRule.track(PasskeysSettingsViewModel(
             kurozoraKit = kit,
             accountManager = accountManager,
             passkeyClient = fakeClient,
-        )
+        ))
         vm.loadPasskeys(forceRefresh = true)
         awaitUntil { !vm.state.value.isLoading }
 

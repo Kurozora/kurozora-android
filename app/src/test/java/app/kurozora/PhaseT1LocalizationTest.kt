@@ -1,13 +1,11 @@
 package app.kurozora
 
-import androidx.lifecycle.viewModelScope
 import app.kurozora.core.i18n.AppLocaleManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
 import app.kurozora.ui.state.KurozoraAppState
-import kotlinx.coroutines.cancel
 import kurozorakit.core.KurozoraKit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -137,13 +135,9 @@ class PhaseT1LocalizationTest {
         assertEquals("ja", settingsManager2.getAppLanguageCode())
 
         // SettingsViewModel.saveLanguageViaKit normalizes and persists cleanly
-        val vm = SettingsViewModel(KurozoraKit.mock { latencyMs = 0L }, settingsManager = settingsManager2)
-        try {
-            vm.saveLanguageViaKit("de")
-            assertEquals("de", settingsManager2.getAppLanguageCode())
-        } finally {
-            vm.viewModelScope.cancel()
-        }
+        val vm = mainDispatcherRule.track(SettingsViewModel(KurozoraKit.mock { latencyMs = 0L }, settingsManager = settingsManager2))
+        vm.saveLanguageViaKit("de")
+        assertEquals("de", settingsManager2.getAppLanguageCode())
 
         // Reset local preferences returns app language to "system"
         appState2.resetLocalPreferences()

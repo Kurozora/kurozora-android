@@ -7,6 +7,7 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.auth.AuthViewModel
 import app.kurozora.ui.screens.auth.RecoveryCodeVisualTransformation
 import app.kurozora.ui.screens.auth.TotpVisualTransformation
@@ -43,14 +44,6 @@ class TwoFactorAuthTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(10L)
-            }
-        }
-    }
 
     private fun apiErrorBody(id: Int, status: Int, title: String, detail: String): String =
         """{"meta":{"version":"1.0.0"},"errors":[{"id":$id,"status":$status,"title":"$title","detail":"$detail"}]}"""
@@ -193,7 +186,7 @@ class TwoFactorAuthTest {
             .build()
 
         val accountManager = AccountManager(SettingsManager(InMemoryKeyValueStore()))
-        val vm = AuthViewModel(kit, accountManager)
+        val vm = mainDispatcherRule.track(AuthViewModel(kit, accountManager))
         vm.updateEmail("tester@kurozora.app")
         vm.updatePassword("Password123!")
 
@@ -272,7 +265,7 @@ class TwoFactorAuthTest {
             .build()
 
         val accountManager = AccountManager(SettingsManager(InMemoryKeyValueStore()))
-        val vm = AuthViewModel(kit, accountManager)
+        val vm = mainDispatcherRule.track(AuthViewModel(kit, accountManager))
         vm.updateEmail("recovery@kurozora.app")
         vm.updatePassword("SecretPass!")
 
@@ -365,7 +358,7 @@ class TwoFactorAuthTest {
                 }
             }
             .build()
-        val vm40022 = AuthViewModel(kit40022ExpiredWord)
+        val vm40022 = mainDispatcherRule.track(AuthViewModel(kit40022ExpiredWord))
         vm40022.updateEmail("keep@kurozora.app")
         vm40022.updatePassword("Password123!")
         vm40022.signIn { _, _ -> }
@@ -399,7 +392,7 @@ class TwoFactorAuthTest {
                 }
             }
             .build()
-        val vm40001 = AuthViewModel(kit40001)
+        val vm40001 = mainDispatcherRule.track(AuthViewModel(kit40001))
         vm40001.updateEmail("expired40001@kurozora.app")
         vm40001.updatePassword("Password123!")
         vm40001.signIn { _, _ -> }
@@ -420,7 +413,7 @@ class TwoFactorAuthTest {
                 overrideStatus("users/two-factor-challenge", 401)
             }
             .build()
-        val vm401 = AuthViewModel(kit401)
+        val vm401 = mainDispatcherRule.track(AuthViewModel(kit401))
         vm401.updateEmail("expired401@kurozora.app")
         vm401.updatePassword("Password123!")
         vm401.signIn { _, _ -> }
@@ -448,7 +441,7 @@ class TwoFactorAuthTest {
             }
             .build()
         val cancelAccountManager = AccountManager(SettingsManager(InMemoryKeyValueStore()))
-        val vmCancel = AuthViewModel(kitDelayed, cancelAccountManager)
+        val vmCancel = mainDispatcherRule.track(AuthViewModel(kitDelayed, cancelAccountManager))
         vmCancel.updateEmail("cancel@kurozora.app")
         vmCancel.updatePassword("Password123!")
         vmCancel.signIn { _, _ -> }

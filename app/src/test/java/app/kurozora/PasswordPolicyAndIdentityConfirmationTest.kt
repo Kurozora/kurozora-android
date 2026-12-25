@@ -6,11 +6,10 @@ import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.core.util.PasswordPolicyValidator
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.profile.settings.ActiveSessionsViewModel
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.api.AccountUser
 import kurozorakit.api.IdentityCredential
 import kurozorakit.core.KurozoraKit
@@ -24,14 +23,6 @@ class PasswordPolicyAndIdentityConfirmationTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(10L)
-            }
-        }
-    }
 
     @Test
     fun passwordPolicyValidator_enforcesAllFourServerRules() {
@@ -92,11 +83,11 @@ class PasswordPolicyAndIdentityConfirmationTest {
         val accountManager = AccountManager(settings)
         accountManager.addAccount(AccountUser(id = "1001", token = "tok|sec", username = "tester", profileUrl = null, userJson = ""))
 
-        val settingsVm = SettingsViewModel(
+        val settingsVm = mainDispatcherRule.track(SettingsViewModel(
             kurozoraKit = kit,
             settingsManager = settings,
             accountManager = accountManager,
-        )
+        ))
         var cleared = false
         settingsVm.clearLibraryViaKit(IdentityCredential.Passkey("""{"id":"cred-1"}""")) {
             cleared = true
@@ -113,7 +104,7 @@ class PasswordPolicyAndIdentityConfirmationTest {
         assertEquals(null, settingsVm.state.value.dangerActionError)
         assertTrue(deleted)
 
-        val sessionsVm = ActiveSessionsViewModel(kurozoraKit = kit, accountManager = accountManager)
+        val sessionsVm = mainDispatcherRule.track(ActiveSessionsViewModel(kurozoraKit = kit, accountManager = accountManager))
         sessionsVm.fetchSessions(forceRefresh = true)
         awaitUntil { !sessionsVm.state.value.isLoading }
         sessionsVm.signOutAllOthers(IdentityCredential.Passkey("""{"id":"cred-1"}"""))

@@ -4,12 +4,11 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.profile.settings.EmailVerificationViewModel
 import app.kurozora.ui.screens.profile.settings.PersonalInformationViewModel
 import app.kurozora.ui.state.KurozoraAppState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.api.AccountUser
 import kurozorakit.core.KurozoraKit
 import org.junit.Assert.assertEquals
@@ -23,14 +22,6 @@ class PersonalInfoAndEmailVerificationTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(10L)
-            }
-        }
-    }
-
     @Test
     fun personalInformation_updatesUsernameAndRequestsPendingEmail() = runBlocking {
         val kit = KurozoraKit.mock()
@@ -39,7 +30,7 @@ class PersonalInfoAndEmailVerificationTest {
         val accountManager = AccountManager(settings)
         accountManager.addAccount(AccountUser(id = "1001", token = "tok|sec", username = "kuro", profileUrl = null, userJson = ""))
 
-        val vm = PersonalInformationViewModel(kurozoraKit = kit, accountManager = accountManager)
+        val vm = mainDispatcherRule.track(PersonalInformationViewModel(kurozoraKit = kit, accountManager = accountManager))
         vm.load()
         awaitUntil { vm.state.value.originalUser != null && !vm.state.value.isLoading }
 
@@ -84,7 +75,7 @@ class PersonalInfoAndEmailVerificationTest {
         val accountManager = AccountManager(settings)
         accountManager.addAccount(AccountUser(id = "1001", token = "tok|sec", username = "kuro", profileUrl = null, userJson = ""))
 
-        val vm = EmailVerificationViewModel(kurozoraKit = kit, accountManager = accountManager)
+        val vm = mainDispatcherRule.track(EmailVerificationViewModel(kurozoraKit = kit, accountManager = accountManager))
         vm.refreshStatus()
         awaitUntil { !vm.state.value.isRefreshing }
         assertFalse(vm.state.value.isVerified)

@@ -14,14 +14,13 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.components.FocalPointAlignment
 import app.kurozora.ui.components.focalPointAlignment
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.core.util.UsernameValidator
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.api.AccountUser
@@ -49,14 +48,6 @@ class ProfileMediaCropAndEditTest {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
-    }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
     }
 
     private fun sampleUser(
@@ -546,12 +537,12 @@ class ProfileMediaCropAndEditTest {
             )
         )
 
-        val vm = SettingsViewModel(
+        val vm = mainDispatcherRule.track(SettingsViewModel(
             kurozoraKit = kit,
             accountManager = accountManager,
             settingsManager = settingsManager,
             localSnapshotCache = snapshotCache,
-        )
+        ))
         vm.syncFromProfile(
             displayName = initialUser.attributes.username,
             email = initialUser.attributes.email.orEmpty(),

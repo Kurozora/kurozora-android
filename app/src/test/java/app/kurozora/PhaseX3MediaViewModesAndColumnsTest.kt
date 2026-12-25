@@ -1,6 +1,5 @@
 package app.kurozora
 
-import androidx.lifecycle.viewModelScope
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
@@ -13,7 +12,6 @@ import app.kurozora.ui.screens.profile.settings.SettingsPrefKeys
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
 import app.kurozora.ui.screens.profile.settings.buildSettingsSearchIndex
 import app.kurozora.ui.state.KurozoraAppState
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kurozorakit.api.AccountUser
@@ -150,12 +148,12 @@ class PhaseX3MediaViewModesAndColumnsTest {
         appState.updateDefaultBrowseGridColumns(3)
 
         // SettingsViewModel reacts automatically to scope switches
-        val settingsVm = SettingsViewModel(
+        val settingsVm = mainDispatcherRule.track(SettingsViewModel(
             kurozoraKit = kit,
             accountManager = am,
             settingsManager = sm,
             keyValueStore = store,
-        )
+        ))
         assertEquals(MediaCardViewMode.List, settingsVm.state.value.defaultLibraryViewMode)
         assertEquals(2, settingsVm.state.value.defaultLibraryGridColumns)
         assertEquals(MediaCardViewMode.Big, settingsVm.state.value.defaultBrowseViewMode)
@@ -188,7 +186,6 @@ class PhaseX3MediaViewModesAndColumnsTest {
         assertEquals(MediaCardViewMode.Big, appState.defaultBrowseViewMode)
         assertEquals(3, appState.defaultBrowseGridColumns)
 
-        settingsVm.viewModelScope.cancel()
     }
 
     @Test

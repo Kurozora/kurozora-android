@@ -8,6 +8,7 @@ import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.R
 import app.kurozora.ui.model.UiCatalogData
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
@@ -16,9 +17,7 @@ import app.kurozora.ui.screens.welcome.WelcomeViewModel
 import app.kurozora.ui.screens.welcome.parseLegalBlocks
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraThemes
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -54,14 +53,6 @@ class Phase8SettingsThemesTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     // -------------------------------------------------------------------------
     // 1. SettingsViewModel: Single-Call Profile Save & Real Error Surfacing
@@ -102,7 +93,7 @@ class Phase8SettingsThemesTest {
 
         val store = InMemoryKeyValueStore()
         val settingsManager = SettingsManager(store)
-        val vm = SettingsViewModel(kit, AccountManager(settingsManager), settingsManager, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(SettingsViewModel(kit, AccountManager(settingsManager), settingsManager, ItemBatchFetcher(kit)))
 
         vm.updateDisplayNameInput("Kirito Updated")
         vm.updateBioInput("Updated bio")
@@ -146,7 +137,7 @@ class Phase8SettingsThemesTest {
             }
         }
 
-        val vm = SettingsViewModel(kit)
+        val vm = mainDispatcherRule.track(SettingsViewModel(kit))
 
         // Attempt import without picking a file -> must NOT call API
         vm.runLibraryImportViaKit()
@@ -219,7 +210,7 @@ class Phase8SettingsThemesTest {
             }
         }
 
-        val vm = SettingsViewModel(kit, itemBatchFetcher = ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(SettingsViewModel(kit, itemBatchFetcher = ItemBatchFetcher(kit)))
         vm.fetchAccountSettings()
         awaitUntil { !vm.state.value.isLoadingBlocked && vm.state.value.blockedUsers.isNotEmpty() }
 
@@ -263,7 +254,7 @@ class Phase8SettingsThemesTest {
             }
         }
 
-        val vm = SettingsViewModel(kit)
+        val vm = mainDispatcherRule.track(SettingsViewModel(kit))
 
         // Blank password rejected without firing request
         vm.clearLibraryViaKit("")
@@ -306,7 +297,7 @@ class Phase8SettingsThemesTest {
         val chosenIcon = UiCatalogData.appIcons.last()
         appState1.selectAppIcon(chosenIcon, showPremiumPrompt = false)
 
-        val vm1 = SettingsViewModel(KurozoraKit.mock { latencyMs = 0L }, settingsManager = settingsManager1)
+        val vm1 = mainDispatcherRule.track(SettingsViewModel(KurozoraKit.mock { latencyMs = 0L }, settingsManager = settingsManager1))
         vm1.toggleSoundEffects() // true -> false
         vm1.toggleShowSpoilersByDefault() // false -> true
         vm1.saveRatingStyleViaKit("Detailed Review")
@@ -314,7 +305,7 @@ class Phase8SettingsThemesTest {
         // Launch 2 (cold restart with fresh SettingsManager + KurozoraAppState + SettingsViewModel on same store)
         val settingsManager2 = SettingsManager(sharedStore)
         val appState2 = KurozoraAppState(settingsManager = settingsManager2)
-        val vm2 = SettingsViewModel(KurozoraKit.mock { latencyMs = 0L }, settingsManager = settingsManager2)
+        val vm2 = mainDispatcherRule.track(SettingsViewModel(KurozoraKit.mock { latencyMs = 0L }, settingsManager = settingsManager2))
 
         assertEquals(KurozoraThemes.Sakura.id, appState2.currentTheme.id)
         assertEquals(chosenIcon.name, appState2.selectedAppIcon.name)
@@ -382,7 +373,7 @@ class Phase8SettingsThemesTest {
 
         val store = InMemoryKeyValueStore()
         val settingsManager = SettingsManager(store)
-        val vm = SettingsViewModel(kit, settingsManager = settingsManager)
+        val vm = mainDispatcherRule.track(SettingsViewModel(kit, settingsManager = settingsManager))
         val appState = KurozoraAppState(settingsManager = settingsManager)
 
         vm.fetchThemeStore()
@@ -460,7 +451,7 @@ class Phase8SettingsThemesTest {
             }
         }
 
-        val vm = WelcomeViewModel(kit)
+        val vm = mainDispatcherRule.track(WelcomeViewModel(kit))
         vm.setPageSlug("privacy-policy")
         awaitUntil { !vm.state.value.isLegalLoading && !vm.state.value.legalContent.isNullOrBlank() }
 

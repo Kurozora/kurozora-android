@@ -6,11 +6,11 @@ import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.core.util.withLibraryStatus
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.profile.ProfileViewModel
 import app.kurozora.ui.state.KurozoraAppState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -39,14 +39,6 @@ class PhaseU3ProfileAndLibraryTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     @Test
     fun syncLocalLibraryStatusRecordsExplicitNoneTombstonePreventingStaleFallback() {
@@ -173,11 +165,11 @@ class PhaseU3ProfileAndLibraryTest {
             }
             .build()
 
-        val vm = ProfileViewModel(
+        val vm = mainDispatcherRule.track(ProfileViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             accountManager = null,
-        )
+        ))
 
         vm.fetchUserDetails("2001")
         val show1Key = "${KKLibrary.Kind.SHOWS.value}:${baseShow1.id}"
@@ -269,11 +261,11 @@ class PhaseU3ProfileAndLibraryTest {
         val accountManager = AccountManager(SettingsManager(InMemoryKeyValueStore()))
         accountManager.updateCurrentUser(user = selfUser, token = "mock-token")
 
-        val vm = ProfileViewModel(
+        val vm = mainDispatcherRule.track(ProfileViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             accountManager = accountManager,
-        )
+        ))
 
         vm.fetchUserDetails("me")
         awaitUntil {

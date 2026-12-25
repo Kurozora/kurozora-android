@@ -1,21 +1,18 @@
 package app.kurozora
 
-import androidx.lifecycle.viewModelScope
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.AndroidAppIconManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.model.UiCatalogData
 import app.kurozora.ui.screens.profile.settings.BlockedAccountsViewModel
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
 import app.kurozora.ui.screens.profile.settings.decodeSavedAccountUser
 import app.kurozora.ui.state.KurozoraAppState
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.api.AccountUser
@@ -50,14 +47,6 @@ class PhaseX2BlockedMultiAccountDeferredIconTest {
     @After
     fun tearDown() {
         AndroidAppIconManager.clearPendingLauncherIcon()
-    }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
     }
 
     private fun findMainDir(): File =
@@ -144,43 +133,39 @@ class PhaseX2BlockedMultiAccountDeferredIconTest {
             }
         }
 
-        val vm = BlockedAccountsViewModel(kit, ItemBatchFetcher(kit))
-        try {
-            // Page 1 load
-            vm.loadBlockedUsers(forceRefresh = true)
-            awaitUntil { !vm.state.value.paged.isLoading && vm.state.value.paged.items.size == 2 }
-            assertEquals(listOf("901", "902"), vm.state.value.paged.items.map { it.id })
-            assertTrue(vm.state.value.paged.hasMore)
+        val vm = mainDispatcherRule.track(BlockedAccountsViewModel(kit, ItemBatchFetcher(kit)))
+        // Page 1 load
+        vm.loadBlockedUsers(forceRefresh = true)
+        awaitUntil { !vm.state.value.paged.isLoading && vm.state.value.paged.items.size == 2 }
+        assertEquals(listOf("901", "902"), vm.state.value.paged.items.map { it.id })
+        assertTrue(vm.state.value.paged.hasMore)
 
-            // Page 2 loadMore appends without wiping Page 1
-            vm.loadMore()
-            awaitUntil { !vm.state.value.paged.isLoadingMore && vm.state.value.paged.items.size == 3 }
-            assertEquals(listOf("901", "902", "903"), vm.state.value.paged.items.map { it.id })
-            assertFalse(vm.state.value.paged.hasMore)
+        // Page 2 loadMore appends without wiping Page 1
+        vm.loadMore()
+        awaitUntil { !vm.state.value.paged.isLoadingMore && vm.state.value.paged.items.size == 3 }
+        assertEquals(listOf("901", "902", "903"), vm.state.value.paged.items.map { it.id })
+        assertFalse(vm.state.value.paged.hasMore)
 
-            // Search filtering by username and slug
-            vm.updateSearchQuery("gamma_bot")
-            assertEquals(listOf("903"), vm.state.value.filteredUsers.map { it.id })
-            vm.updateSearchQuery("Alpha")
-            assertEquals(listOf("901"), vm.state.value.filteredUsers.map { it.id })
-            vm.updateSearchQuery("")
-            assertEquals(3, vm.state.value.filteredUsers.size)
+        // Search filtering by username and slug
+        vm.updateSearchQuery("gamma_bot")
+        assertEquals(listOf("903"), vm.state.value.filteredUsers.map { it.id })
+        vm.updateSearchQuery("Alpha")
+        assertEquals(listOf("901"), vm.state.value.filteredUsers.map { it.id })
+        vm.updateSearchQuery("")
+        assertEquals(3, vm.state.value.filteredUsers.size)
 
-            // Failing unblock rolls back cleanly & surfaces error
-            vm.unblockUser("902")
-            awaitUntil { vm.state.value.unblockingUserIds.isEmpty() && vm.state.value.actionError != null }
-            assertEquals(listOf("901", "902", "903"), vm.state.value.paged.items.map { it.id })
-            assertNotNull(vm.state.value.actionError)
+        // Failing unblock rolls back cleanly & surfaces error
+        vm.unblockUser("902")
+        awaitUntil { vm.state.value.unblockingUserIds.isEmpty() && vm.state.value.actionError != null }
+        assertEquals(listOf("901", "902", "903"), vm.state.value.paged.items.map { it.id })
+        assertNotNull(vm.state.value.actionError)
 
-            // Succeeding unblock commits removal
-            failUnblock.set(false)
-            vm.unblockUser("902")
-            awaitUntil { vm.state.value.unblockingUserIds.isEmpty() && vm.state.value.paged.items.size == 2 }
-            assertEquals(listOf("901", "903"), vm.state.value.paged.items.map { it.id })
-            assertNull(vm.state.value.actionError)
-        } finally {
-            vm.viewModelScope.cancel()
-        }
+        // Succeeding unblock commits removal
+        failUnblock.set(false)
+        vm.unblockUser("902")
+        awaitUntil { vm.state.value.unblockingUserIds.isEmpty() && vm.state.value.paged.items.size == 2 }
+        assertEquals(listOf("901", "903"), vm.state.value.paged.items.map { it.id })
+        assertNull(vm.state.value.actionError)
     }
 
     // -------------------------------------------------------------------------
@@ -321,25 +306,21 @@ class PhaseX2BlockedMultiAccountDeferredIconTest {
         val accountManager = AccountManager(settingsManager)
         accountManager.addAccount(AccountUser(id = "77", token = "tok-77", username = "ZoroOld", userJson = ""))
 
-        val vm = SettingsViewModel(
+        val vm = mainDispatcherRule.track(SettingsViewModel(
             kurozoraKit = kit,
             accountManager = accountManager,
             settingsManager = settingsManager,
             itemBatchFetcher = ItemBatchFetcher(kit),
-        )
-        try {
-            vm.fetchAccountSettings()
-            awaitUntil { !vm.state.value.isLoading && vm.state.value.bannerImageUrl != null }
+        ))
+        vm.fetchAccountSettings()
+        awaitUntil { !vm.state.value.isLoading && vm.state.value.bannerImageUrl != null }
 
-            val updatedSaved = accountManager.getAllAccounts().first { it.id == "77" }
-            val decoded = decodeSavedAccountUser(updatedSaved.userJson)
-            assertNotNull(decoded)
-            assertEquals("Roronoa Zoro", decoded!!.attributes.username)
-            assertEquals("https://cdn.kurozora.app/users/77/new_banner.png", decoded.attributes.banner?.url)
-            assertEquals("https://cdn.kurozora.app/users/77/new_avatar.png", decoded.attributes.profile?.url)
-        } finally {
-            vm.viewModelScope.cancel()
-        }
+        val updatedSaved = accountManager.getAllAccounts().first { it.id == "77" }
+        val decoded = decodeSavedAccountUser(updatedSaved.userJson)
+        assertNotNull(decoded)
+        assertEquals("Roronoa Zoro", decoded!!.attributes.username)
+        assertEquals("https://cdn.kurozora.app/users/77/new_banner.png", decoded.attributes.banner?.url)
+        assertEquals("https://cdn.kurozora.app/users/77/new_avatar.png", decoded.attributes.profile?.url)
     }
 
     // -------------------------------------------------------------------------

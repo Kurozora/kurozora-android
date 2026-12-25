@@ -115,7 +115,7 @@ class PhaseProd3PlayPolicyComplianceTest {
         val settingsManager = SettingsManager(store)
         assertEquals(expectedDefault, settingsManager.getPreferredTvRating())
 
-        val vm = SettingsViewModel(KurozoraKit.mock { latencyMs = 0L }, settingsManager = settingsManager)
+        val vm = mainDispatcherRule.track(SettingsViewModel(KurozoraKit.mock { latencyMs = 0L }, settingsManager = settingsManager))
         assertEquals(expectedDefault, vm.state.value.selectedTvRating)
 
         val appState = KurozoraAppState(settingsManager = settingsManager)

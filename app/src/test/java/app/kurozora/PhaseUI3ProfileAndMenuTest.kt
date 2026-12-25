@@ -7,6 +7,7 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.components.PersonalNavItems
 import app.kurozora.ui.components.isRouteActive
 import app.kurozora.ui.screens.profile.subscreens.ProfileAchievementsViewModel
@@ -17,7 +18,6 @@ import app.kurozora.ui.screens.profile.subscreens.ReviewEntityFilter
 import app.kurozora.ui.screens.reminder.ReminderViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -62,14 +62,6 @@ class PhaseUI3ProfileAndMenuTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     @Test
     fun profileReviewsViewModel_paginatesBatchHydratesZeroNPlusOneAndFiltersByEntity() = runBlocking {
@@ -166,11 +158,11 @@ class PhaseUI3ProfileAndMenuTest {
             }
             .build()
 
-        val vm = ProfileReviewsViewModel(
+        val vm = mainDispatcherRule.track(ProfileReviewsViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             accountManager = null,
-        )
+        ))
 
         vm.loadReviews("5001")
         awaitUntil {
@@ -248,7 +240,7 @@ class PhaseUI3ProfileAndMenuTest {
             }
             .build()
 
-        val vm = ProfileReviewsViewModel(kit, ItemBatchFetcher(kit), accountManager = null)
+        val vm = mainDispatcherRule.track(ProfileReviewsViewModel(kit, ItemBatchFetcher(kit), accountManager = null))
         vm.loadReviews("me")
         awaitUntil { vm.state.value.reviews.size == 1 && !vm.state.value.reviewsPage.isLoading }
 
@@ -313,7 +305,7 @@ class PhaseUI3ProfileAndMenuTest {
             .build()
 
         val testAccountManager = AccountManager(SettingsManager(InMemoryKeyValueStore()))
-        val vm = ReminderViewModel(kit, UserActionHandler(kit, OfflineActionQueue(testAccountManager)), null)
+        val vm = mainDispatcherRule.track(ReminderViewModel(kit, UserActionHandler(kit, OfflineActionQueue(testAccountManager)), null))
 
         vm.loadReminders()
         awaitUntil { vm.state.value.shows.size == 1 && !vm.state.value.isLoading }
@@ -383,7 +375,7 @@ class PhaseUI3ProfileAndMenuTest {
             .build()
 
         // Achievements sub-screen VM
-        val achVm = ProfileAchievementsViewModel(kit, accountManager = null)
+        val achVm = mainDispatcherRule.track(ProfileAchievementsViewModel(kit, accountManager = null))
         achVm.load("8001")
         awaitUntil { achVm.state.value.achievements.size == 1 && !achVm.state.value.achievementsPage.isLoading }
         assertEquals(2, achVm.state.value.resolvedTotalCount)
@@ -396,7 +388,7 @@ class PhaseUI3ProfileAndMenuTest {
         assertNull(achVm.state.value.selectedAchievement)
 
         // Followers sub-screen VM
-        val followersVm = ProfileFollowListViewModel(kit, ItemBatchFetcher(kit), accountManager = null)
+        val followersVm = mainDispatcherRule.track(ProfileFollowListViewModel(kit, ItemBatchFetcher(kit), accountManager = null))
         followersVm.load("8001", ProfileFollowMode.FOLLOWERS)
         awaitUntil { followersVm.state.value.users.size == 1 && !followersVm.state.value.usersPage.isLoading }
         followersVm.loadMore()
@@ -404,7 +396,7 @@ class PhaseUI3ProfileAndMenuTest {
         assertEquals(listOf("9001", "9002"), followersVm.state.value.users.map { it.id })
 
         // Following sub-screen VM
-        val followingVm = ProfileFollowListViewModel(kit, ItemBatchFetcher(kit), accountManager = null)
+        val followingVm = mainDispatcherRule.track(ProfileFollowListViewModel(kit, ItemBatchFetcher(kit), accountManager = null))
         followingVm.load("8001", ProfileFollowMode.FOLLOWING)
         awaitUntil { followingVm.state.value.users.size == 1 && !followingVm.state.value.usersPage.isLoading }
         assertEquals(listOf("9002"), followingVm.state.value.users.map { it.id })

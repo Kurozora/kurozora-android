@@ -7,6 +7,7 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.profile.settings.SettingsCategory
 import app.kurozora.ui.screens.profile.settings.SettingsPrefKeys
 import app.kurozora.ui.screens.profile.settings.SettingsViewModel
@@ -15,9 +16,7 @@ import app.kurozora.ui.screens.profile.settings.filterSettingsSearch
 import app.kurozora.test.ResourceStrings
 import app.kurozora.ui.screens.search.SearchViewModel
 import app.kurozora.ui.state.KurozoraAppState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.Clock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -54,14 +53,6 @@ class PhaseN4MihonSettingsTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     // -------------------------------------------------------------------------
     // 1. Settings Search Index & Filter (All 10 Categories, Breadcrumbs & Keys)
@@ -257,14 +248,14 @@ class PhaseN4MihonSettingsTest {
             )
         )
 
-        val vm = SettingsViewModel(
+        val vm = mainDispatcherRule.track(SettingsViewModel(
             kurozoraKit = kit,
             accountManager = accountManager,
             settingsManager = settingsManager,
             keyValueStore = store,
             offlineActionQueue = offlineQueue,
             memoryBufferSink = logSink,
-        )
+        ))
 
         // Initial local counts hydrated cleanly
         assertEquals(3, vm.state.value.recentSearchCount)

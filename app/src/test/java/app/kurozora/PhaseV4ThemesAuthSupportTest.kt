@@ -100,7 +100,7 @@ class PhaseV4ThemesAuthSupportTest {
         assertEquals("#AFAFAF", parsedObj["subTextColor"]?.jsonPrimitive?.content)
         assertEquals(false, parsedObj["isLight"]?.jsonPrimitive?.boolean)
 
-        val vm = SettingsViewModel(KurozoraKit.mock { latencyMs = 0L }, settingsManager = settingsManager)
+        val vm = mainDispatcherRule.track(SettingsViewModel(KurozoraKit.mock { latencyMs = 0L }, settingsManager = settingsManager))
         val dummyAppTheme = AppTheme(
             id = "999",
             type = "app-themes",
