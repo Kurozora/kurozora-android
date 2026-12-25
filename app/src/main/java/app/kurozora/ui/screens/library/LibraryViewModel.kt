@@ -21,6 +21,7 @@ import app.kurozora.core.util.withLibraryStatus
 import app.kurozora.ui.components.ErrorMessageProvider
 import app.kurozora.ui.components.cards.MediaCardViewMode
 import app.kurozora.ui.screens.explore.ItemType
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -72,6 +73,8 @@ class LibraryViewModel(
     private val libraryOutbox: LibraryOutbox? = null,
     private val librarySyncEngine: LibrarySyncEngine? = null,
     private val libraryRealtimeBridge: LibraryRealtimeBridge? = null,
+    /** Runs local library queries off Main; tests pass their own dispatcher. */
+    private val backgroundDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         LibraryState(
@@ -185,7 +188,7 @@ class LibraryViewModel(
         val store = libraryStore ?: return false
         val prefix = "$accountId::"
         if (store.overlayCache.value.keys.any { it.startsWith(prefix) }) return true
-        return withContext(Dispatchers.Default) {
+        return withContext(backgroundDispatcher) {
             KKLibrary.Kind.entries.any { k ->
                 store.queryLibraryItems(accountId = accountId, kindRaw = k.value, status = null).isNotEmpty()
             }
@@ -1048,7 +1051,7 @@ class LibraryViewModel(
     ) {
         val store = libraryStore ?: return
         val statusFilter = if (query.isNotEmpty()) null else status.value
-        val (joined, breakdown, pendingCount) = withContext(Dispatchers.Default) {
+        val (joined, breakdown, pendingCount) = withContext(backgroundDispatcher) {
             val items = store.queryLibraryItems(
                 accountId = accountId,
                 kindRaw = kind.value,

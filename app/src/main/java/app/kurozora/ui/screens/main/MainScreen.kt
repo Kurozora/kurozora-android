@@ -98,6 +98,7 @@ import app.kurozora.ui.theme.KurozoraSystemBarAppearance
 import app.kurozora.ui.theme.KurozoraTheme
 import app.kurozora.ui.theme.LocalKurozoraColors
 import app.kurozora.widget.WidgetSyncBridge
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -138,6 +139,8 @@ class MainViewModel(
     private val librarySyncEngine: LibrarySyncEngine? = null,
     private val libraryRealtimeBridge: LibraryRealtimeBridge? = null,
     private val appContext: Context? = null,
+    /** Hydrates the local stores off Main; tests pass their own dispatcher. */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
     private val strings: AppStrings = appContext?.let { AndroidAppStrings(it) } ?: AppStrings.ResourceIds
@@ -300,7 +303,7 @@ class MainViewModel(
                         libraryRealtimeBridge?.start(viewModelScope, activeAccountId)
                         appContext?.let { LibraryBackgroundSyncScheduler.schedulePeriodicRefresh(it) }
                         accountLocalSyncJob = viewModelScope.launch {
-                            withContext(Dispatchers.IO) {
+                            withContext(ioDispatcher) {
                                 libraryStore?.hydrateAccount(activeAccountId)
                                 watchedEpisodesStore?.hydrateAccount(activeAccountId)
                             }
