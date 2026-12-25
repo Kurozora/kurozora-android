@@ -19,6 +19,10 @@ import app.kurozora.core.feed.mentions.MentionSource
 import app.kurozora.core.feed.mentions.MentionTriggerDetector
 import app.kurozora.core.feed.mentions.MentionTriggerKind
 import kotlinx.coroutines.Job
+import app.kurozora.core.feed.drafts.DraftMention
+import app.kurozora.core.feed.drafts.FeedDraft
+import app.kurozora.core.feed.drafts.FeedDraftSlot
+import app.kurozora.core.feed.drafts.FeedDraftStore
 import kotlinx.coroutines.delay
 import app.kurozora.core.feed.glyphs.RecentGlyphStore
 import app.kurozora.core.feed.markdown.FeedCharCounter
@@ -55,7 +59,15 @@ class FeedComposerViewModel(
     private val capabilities: ComposerCapabilities = ComposerCapabilities.Current,
     private val mentionSource: MentionSource? = null,
     private val mentionDebounceMs: Long = 250L,
+    private val draftStore: FeedDraftStore? = null,
+    private val draftSaveDelayMs: Long = 400L,
 ) : ViewModel() {
+
+    private var draftJob: Job? = null
+
+    /** Where this composer's draft lives, and the account it belongs to; null for edits. */
+    private var draftSlot: String? = null
+    private var draftScope: String? = null
 
     private var mentionJob: Job? = null
 
@@ -81,19 +93,96 @@ class FeedComposerViewModel(
         history.clear()
         cancelMentions()
         dismissedMentionStart = null
+        if (draftJob?.isActive == true) saveDraftNow()
+        draftSlot = draftStore?.let { slotFor(request) }
+        draftScope = draftStore?.scope?.invoke()
+        val draft = draftSlot?.let { draftStore?.get(it) }
         _state.value = FeedComposerUiState(
             request = request,
-            value = ComposerText(text),
+            value = ComposerText(draft?.text ?: text),
             initialText = text,
-            isNSFW = isEdit && target?.attributes?.isNSFW == true,
-            isSpoiler = isEdit && target?.attributes?.isSpoiler == true,
-            charCount = FeedCharCounter.count(text),
+            isNSFW = draft?.isNSFW ?: (isEdit && target?.attributes?.isNSFW == true),
+            isSpoiler = draft?.isSpoiler ?: (isEdit && target?.attributes?.isSpoiler == true),
+            poll = draft?.restoredPoll(),
+            mentions = draft?.mentions?.map { it.toRef() }.orEmpty(),
+            canSaveDraft = draftSlot != null,
+            isDraftRestored = draft != null,
+            charCount = FeedCharCounter.count(draft?.text ?: text),
             charLimit = charLimit(),
             recentGlyphs = recentGlyphStore?.recent().orEmpty(),
             imagesSupported = capabilities.images,
             pollsSupported = capabilities.polls,
             mentionsSupported = capabilities.mentions,
         )
+    }
+
+    private fun slotFor(request: FeedComposerRequest): String? {
+        val targetId = request.target?.id
+        return when {
+            request.mode == ComposerMode.EDIT -> null
+            request.mode == ComposerMode.REPLY && targetId != null -> FeedDraftSlot.reply(targetId)
+            request.mode == ComposerMode.QUOTE && targetId != null -> FeedDraftSlot.quote(targetId)
+            else -> FeedDraftSlot.NEW_POST
+        }
+    }
+
+    private fun FeedDraft.restoredPoll(): PollDraft? {
+        val options = pollOptions ?: return null
+        return runCatching { PollDraft(options, pollDurationMinutes ?: PollDraft.DEFAULT_DURATION_MINUTES) }.getOrNull()
+    }
+
+    /** Saves the draft a moment after the last change, as the web saves on every change. */
+    private fun scheduleDraftSave() {
+        if (draftSlot == null) return
+        draftJob?.cancel()
+        draftJob = viewModelScope.launch {
+            delay(draftSaveDelayMs)
+            saveDraftNow()
+        }
+    }
+
+    private fun saveDraftNow() {
+        draftJob?.cancel()
+        draftJob = null
+        val store = draftStore ?: return
+        val slot = draftSlot ?: return
+        // Another account is active now: its drafts are not this one's to write.
+        if (store.scope() != draftScope) return
+        val current = _state.value
+        store.save(
+            slot,
+            FeedDraft(
+                text = current.text,
+                isNSFW = current.isNSFW,
+                isSpoiler = current.isSpoiler,
+                pollOptions = current.poll?.options,
+                pollDurationMinutes = current.poll?.durationMinutes,
+                mentions = current.activeMentions.map(DraftMention::of),
+            ),
+        )
+    }
+
+    /** "Save draft" when closing: writes it now, so it opens again next time. */
+    fun keepDraft() {
+        saveDraftNow()
+    }
+
+    /** "Discard" when closing, and after posting: the draft is gone. */
+    fun discardDraft() {
+        draftJob?.cancel()
+        draftJob = null
+        val store = draftStore ?: return
+        val slot = draftSlot ?: return
+        if (store.scope() == draftScope) store.remove(slot)
+    }
+
+    /** Starts over from an empty composer after a draft was restored; undo brings the text back. */
+    fun clearRestoredDraft() {
+        val before = _state.value.value
+        discardDraft()
+        _state.update { it.copy(isNSFW = false, isSpoiler = false, poll = null, mentions = emptyList(), isDraftRestored = false) }
+        commit(before, ComposerText(""))
+        draftJob?.cancel()
     }
 
     /** Puts [candidate] in place of the tag being typed, as `@slug ` or `[[slug]] `. */
@@ -195,6 +284,7 @@ class FeedComposerViewModel(
                 else -> it
             }
         }
+        scheduleDraftSave()
     }
 
     fun updatePollOption(index: Int, value: String) {
@@ -203,6 +293,7 @@ class FeedComposerViewModel(
             if (index !in poll.options.indices) return@update state
             state.copy(poll = poll.withOption(index, value))
         }
+        scheduleDraftSave()
     }
 
     fun setPollDuration(minutes: Int) {
@@ -211,6 +302,7 @@ class FeedComposerViewModel(
             if (minutes !in PollDraft.DURATIONS_MINUTES) return@update state
             state.copy(poll = poll.withDuration(minutes))
         }
+        scheduleDraftSave()
     }
 
     /** Attaches what the Photo Picker returned, up to the limit, and says if some did not fit. */
@@ -344,24 +436,29 @@ class FeedComposerViewModel(
     }
 
     private fun set(value: ComposerText) {
+        val before = _state.value.value
         _state.update {
             it.copy(
                 value = value,
                 charCount = if (value.text == it.text) it.charCount else FeedCharCounter.count(value.text),
                 errorMessage = if (value.text == it.text) it.errorMessage else null,
+                isDraftRestored = it.isDraftRestored && value.text == it.text,
                 canUndo = history.canUndo,
                 canRedo = history.canRedo,
             )
         }
         refreshMentions()
+        if (value.text != before.text) scheduleDraftSave()
     }
 
     fun toggleNSFW() {
         _state.update { it.copy(isNSFW = !it.isNSFW) }
+        scheduleDraftSave()
     }
 
     fun toggleSpoiler() {
         _state.update { it.copy(isSpoiler = !it.isSpoiler) }
+        scheduleDraftSave()
     }
 
     fun consumeTimedOutError() {
@@ -373,6 +470,10 @@ class FeedComposerViewModel(
         history.clear()
         mentionJob?.cancel()
         dismissedMentionStart = null
+        // A change still waiting to be saved is saved, such as text deleted down to nothing.
+        if (draftJob?.isActive == true) saveDraftNow()
+        draftSlot = null
+        draftScope = null
         _state.value = FeedComposerUiState(
             charLimit = charLimit(),
             imagesSupported = capabilities.images,
@@ -402,6 +503,7 @@ class FeedComposerViewModel(
             }
             when (result) {
                 is Result.Success -> {
+                    discardDraft()
                     events.emit(result.data)
                     val success = strings.get(
                         when (request.mode) {

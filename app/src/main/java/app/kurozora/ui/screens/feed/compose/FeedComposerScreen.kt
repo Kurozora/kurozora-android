@@ -225,13 +225,30 @@ fun FeedComposerHost(
         }
 
         if (confirmDiscard) {
-            FeedComposerDiscardDialog(
-                onDiscard = {
-                    confirmDiscard = false
-                    close()
-                },
-                onKeepEditing = { confirmDiscard = false },
-            )
+            if (state.canSaveDraft) {
+                FeedComposerDraftDialog(
+                    hasImages = state.media.isNotEmpty(),
+                    onSave = {
+                        confirmDiscard = false
+                        viewModel.keepDraft()
+                        close()
+                    },
+                    onDiscard = {
+                        confirmDiscard = false
+                        viewModel.discardDraft()
+                        close()
+                    },
+                    onKeepEditing = { confirmDiscard = false },
+                )
+            } else {
+                FeedComposerDiscardDialog(
+                    onDiscard = {
+                        confirmDiscard = false
+                        close()
+                    },
+                    onKeepEditing = { confirmDiscard = false },
+                )
+            }
         }
     }
 }
@@ -334,6 +351,19 @@ private fun FeedComposerScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (state.isDraftRestored) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.feed_draft_restored),
+                        color = colors.textSecondary,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = viewModel::clearRestoredDraft) {
+                        Text(stringResource(R.string.feed_draft_clear), color = colors.tint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             val target = state.target
             when {
                 state.mode == ComposerMode.REPLY && target != null -> ReplyContext(target)
@@ -733,6 +763,40 @@ private fun FeedComposerDiscardDialog(onDiscard: () -> Unit, onKeepEditing: () -
         dismissButton = {
             TextButton(onClick = onKeepEditing) {
                 Text(stringResource(R.string.feed_composer_keep_editing), color = colors.textPrimary)
+            }
+        },
+        shape = KurozoraDimens.ShapeMd,
+    )
+}
+
+/** Closing with something written: save it as the draft (X's choice), throw it away, or go back. */
+@Composable
+private fun FeedComposerDraftDialog(
+    hasImages: Boolean,
+    onSave: () -> Unit,
+    onDiscard: () -> Unit,
+    onKeepEditing: () -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    val message = stringResource(R.string.feed_draft_save_message) +
+        if (hasImages) "\n\n" + stringResource(R.string.feed_draft_images_not_kept) else ""
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        containerColor = colors.bgSecondary,
+        title = { Text(stringResource(R.string.feed_draft_save_title), color = colors.textPrimary) },
+        text = { Text(message, color = colors.textSecondary) },
+        // Three long labels do not fit in a row in every language, so they stack, as Android does.
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = onSave) {
+                    Text(stringResource(R.string.feed_draft_save), color = colors.tint, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = onDiscard) {
+                    Text(stringResource(R.string.feed_composer_discard_confirm), color = colors.dangerRed)
+                }
+                TextButton(onClick = onKeepEditing) {
+                    Text(stringResource(R.string.feed_composer_keep_editing), color = colors.textPrimary)
+                }
             }
         },
         shape = KurozoraDimens.ShapeMd,

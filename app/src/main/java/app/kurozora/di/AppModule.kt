@@ -1,5 +1,6 @@
 package app.kurozora.di
 
+import app.kurozora.core.feed.drafts.FeedDraftStore
 import app.kurozora.core.feed.mentions.KurozoraMentionSource
 import app.kurozora.core.billing.FakeBillingGateway
 import app.kurozora.core.billing.FakePurchaseVerifier
@@ -474,6 +475,7 @@ val appModule = module {
             strings = get(),
             recentGlyphStore = RecentGlyphStore(settings::getFeedRecentGlyphs, settings::setFeedRecentGlyphs),
             mentionSource = KurozoraMentionSource(get(), get()),
+            draftStore = FeedDraftStore(settings::getFeedDrafts, settings::setFeedDrafts, scope = { settings.activeScope.value }),
         )
     }
     viewModel { NotificationViewModel(get(), get()) }

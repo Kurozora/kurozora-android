@@ -2304,6 +2304,12 @@
     <string name="feed_mention_type_studio">Stüdyo</string>
     <string name="feed_mention_type_user">Kullanıcı</string>
     <string name="feed_mention_unlinked">Katalog etiketleri düz metin olarak paylaşılacak: Kurozora API onları henüz bağlamıyor.</string>
+    <string name="feed_draft_save_title">Taslak olarak kaydedilsin mi?</string>
+    <string name="feed_draft_save_message">Buraya bir dahaki yazışında yeniden açılır.</string>
+    <string name="feed_draft_images_not_kept">Resimler taslakta saklanmaz.</string>
+    <string name="feed_draft_save">Taslağı kaydet</string>
+    <string name="feed_draft_restored">Kaydettiğin taslak açıldı.</string>
+    <string name="feed_draft_clear">Temizle</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d karakter kaldı</item>
         <item quantity="other">%1$d karakter kaldı</item>

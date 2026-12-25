@@ -1,8 +1,10 @@
 package app.kurozora.core.feed.mentions
 
+import kotlinx.serialization.Serializable
 import app.kurozora.core.feed.editing.ComposerText
 
 /** What a mention points to, named as kurozora.app names it in the `mentions` list. */
+@Serializable
 enum class MentionType(val apiName: String) {
     User("User"),
     Anime("Anime"),

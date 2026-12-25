@@ -2280,6 +2280,12 @@
     <string name="feed_mention_type_studio">スタジオ</string>
     <string name="feed_mention_type_user">ユーザー</string>
     <string name="feed_mention_unlinked">カタログタグはプレーンテキストとして投稿されます。Kurozora API がまだリンクに対応していないためです。</string>
+    <string name="feed_draft_save_title">下書きとして保存しますか？</string>
+    <string name="feed_draft_save_message">次にここで書くときに再び開きます。</string>
+    <string name="feed_draft_images_not_kept">画像は下書きに保存されません。</string>
+    <string name="feed_draft_save">下書きを保存</string>
+    <string name="feed_draft_restored">保存した下書きを開きました。</string>
+    <string name="feed_draft_clear">クリア</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="other">残り %1$d 文字</item>
     </plurals>

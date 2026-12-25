@@ -2384,6 +2384,12 @@
     <string name="feed_mention_type_studio">استوديو</string>
     <string name="feed_mention_type_user">مستخدم</string>
     <string name="feed_mention_unlinked">ستُنشر وسوم الكتالوج كنص عادي: واجهة ⁨Kurozora API⁩ لا تربطها بعد.</string>
+    <string name="feed_draft_save_title">هل تريد الحفظ كمسودة؟</string>
+    <string name="feed_draft_save_message">ستُفتح مجددًا في المرة القادمة التي تكتب فيها هنا.</string>
+    <string name="feed_draft_images_not_kept">لا تُحفظ الصور في المسودات.</string>
+    <string name="feed_draft_save">حفظ المسودة</string>
+    <string name="feed_draft_restored">تم فتح مسودتك المحفوظة.</string>
+    <string name="feed_draft_clear">مسح</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="zero">الأحرف المتبقية: %1$d</item>
         <item quantity="one">الأحرف المتبقية: %1$d</item>

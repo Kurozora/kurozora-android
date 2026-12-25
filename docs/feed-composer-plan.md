@@ -268,7 +268,7 @@ Her faz kendi içinde derlenir ve test edilir. Fazlar ayrı commit'ler olacak.
 - Seçilen öğeyi metne ekleme, `mentions` listesi.
 - `#` hashtag: bugün öneri yok (API yok), sadece renklendirme.
 
-**Faz 8: Taslaklar**
+**Faz 8: Taslaklar** ✅ *(2026-12-25: Webdeki gibi yer başına tek taslak: yeni gönderi için bir, her yanıtlanan mesaj için bir; alıntılar ayrı tutuluyor, düzenlemelerde taslak yok. Metin, NSFW/spoiler, anket ve katalog etiketleri her değişiklikten 400 ms sonra kaydediliyor; resimler saklanmıyor (Photo Picker izni süreçle bitiyor) ve diyalog bunu söylüyor. Kapatırken "Taslağı kaydet / Vazgeç / Düzenlemeye devam et". Açılan taslak için "Kaydettiğin taslak açıldı · Temizle" (geri al ile döner). Hesap kapsamlı ayar anahtarında JSON (en yeni 20 taslak); çıkış yapınca `clearScopePreferences` siliyor, hesap değişince eski hesabın taslağı yenisine yazılmıyor. **Taslaklar sheet'i yapılmadı:** web tek taslak tutuyor, yeni gönderi için tek taslakla liste anlamsız.)*
 - `FeedDraftStore`: hesap başına; yanıtlarda üst mesaja bağlı.
 - Otomatik kayıt (400 ms gecikmeyle), çıkış diyaloğu, taslaklar sheet'i (heron).
 - Hesap değişince taslak sızmaması.

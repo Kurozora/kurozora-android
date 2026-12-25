@@ -2305,6 +2305,12 @@
     <string name="feed_mention_type_studio">Studio</string>
     <string name="feed_mention_type_user">User</string>
     <string name="feed_mention_unlinked">Catalog tags will be posted as plain text: the Kurozora API doesn\'t link them yet.</string>
+    <string name="feed_draft_save_title">Save as a draft?</string>
+    <string name="feed_draft_save_message">It opens again the next time you write here.</string>
+    <string name="feed_draft_images_not_kept">Images aren\'t kept in drafts.</string>
+    <string name="feed_draft_save">Save draft</string>
+    <string name="feed_draft_restored">Opened your saved draft.</string>
+    <string name="feed_draft_clear">Clear</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d character left</item>
         <item quantity="other">%1$d characters left</item>

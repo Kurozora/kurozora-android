@@ -8,6 +8,9 @@ import app.kurozora.core.feed.glyphs.BundledKuroChanGlyphSource
 import app.kurozora.core.feed.glyphs.RecentGlyphStore
 import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.poll.PollDraft
+import app.kurozora.core.feed.drafts.FeedDraft
+import app.kurozora.core.feed.drafts.FeedDraftSlot
+import app.kurozora.core.feed.drafts.FeedDraftStore
 import app.kurozora.core.feed.mentions.KurozoraMentionSource
 import app.kurozora.core.feed.mentions.MentionRef
 import app.kurozora.core.feed.mentions.MentionType
@@ -482,5 +485,127 @@ class FeedComposerViewModelTest {
 
         vm.updateText("#anime")
         assertNull(vm.state.value.mentionTrigger)
+    }
+
+    /** Drafts kept in memory under [scope], like the app's per-account preferences. */
+    private class MemoryDrafts {
+        var raw: String? = null
+        var scope = "user_1"
+        val store = FeedDraftStore({ raw }, { raw = it }, scope = { scope })
+    }
+
+    private fun draftComposer(kit: KurozoraKit, drafts: MemoryDrafts, delayMs: Long = 0L) = mainDispatcherRule.track(
+        FeedComposerViewModel(kit, FeedComposerEvents(), charLimit = { 280 }, draftStore = drafts.store, draftSaveDelayMs = delayMs)
+    )
+
+    @Test
+    fun aDraftIsSavedAsYouTypeAndOpensAgainNextTime() = runBlocking {
+        val drafts = MemoryDrafts()
+        val vm = draftComposer(mockKit(), drafts)
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        assertTrue(vm.state.value.canSaveDraft)
+        vm.updateText("half a thought")
+        vm.toggleSpoiler()
+        vm.togglePoll()
+        vm.updatePollOption(0, "Fern")
+        awaitUntil { drafts.store.get(FeedDraftSlot.NEW_POST)?.pollOptions?.first() == "Fern" }
+        vm.reset()
+
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 2))
+        val state = vm.state.value
+        assertEquals("half a thought", state.text)
+        assertTrue(state.isSpoiler)
+        assertEquals("Fern", state.poll?.options?.first())
+        assertTrue(state.isDraftRestored)
+        assertTrue(state.hasChanges)
+
+        vm.updateText("half a thought, finished")
+        assertFalse(vm.state.value.isDraftRestored)
+    }
+
+    @Test
+    fun discardingOrPostingRemovesTheDraft() = runBlocking {
+        val drafts = MemoryDrafts()
+        val vm = draftComposer(mockKit(), drafts)
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.updateText("not this")
+        vm.keepDraft()
+        assertEquals("not this", drafts.store.get(FeedDraftSlot.NEW_POST)?.text)
+        vm.discardDraft()
+        assertNull(drafts.store.get(FeedDraftSlot.NEW_POST))
+        vm.reset()
+
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 2))
+        vm.updateText("posting this")
+        vm.keepDraft()
+        vm.post()
+        awaitUntil { vm.state.value.isFinished }
+        assertNull(drafts.store.get(FeedDraftSlot.NEW_POST))
+    }
+
+    @Test
+    fun repliesKeepTheirOwnDraftAndEditsKeepNone() = runBlocking {
+        val kit = mockKit()
+        val drafts = MemoryDrafts()
+        val message: FeedMessage = loadedFeed(kit, FeedComposerEvents()).state.value.explorePaged.items.first()
+        val vm = draftComposer(kit, drafts)
+
+        vm.open(FeedComposerRequest(ComposerMode.REPLY, target = message, id = 1))
+        vm.updateText("my reply")
+        vm.keepDraft()
+        vm.reset()
+        assertEquals("my reply", drafts.store.get(FeedDraftSlot.reply(message.id))?.text)
+
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 2))
+        assertEquals("", vm.state.value.text)
+        vm.reset()
+        vm.open(FeedComposerRequest(ComposerMode.QUOTE, target = message, id = 3))
+        assertEquals("", vm.state.value.text)
+        vm.reset()
+
+        vm.open(FeedComposerRequest(ComposerMode.EDIT, target = message, id = 4))
+        assertFalse(vm.state.value.canSaveDraft)
+        vm.updateText("edited")
+        vm.reset()
+        assertNull(drafts.store.get(FeedDraftSlot.NEW_POST))
+    }
+
+    @Test
+    fun aDraftNeverMovesToAnotherAccountAndPendingChangesAreSavedOnClose() = runBlocking {
+        val drafts = MemoryDrafts()
+        val vm = draftComposer(mockKit(), drafts, delayMs = 60_000L)
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.updateText("first account")
+        vm.reset()
+        assertEquals("first account", drafts.store.get(FeedDraftSlot.NEW_POST)?.text)
+
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 2))
+        vm.updateText("")
+        vm.reset()
+        assertNull(drafts.store.get(FeedDraftSlot.NEW_POST))
+
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 3))
+        vm.updateText("typed before the switch")
+        drafts.scope = "user_2"
+        vm.keepDraft()
+        assertNull(drafts.raw)
+    }
+
+    @Test
+    fun clearingARestoredDraftStartsOverAndUndoBringsItBack() = runBlocking {
+        val drafts = MemoryDrafts()
+        drafts.store.save(FeedDraftSlot.NEW_POST, FeedDraft("saved earlier", isNSFW = true))
+        val vm = draftComposer(mockKit(), drafts, delayMs = 60_000L)
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        assertTrue(vm.state.value.isDraftRestored)
+
+        vm.clearRestoredDraft()
+        assertEquals("", vm.state.value.text)
+        assertFalse(vm.state.value.isNSFW)
+        assertFalse(vm.state.value.isDraftRestored)
+        assertNull(drafts.store.get(FeedDraftSlot.NEW_POST))
+
+        vm.undo()
+        assertEquals("saved earlier", vm.state.value.text)
     }
 }

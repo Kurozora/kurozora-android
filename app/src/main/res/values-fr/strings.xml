@@ -2308,6 +2308,12 @@
     <string name="feed_mention_type_studio">Studio</string>
     <string name="feed_mention_type_user">Utilisateur</string>
     <string name="feed_mention_unlinked">Les tags du catalogue seront publiés en texte brut : l\'API Kurozora ne les relie pas encore.</string>
+    <string name="feed_draft_save_title">Enregistrer comme brouillon ?</string>
+    <string name="feed_draft_save_message">Il s\'ouvrira de nouveau la prochaine fois que tu écriras ici.</string>
+    <string name="feed_draft_images_not_kept">Les images ne sont pas gardées dans les brouillons.</string>
+    <string name="feed_draft_save">Enregistrer le brouillon</string>
+    <string name="feed_draft_restored">Ton brouillon enregistré a été ouvert.</string>
+    <string name="feed_draft_clear">Effacer</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d caractère restant</item>
         <item quantity="other">%1$d caractères restants</item>

@@ -112,6 +112,10 @@ data class FeedComposerUiState(
     val mentions: List<MentionRef> = emptyList(),
     /** Whether the API takes the `mentions` list; until it does, catalog tags go out as text. */
     val mentionsSupported: Boolean = false,
+    /** Whether this composer keeps a draft: new posts, replies and quotes do, edits do not. */
+    val canSaveDraft: Boolean = false,
+    /** The text came from a saved draft and has not been changed yet. */
+    val isDraftRestored: Boolean = false,
 ) {
     val text: String get() = value.text
 

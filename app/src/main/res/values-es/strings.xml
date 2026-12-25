@@ -2308,6 +2308,12 @@
     <string name="feed_mention_type_studio">Estudio</string>
     <string name="feed_mention_type_user">Usuario</string>
     <string name="feed_mention_unlinked">Las etiquetas del catálogo se publicarán como texto sin formato: la API de Kurozora aún no las enlaza.</string>
+    <string name="feed_draft_save_title">¿Guardar como borrador?</string>
+    <string name="feed_draft_save_message">Se abrirá de nuevo la próxima vez que escribas aquí.</string>
+    <string name="feed_draft_images_not_kept">Las imágenes no se guardan en los borradores.</string>
+    <string name="feed_draft_save">Guardar borrador</string>
+    <string name="feed_draft_restored">Se abrió tu borrador guardado.</string>
+    <string name="feed_draft_clear">Borrar</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">Queda %1$d carácter</item>
         <item quantity="other">Quedan %1$d caracteres</item>
