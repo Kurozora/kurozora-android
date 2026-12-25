@@ -121,6 +121,7 @@ fun FeedRichMessageContent(
         runCatching { GlobalContext.getOrNull()?.get<FeedLinkPreviewResolver>() }.getOrNull()
     }
     var lightboxMedia by remember { mutableStateOf<LightboxMedia?>(null) }
+    var galleryLightbox by remember { mutableStateOf<MediaLightboxState?>(null) }
     val deepLinkBus = remember { runCatching { GlobalContext.getOrNull()?.get<DeepLinkBus>() }.getOrNull() }
     val markdownLinks = remember(onOpenLink, deepLinkBus) {
         FeedMarkdownLinks(
@@ -128,6 +129,13 @@ fun FeedRichMessageContent(
             // Profiles open in the app, by the user's id; without the app's router, the web page.
             onOpenMention = { handle ->
                 if (deepLinkBus != null) deepLinkBus.emitUserHandle(handle) else onOpenLink(FeedMentionWebUrl.of(handle))
+            },
+            // The API has no hashtag feed, and a catalog tag does not say what kind of item it
+            // names, so both open the app's search; without the router they stay text.
+            onOpenHashtag = deepLinkBus?.let { bus -> { tag -> bus.emitSearch(tag) } },
+            onOpenTag = deepLinkBus?.let { bus -> { words -> bus.emitSearch(words) } },
+            onOpenImages = { urls, index ->
+                galleryLightbox = MediaLightboxState(urls.map { MediaLightboxItem(url = it) }, initialIndex = index)
             },
         )
     }
@@ -167,6 +175,10 @@ fun FeedRichMessageContent(
                 onOpenLightbox = { media -> lightboxMedia = media },
             )
         }
+    }
+
+    galleryLightbox?.let { gallery ->
+        KurozoraMediaLightbox(state = gallery, onDismiss = { galleryLightbox = null })
     }
 
     lightboxMedia?.let { media ->

@@ -63,6 +63,9 @@ import app.kurozora.core.feed.markdown.FeedInline
 import app.kurozora.core.feed.markdown.FeedInlineStyle
 import app.kurozora.core.feed.markdown.FeedMarkdownParser
 import app.kurozora.core.feed.markdown.FeedMarkdownPlainText
+import app.kurozora.core.feed.markdown.FeedJumboEmoji
+import app.kurozora.core.feed.glyphs.UnicodeEmojiCatalog
+import androidx.compose.foundation.clickable
 import app.kurozora.ui.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -77,10 +80,17 @@ import coil3.compose.AsyncImage
 
 private const val STICKER_PREFIX = "kurochan-"
 
-/** Where taps on a message's links and `@mentions` go; null leaves them as styled text. */
+/**
+ * Where taps on a message go; null leaves the tapped thing as styled text. [onOpenHashtag] gets
+ * the tag without its `#`, [onOpenTag] the words of a catalog tag, and [onOpenImages] a
+ * gallery's addresses with the index of the tapped one.
+ */
 class FeedMarkdownLinks(
     val onOpenUrl: (String) -> Unit,
     val onOpenMention: (String) -> Unit,
+    val onOpenHashtag: ((String) -> Unit)? = null,
+    val onOpenTag: ((String) -> Unit)? = null,
+    val onOpenImages: ((List<String>, Int) -> Unit)? = null,
 )
 
 /**
@@ -110,7 +120,16 @@ fun FeedMarkdownBody(
             val scope = "$blockIndex"
             @Suppress("UNCHECKED_CAST")
             when (block) {
-                is List<*> -> InlineParagraph(block as List<FeedInline>, style, scope)
+                is List<*> -> {
+                    val tokens = block as List<FeedInline>
+                    // A message of emoji alone is drawn large, as on Discord.
+                    val jumbo = remember(tokens, blocks.size) { blocks.size == 1 && FeedJumboEmoji.isJumbo(tokens, ::isGlyph) }
+                    if (jumbo) {
+                        InlineParagraph(tokens, style, scope, fontSize = fontSize * 2.6f, lineHeight = fontSize * 3.2f, stickerEm = 1.4f)
+                    } else {
+                        InlineParagraph(tokens, style, scope)
+                    }
+                }
                 is FeedBlock.Heading -> InlineParagraph(
                     tokens = block.content,
                     style = style,
@@ -161,7 +180,8 @@ fun FeedMarkdownBody(
                 is FeedBlock.ListBlock -> ListBody(block, style, scope)
                 is FeedBlock.Table -> TableBody(block, style, scope)
                 is FeedBlock.Gallery -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    block.urls.forEach { url ->
+                    block.urls.forEachIndexed { index, url ->
+                        val open = links?.onOpenImages
                         AsyncImage(
                             model = url,
                             contentDescription = null,
@@ -170,7 +190,8 @@ fun FeedMarkdownBody(
                                 .weight(1f)
                                 .aspectRatio(1f)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(colors.bgSecondary),
+                                .background(colors.bgSecondary)
+                                .then(if (open != null) Modifier.clickable { open(block.urls, index) } else Modifier),
                         )
                     }
                 }
@@ -229,6 +250,7 @@ private fun InlineParagraph(
     lineHeight: TextUnit = style.lineHeight,
     fontWeight: FontWeight? = null,
     color: Color = LocalKurozoraColors.current.textPrimary,
+    stickerEm: Float = STICKER_EM,
 ) {
     val colors = LocalKurozoraColors.current
     val stickers = remember { mutableSetOf<String>() }
@@ -242,7 +264,7 @@ private fun InlineParagraph(
         fontSize = fontSize,
         lineHeight = lineHeight,
         fontWeight = fontWeight,
-        inlineContent = stickerContent(stickers),
+        inlineContent = stickerContent(stickers, stickerEm),
         modifier = modifier.spoilerSemantics(tokens, style, scope),
     )
 }
@@ -382,9 +404,18 @@ private fun TableBody(block: FeedBlock.Table, style: BodyStyle, scope: String) {
     }
 }
 
-private fun stickerContent(names: Set<String>): Map<String, InlineTextContent> = names.associateWith { name ->
-    val sticker = KuroChanStickerCatalog.stickers.firstOrNull { it.id == name.removePrefix(STICKER_PREFIX) }
-    InlineTextContent(Placeholder(2.2.em, 2.2.em, PlaceholderVerticalAlign.TextCenter)) {
+/** How tall a sticker is in running text, in the text's own size. */
+private const val STICKER_EM = 2.2f
+
+private fun stickerOf(name: String) =
+    if (name.startsWith(STICKER_PREFIX)) KuroChanStickerCatalog.stickers.firstOrNull { it.id == name.removePrefix(STICKER_PREFIX) } else null
+
+/** True when `:[name]:` draws as a picture or an emoji rather than staying text. */
+private fun isGlyph(name: String): Boolean = stickerOf(name) != null || UnicodeEmojiCatalog.byCode(name) != null
+
+private fun stickerContent(names: Set<String>, em: Float = STICKER_EM): Map<String, InlineTextContent> = names.associateWith { name ->
+    val sticker = stickerOf(name)
+    InlineTextContent(Placeholder(em.em, em.em, PlaceholderVerticalAlign.TextCenter)) {
         AsyncImage(
             model = sticker?.let { "file:///android_asset/${KuroChanStickerCatalog.assetPathFor(it.fileName)}" },
             contentDescription = sticker?.accessibilityText,
@@ -470,16 +501,20 @@ private fun AnnotatedString.Builder.appendInline(
                 token.children.forEach { if (it is FeedInline.Text) append(it.content) }
             }
             is FeedInline.Emoji -> {
-                val isSticker = token.name.startsWith(STICKER_PREFIX) &&
-                    KuroChanStickerCatalog.stickers.any { it.id == token.name.removePrefix(STICKER_PREFIX) }
-                if (isSticker && !context.hidden) {
-                    stickers += token.name
-                    appendInlineContent(token.name, ":${token.name}:")
-                } else {
-                    withStyle(SpanStyle(color = colors.tint)) { append(":${token.name}:") }
+                val emoji = UnicodeEmojiCatalog.byCode(token.name)
+                when {
+                    stickerOf(token.name) != null && !context.hidden -> {
+                        stickers += token.name
+                        appendInlineContent(token.name, ":${token.name}:")
+                    }
+                    // `:smile:` is 😄, as kurozora.app shows it.
+                    emoji != null -> append(emoji.character)
+                    else -> withStyle(SpanStyle(color = colors.tint)) { append(":${token.name}:") }
                 }
             }
-            is FeedInline.CandidateMention -> withStyle(mentionStyle) { append(token.content) }
+            is FeedInline.CandidateMention -> link(catalogQuery(token), links?.onOpenTag, TextLinkStyles(mentionStyle)) {
+                append(token.content)
+            }
             is FeedInline.Link -> link(webAddress(token.rawHref), links?.onOpenUrl, linkStyle) {
                 appendInline(token.label, colors, context, links)
             }
@@ -489,10 +524,16 @@ private fun AnnotatedString.Builder.appendInline(
             is FeedInline.Mention -> link(token.username, links?.onOpenMention, TextLinkStyles(mentionStyle)) {
                 append("@${token.username}")
             }
-            is FeedInline.Hashtag -> withStyle(mentionStyle) { append("#${token.tag}") }
+            is FeedInline.Hashtag -> link(token.tag, links?.onOpenHashtag, TextLinkStyles(mentionStyle)) {
+                append("#${token.tag}")
+            }
         }
     }
 }
+
+/** A catalog tag as search words: `[[sousou-no-frieren]]` holds a slug, so its dashes are spaces. */
+private fun catalogQuery(tag: FeedInline.CandidateMention): String =
+    if (tag.opener == "[[") tag.content.replace('-', ' ').trim() else tag.content.trim()
 
 /** The kurozora.app page of an `@handle`, for when the app's router is not available. */
 internal object FeedMentionWebUrl {

@@ -1,5 +1,7 @@
 package app.kurozora.core.feed.markdown
 
+import app.kurozora.core.feed.glyphs.UnicodeEmojiCatalog
+
 /**
  * A message as plain text, for the places that show a short summary, such as a quoted post:
  * markers removed, spoilers masked, list items bulleted and table cells run together.
@@ -72,7 +74,7 @@ object FeedMarkdownPlainText {
             is FeedInline.Styled ->
                 if (token.style == FeedInlineStyle.Spoiler) append(mask) else token.children.forEach { appendInline(it, mask) }
             is FeedInline.Code -> token.children.forEach { appendInline(it, mask) }
-            is FeedInline.Emoji -> append(":${token.name}:")
+            is FeedInline.Emoji -> append(UnicodeEmojiCatalog.byCode(token.name)?.character ?: ":${token.name}:")
             is FeedInline.CandidateMention -> append(token.content)
             is FeedInline.Link -> token.label.forEach { appendInline(it, mask) }
             is FeedInline.Url -> append(token.url.removePrefix(token.scheme))

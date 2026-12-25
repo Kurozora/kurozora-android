@@ -57,10 +57,18 @@ class DeepLinkBus {
         val clean = handle.trim().removePrefix("@")
         if (clean.isEmpty()) return
         if (KurozoraDeepLinkParser.isDirectIdentifier(clean)) {
-            emitRoute("/search?q=" + java.net.URLEncoder.encode(clean, Charsets.UTF_8))
+            emitSearch(clean)
         } else {
             emitUrl(WEB_PROFILE_BASE + clean)
         }
+    }
+
+    /** Opens the app's search for [query], such as a `#hashtag` or a `[[tag]]` tapped in a message. */
+    fun emitSearch(query: String) {
+        val clean = query.trim()
+        if (clean.isEmpty()) return
+        // The Charset overload only exists from Android 13; the name works on every version.
+        emitRoute("/search?q=" + java.net.URLEncoder.encode(clean, "UTF-8"))
     }
 
     fun emitRoute(route: String?) {

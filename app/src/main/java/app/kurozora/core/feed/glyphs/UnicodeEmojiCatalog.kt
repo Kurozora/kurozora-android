@@ -27,6 +27,16 @@ object UnicodeEmojiCatalog {
         }
     }
 
+    /**
+     * The emoji a `:code:` stands for, such as `:smile:` or `:thumbs_up:`: `_` and `-` read as
+     * spaces, case ignored. Null for a code that is no emoji here, such as a server's own glyph.
+     */
+    fun byCode(code: String): UnicodeEmoji? = byName[code.lowercase().replace('_', ' ').replace('-', ' ')]
+
+    private val byName: Map<String, UnicodeEmoji> by lazy {
+        categories.flatMap { it.emoji }.associateBy { it.name.lowercase() }
+    }
+
     val categories: List<EmojiCategory> = listOf(
         EmojiCategory(
             EmojiCategoryId.Smileys,
