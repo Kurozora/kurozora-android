@@ -3,6 +3,7 @@ package app.kurozora
 import app.kurozora.core.navigation.KurozoraDeepLinkParser
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.R
 import app.kurozora.ui.screens.kotodama.KotodamaArchiveViewModel
 import app.kurozora.ui.screens.kotodama.KotodamaBoardState
@@ -18,9 +19,7 @@ import app.kurozora.ui.screens.kotodama.formatKotodamaCountdown
 import app.kurozora.ui.screens.kotodama.formatKotodamaDuration
 import app.kurozora.ui.screens.kotodama.isValidKotodamaDate
 import app.kurozora.ui.screens.kotodama.kotodamaSubjectRoute
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.KotodamaGameMode
 import kurozorakit.data.enums.KotodamaGameStatus
@@ -44,12 +43,6 @@ class KotodamaMinigameTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) delay(15L)
-        }
-    }
 
     private fun findMainDir(): File =
         listOf(File("src/main"), File("app/src/main")).first { it.exists() }
@@ -145,7 +138,7 @@ class KotodamaMinigameTest {
     fun gameViewModel_guestUnlimited_rejectsShortGuessesThenSolvesWord() = runBlocking {
         val kit = KurozoraKit.mock()
         val store = InMemoryKeyValueStore()
-        val vm = KotodamaGameViewModel(kit, KotodamaGuestTokenStore(store))
+        val vm = mainDispatcherRule.track(KotodamaGameViewModel(kit, KotodamaGuestTokenStore(store)))
 
         vm.start(KotodamaPuzzle.Unlimited, isAuthenticated = false)
         awaitUntil { vm.state.value.game != null }
@@ -189,7 +182,7 @@ class KotodamaMinigameTest {
     @Test
     fun gameViewModel_dailyLoadsPuzzleAndRefreshesStatsAfterFinishing() = runBlocking {
         val kit = KurozoraKit.mock()
-        val vm = KotodamaGameViewModel(kit, KotodamaGuestTokenStore(InMemoryKeyValueStore()))
+        val vm = mainDispatcherRule.track(KotodamaGameViewModel(kit, KotodamaGuestTokenStore(InMemoryKeyValueStore())))
 
         vm.start(KotodamaPuzzle.Daily, isAuthenticated = true)
         awaitUntil { vm.state.value.game != null }
@@ -208,7 +201,7 @@ class KotodamaMinigameTest {
     @Test
     fun hubViewModel_guestsNeedSignInAndMembersGetDailyStatsAndPeek() = runBlocking {
         val kit = KurozoraKit.mock()
-        val vm = KotodamaHubViewModel(kit)
+        val vm = mainDispatcherRule.track(KotodamaHubViewModel(kit))
 
         vm.load(isAuthenticated = false)
         assertTrue(vm.state.value.requiresSignIn)
@@ -225,21 +218,21 @@ class KotodamaMinigameTest {
     fun archiveLeaderboardsAndStatsViewModels_loadFromKotodamaEndpoints() = runBlocking {
         val kit = KurozoraKit.mock()
 
-        val archive = KotodamaArchiveViewModel(kit)
+        val archive = mainDispatcherRule.track(KotodamaArchiveViewModel(kit))
         archive.load()
         awaitUntil { !archive.state.value.paged.isLoading && archive.state.value.paged.items.isNotEmpty() }
         val dates = archive.state.value.paged.items.map { it.attributes.puzzleDate }
         assertEquals(listOf("2026-11-29", "2026-11-28", "2026-11-27", "2026-11-26"), dates)
         assertTrue(dates.all { isValidKotodamaDate(it) })
 
-        val leaderboards = KotodamaLeaderboardsViewModel(kit)
+        val leaderboards = mainDispatcherRule.track(KotodamaLeaderboardsViewModel(kit))
         leaderboards.load()
         awaitUntil { leaderboards.state.value.daily != null }
         leaderboards.selectTab(KotodamaLeaderboardTab.STREAK)
         awaitUntil { leaderboards.state.value.streak != null }
         assertEquals(KotodamaLeaderboardTab.STREAK, leaderboards.state.value.tab)
 
-        val stats = KotodamaStatsViewModel(kit)
+        val stats = mainDispatcherRule.track(KotodamaStatsViewModel(kit))
         stats.load()
         awaitUntil { !stats.state.value.isLoading }
         assertNotNull(stats.state.value.stats)

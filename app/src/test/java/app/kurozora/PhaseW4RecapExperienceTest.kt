@@ -3,12 +3,11 @@ package app.kurozora
 import androidx.compose.ui.graphics.Color
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.recap.RecapItemState
 import app.kurozora.ui.screens.recap.RecapItemViewModel
 import app.kurozora.ui.screens.recap.generateRecapSpectrumColor
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -45,14 +44,6 @@ class PhaseW4RecapExperienceTest {
 
     private fun findMainRoot(): File =
         listOf(File("src/main"), File("app/src/main")).first { it.exists() }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 2_000L, predicate: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!predicate()) {
-                delay(5L)
-            }
-        }
-    }
 
     @Test
     fun generateRecapSpectrumColor_isDeterministicAcrossOfficialYears() {
@@ -109,7 +100,7 @@ class PhaseW4RecapExperienceTest {
         }
 
         // 1. Deep-link pre-selection (?year=pastYear&month=11)
-        val vm = RecapItemViewModel(kit, null, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(RecapItemViewModel(kit, null, ItemBatchFetcher(kit)))
         vm.loadRecaps(isArchiveMode = false, initialYear = pastYear, initialMonth = 11)
         awaitUntil { !vm.state.value.isLoading && !vm.state.value.isLoadingDetails && vm.state.value.selectedRecap != null }
 
@@ -132,7 +123,7 @@ class PhaseW4RecapExperienceTest {
         assertEquals(5, vm.state.value.selectedMonth)
 
         // 4. Archive mode opens grid first, openRecapFromArchive exits grid into selected detail
-        val archiveVm = RecapItemViewModel(kit, null, ItemBatchFetcher(kit))
+        val archiveVm = mainDispatcherRule.track(RecapItemViewModel(kit, null, ItemBatchFetcher(kit)))
         archiveVm.loadRecaps(isArchiveMode = true)
         awaitUntil { !archiveVm.state.value.isLoading && archiveVm.state.value.recaps.size == 5 }
         assertTrue(archiveVm.state.value.showingArchiveGrid)
@@ -157,7 +148,7 @@ class PhaseW4RecapExperienceTest {
                 MockRouteResponse(200, json.encodeToString(RecapResponse(emptyList(), next = null)))
             }
         }
-        val emptyVm = RecapItemViewModel(emptyKit)
+        val emptyVm = mainDispatcherRule.track(RecapItemViewModel(emptyKit))
         emptyVm.fetchRecaps()
         awaitUntil { !emptyVm.state.value.isLoading }
 
@@ -171,7 +162,7 @@ class PhaseW4RecapExperienceTest {
             latencyMs = 0L
             jitterMs = 0L
         }
-        val populatedVm = RecapItemViewModel(populatedKit, null, ItemBatchFetcher(populatedKit))
+        val populatedVm = mainDispatcherRule.track(RecapItemViewModel(populatedKit, null, ItemBatchFetcher(populatedKit)))
         populatedVm.fetchRecaps()
         awaitUntil { populatedVm.state.value.recaps.isNotEmpty() && !populatedVm.state.value.isLoading && !populatedVm.state.value.isLoadingDetails }
         assertNotNull(populatedVm.state.value.selectedRecap)

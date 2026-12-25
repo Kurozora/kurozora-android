@@ -4,6 +4,7 @@ import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.util.TriState
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.search.SearchSortOption
 import app.kurozora.ui.screens.search.SearchTab
 import app.kurozora.ui.screens.search.SearchViewModel
@@ -38,14 +39,6 @@ class Phase3SearchTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
-
     @Test
     fun cancellableDebounceOnlyExecutesFinalQuery() = runBlocking {
         val executedQueries = Collections.synchronizedList(mutableListOf<String>())
@@ -76,13 +69,13 @@ class Phase3SearchTest {
             }
         }
 
-        val vm = SearchViewModel(
+        val vm = mainDispatcherRule.track(SearchViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             keyValueStore = InMemoryKeyValueStore(),
             debounceMillis = 350L,
             suggestionsDebounceMillis = 200L,
-        )
+        ))
         vm.configureCatalog("search", "Search", null)
 
         // Rapidly type intermediate queries faster than the 350ms debounce window
@@ -138,13 +131,13 @@ class Phase3SearchTest {
             }
         }
 
-        val vm = SearchViewModel(
+        val vm = mainDispatcherRule.track(SearchViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             keyValueStore = InMemoryKeyValueStore(),
             debounceMillis = 0L,
             suggestionsDebounceMillis = 0L,
-        )
+        ))
         vm.configureCatalog("search", "Search", null, initialQuery = "One Piece")
 
         // Verify ALL 9 entity types + ALL tab exist
@@ -232,13 +225,13 @@ class Phase3SearchTest {
             }
         }
 
-        val vm = SearchViewModel(
+        val vm = mainDispatcherRule.track(SearchViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             keyValueStore = InMemoryKeyValueStore(),
             debounceMillis = 0L,
             suggestionsDebounceMillis = 0L,
-        )
+        ))
         vm.configureCatalog("search", "Search", null, initialQuery = "anime")
         vm.selectTab(SearchTab.SHOWS)
 
@@ -283,13 +276,13 @@ class Phase3SearchTest {
             }
         }
 
-        val vm = SearchViewModel(
+        val vm = mainDispatcherRule.track(SearchViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             keyValueStore = InMemoryKeyValueStore(),
             debounceMillis = 0L,
             suggestionsDebounceMillis = 0L,
-        )
+        ))
         vm.configureCatalog("search", "Search", null, initialQuery = "One Piece")
         vm.selectTab(SearchTab.SHOWS)
         awaitUntil { capturedFilterParams.isNotEmpty() && !vm.state.value.isLoading }
@@ -344,13 +337,13 @@ class Phase3SearchTest {
             jitterMs = 0L
         }
         val store = InMemoryKeyValueStore()
-        val vm = SearchViewModel(
+        val vm = mainDispatcherRule.track(SearchViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             keyValueStore = store,
             debounceMillis = 100L,
             suggestionsDebounceMillis = 20L,
-        )
+        ))
         vm.configureCatalog("search", "Search", null)
 
         val scheduler = mainDispatcherRule.dispatcher.scheduler
@@ -394,13 +387,13 @@ class Phase3SearchTest {
             }
         }
 
-        val vm = SearchViewModel(
+        val vm = mainDispatcherRule.track(SearchViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             keyValueStore = InMemoryKeyValueStore(),
             debounceMillis = 0L,
             suggestionsDebounceMillis = 0L,
-        )
+        ))
         vm.configureCatalog("search", "Search", null, initialQuery = "Frieren", isAuthenticated = false)
         vm.selectScope(KKSearchScope.library)
 

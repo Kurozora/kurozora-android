@@ -1,9 +1,9 @@
 package app.kurozora
 
 import androidx.compose.ui.graphics.Color
-import androidx.lifecycle.viewModelScope
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.R
 import app.kurozora.ui.components.AppStatusBarItem
 import app.kurozora.ui.components.AppStatusBarKind
@@ -13,10 +13,7 @@ import app.kurozora.ui.screens.explore.ExploreViewModel
 import app.kurozora.ui.screens.profile.settings.KurozoraSocialLinks
 import app.kurozora.ui.theme.KurozoraThemes
 import app.kurozora.ui.theme.shouldUseLightSystemBarIcons
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.core.KurozoraKit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,14 +45,6 @@ class PhaseU1UiAndIconsTest {
             map[el.getAttribute("name").trim()] = el.textContent.orEmpty().trim()
         }
         return map
-    }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
     }
 
     // -------------------------------------------------------------------------
@@ -173,40 +162,36 @@ class PhaseU1UiAndIconsTest {
             jitterMs = 0L
             requireAuthForMeEndpoints = false
         }
-        val vm = ExploreViewModel(kit, ItemBatchFetcher(kit))
-        try {
-            // 1. Genre filter with initial filterTitle supplied via route query parameter
-            vm.fetchExploreByIds(
-                genreId = "1",
-                filterTitle = "Action",
-                forceRefresh = true,
-            )
-            awaitUntil { vm.uiState.value.genre != null }
-            val genreState = vm.uiState.value
-            assertNotNull("Genre metadata must hydrate even when filterTitle is provided", genreState.genre)
-            assertEquals("1", genreState.genre?.id)
-            assertEquals("Action", genreState.genre?.attributes?.name)
-            assertEquals("#FF3B30", genreState.genre?.attributes?.backgroundColor1)
-            assertEquals("#C70039", genreState.genre?.attributes?.backgroundColor2)
-            assertFalse(genreState.genre?.attributes?.description.isNullOrBlank())
+        val vm = mainDispatcherRule.track(ExploreViewModel(kit, ItemBatchFetcher(kit)))
+        // 1. Genre filter with initial filterTitle supplied via route query parameter
+        vm.fetchExploreByIds(
+            genreId = "1",
+            filterTitle = "Action",
+            forceRefresh = true,
+        )
+        awaitUntil { vm.uiState.value.genre != null }
+        val genreState = vm.uiState.value
+        assertNotNull("Genre metadata must hydrate even when filterTitle is provided", genreState.genre)
+        assertEquals("1", genreState.genre?.id)
+        assertEquals("Action", genreState.genre?.attributes?.name)
+        assertEquals("#FF3B30", genreState.genre?.attributes?.backgroundColor1)
+        assertEquals("#C70039", genreState.genre?.attributes?.backgroundColor2)
+        assertFalse(genreState.genre?.attributes?.description.isNullOrBlank())
 
-            // 2. Theme filter with initial filterTitle supplied via route query parameter
-            vm.fetchExploreByIds(
-                themeId = "1",
-                filterTitle = "Time Travel",
-                forceRefresh = true,
-            )
-            awaitUntil { vm.uiState.value.theme != null }
-            val themeState = vm.uiState.value
-            assertNotNull("Theme metadata must hydrate even when filterTitle is provided", themeState.theme)
-            assertEquals("1", themeState.theme?.id)
-            assertEquals("Time Travel", themeState.theme?.attributes?.name)
-            assertEquals("#0A84FF", themeState.theme?.attributes?.backgroundColor1)
-            assertEquals("#0040DD", themeState.theme?.attributes?.backgroundColor2)
-            assertFalse(themeState.theme?.attributes?.description.isNullOrBlank())
-        } finally {
-            vm.viewModelScope.cancel()
-        }
+        // 2. Theme filter with initial filterTitle supplied via route query parameter
+        vm.fetchExploreByIds(
+            themeId = "1",
+            filterTitle = "Time Travel",
+            forceRefresh = true,
+        )
+        awaitUntil { vm.uiState.value.theme != null }
+        val themeState = vm.uiState.value
+        assertNotNull("Theme metadata must hydrate even when filterTitle is provided", themeState.theme)
+        assertEquals("1", themeState.theme?.id)
+        assertEquals("Time Travel", themeState.theme?.attributes?.name)
+        assertEquals("#0A84FF", themeState.theme?.attributes?.backgroundColor1)
+        assertEquals("#0040DD", themeState.theme?.attributes?.backgroundColor2)
+        assertFalse(themeState.theme?.attributes?.description.isNullOrBlank())
     }
 
     // -------------------------------------------------------------------------

@@ -2,15 +2,14 @@ package app.kurozora
 
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.airseason.AirSeasonViewModel
 import app.kurozora.ui.screens.explore.ItemType
 import app.kurozora.ui.screens.explore.resolveExploreCategorySeeAllRoute
 import app.kurozora.ui.screens.list.ItemListSource
 import app.kurozora.ui.screens.list.ItemListViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.core.KurozoraKit
 import kurozorakit.core.mock.MockRouteResponse
 import kurozorakit.data.enums.SeasonOfYear
@@ -34,14 +33,6 @@ class PhaseN1ExploreAndFooterTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     @Test
     fun resolveExploreCategorySeeAllRouteHandlesSeasonsGenresThemesAndGenericShelves() {
@@ -241,7 +232,7 @@ class PhaseN1ExploreAndFooterTest {
             }
         }
 
-        val genresVm = ItemListViewModel(kit, ItemBatchFetcher(kit))
+        val genresVm = mainDispatcherRule.track(ItemListViewModel(kit, ItemBatchFetcher(kit)))
         genresVm.loadSource(ItemListSource.ExploreCategory("genres-cat"))
         awaitUntil { !genresVm.state.value.isLoading && genresVm.state.value.itemIds.size == 3 }
         assertEquals(1, genreEndpointCalls.get())
@@ -249,7 +240,7 @@ class PhaseN1ExploreAndFooterTest {
         assertEquals(listOf("1", "2", "3"), genresVm.state.value.itemIds)
         assertTrue(genresVm.state.value.items["3"] is Genre)
 
-        val themesVm = ItemListViewModel(kit, ItemBatchFetcher(kit))
+        val themesVm = mainDispatcherRule.track(ItemListViewModel(kit, ItemBatchFetcher(kit)))
         themesVm.loadSource(ItemListSource.ExploreCategory("themes-cat"))
         awaitUntil { !themesVm.state.value.isLoading && themesVm.state.value.itemIds.size == 3 }
         assertEquals(1, themeEndpointCalls.get())
@@ -295,7 +286,7 @@ class PhaseN1ExploreAndFooterTest {
             }
         }
 
-        val vm = ItemListViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(ItemListViewModel(kit, ItemBatchFetcher(kit)))
         vm.loadSource(ItemListSource.ExploreCategory("new-games"))
         awaitUntil { !vm.state.value.isLoading && vm.state.value.itemIds.isNotEmpty() }
 
@@ -312,7 +303,7 @@ class PhaseN1ExploreAndFooterTest {
             jitterMs = 0L
         }
 
-        val vm = AirSeasonViewModel(kit)
+        val vm = mainDispatcherRule.track(AirSeasonViewModel(kit))
         vm.ensureLoaded(mediaType = "anime", year = 2027, season = SeasonOfYear.WINTER)
         awaitUntil { !vm.state.value.isLoading && vm.state.value.year == 2027 }
 

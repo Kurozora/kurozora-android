@@ -4,6 +4,7 @@ import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.items.LazyItemLoader
 import app.kurozora.core.util.PagedState
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.airseason.AirSeasonViewModel
 import app.kurozora.ui.screens.charts.ChartTab
 import app.kurozora.ui.screens.charts.ChartsViewModel
@@ -16,7 +17,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -40,14 +40,6 @@ class Phase2PaginationAndScreensTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     @Test
     fun lazyItemLoaderDoesNotDropInFlightBatchWhenNewRequestsArrive() = runBlocking {
@@ -189,7 +181,7 @@ class Phase2PaginationAndScreensTest {
             }
         }
 
-        val vm = ItemListViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(ItemListViewModel(kit, ItemBatchFetcher(kit)))
         vm.loadSource(ItemListSource.ExploreCategory("1"))
 
         val afterPage1 = withTimeout(5_000L) {
@@ -240,7 +232,7 @@ class Phase2PaginationAndScreensTest {
             }
         }
 
-        val vm = ChartsViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(ChartsViewModel(kit, ItemBatchFetcher(kit)))
         vm.selectTab(ChartTab.ANIME)
         awaitUntil { !vm.state.value.isLoading && vm.state.value.activeIds == listOf("1") }
         assertTrue(vm.state.value.hasMore)
@@ -267,7 +259,7 @@ class Phase2PaginationAndScreensTest {
             latencyMs = 0L
             jitterMs = 0L
         }
-        val vm = AirSeasonViewModel(kit)
+        val vm = mainDispatcherRule.track(AirSeasonViewModel(kit))
         vm.fetchAirSeason("anime", 2026, SeasonOfYear.FALL, forceRefresh = true)
         awaitUntil { !vm.state.value.isLoading && vm.state.value.shows.isNotEmpty() }
         assertEquals("anime", vm.state.value.mediaType)
@@ -329,7 +321,7 @@ class Phase2PaginationAndScreensTest {
         val monday = week.first { it.dayOfWeek == DayOfWeek.MONDAY }
         assertEquals("2026-11-23", monday.dateString)
 
-        val vm = ScheduleViewModel(kit)
+        val vm = mainDispatcherRule.track(ScheduleViewModel(kit))
         awaitUntil { !vm.state.value.isLoading && seenQueries.isNotEmpty() }
         assertNotNull(vm.state.value.selectedDate)
         assertTrue(Regex("""\d{4}-\d{2}-\d{2}""").matches(vm.state.value.selectedDate))

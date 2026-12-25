@@ -5,6 +5,7 @@ import app.kurozora.core.navigation.KurozoraDeepLinkParser
 import app.kurozora.core.util.categoryLabel
 import app.kurozora.core.util.targetRoute
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.digest.DigestItemKind
 import app.kurozora.ui.screens.digest.DigestNote
 import app.kurozora.ui.screens.digest.DigestStat
@@ -15,9 +16,7 @@ import app.kurozora.ui.screens.digest.digestDurationParts
 import app.kurozora.ui.screens.digest.digestMomentumNotes
 import app.kurozora.ui.screens.digest.digestMomentumStats
 import java.io.File
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.enums.UserNotificationType
 import kurozorakit.data.enums.WeeklyDigestSectionKind
@@ -43,10 +42,6 @@ class WeeklyDigestTest {
     private fun mockKit() = KurozoraKit.mock {
         latencyMs = 0L
         jitterMs = 0L
-    }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) { while (!condition()) delay(15L) }
     }
 
     private fun findMainDir(): File =
@@ -119,7 +114,7 @@ class WeeklyDigestTest {
     @Test
     fun viewModelLoadsAndHydratesTheMockDigest() = runBlocking {
         val kit = mockKit()
-        val vm = DigestViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(DigestViewModel(kit, ItemBatchFetcher(kit)))
         vm.loadIfNeeded()
         awaitUntil { vm.state.value.hasLoaded || vm.state.value.error != null }
 
