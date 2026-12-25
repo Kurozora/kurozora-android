@@ -259,7 +259,7 @@ Her faz kendi içinde derlenir ve test edilir. Fazlar ayrı commit'ler olacak.
 - İsteğe bağlı: mevcut `ProfileImageStudio` kırpma aracını yeniden kullanmak.
 - Gönderim engeli ve açıklaması.
 
-**Faz 6: Anket**
+**Faz 6: Anket** ✅ *(2026-12-25: Faz 1'deki `PollDraft` üstüne kart: webdeki gibi 2 zorunlu + 2 isteğe bağlı seçenek (25 karakter), büyük/küçük harf duyarsız tekrar uyarısı, 6 süre çipi (varsayılan 1 gün), "Anketi kaldır". Web'de süre açılır menüde; burada çip. API anket kabul etmediği için `ComposerCapabilities.polls = false`: anket varken gönderim engelli ve nedeni yazıyor. Düzenleme modunda anket eklenemiyor. `ComposerCapabilities` `core/feed/` altına taşındı.)*
 - Primal'den uyarlanmış anket kartı: 2+2 seçenek, 25 karakter, tekrar kontrolü, süre çipleri, kaldırma.
 - Gönderim engeli.
 

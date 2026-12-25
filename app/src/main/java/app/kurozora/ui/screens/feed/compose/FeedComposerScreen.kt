@@ -38,7 +38,9 @@ import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.media.ComposerMediaRules
 import app.kurozora.core.settings.AndroidAppIconManager
 import app.kurozora.ui.screens.feed.compose.components.ComposerAltTextSheet
-import app.kurozora.ui.screens.feed.compose.components.ComposerMediaBlockedNotice
+import app.kurozora.ui.screens.feed.compose.components.ComposerBlockedNotice
+import app.kurozora.ui.screens.feed.compose.components.ComposerPollEditor
+import androidx.compose.material.icons.outlined.Poll
 import app.kurozora.ui.screens.feed.compose.components.ComposerMediaRow
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -369,8 +371,20 @@ private fun FeedComposerScreen(
                     modifier = Modifier.padding(start = 52.dp),
                 )
             }
+            state.poll?.let { poll ->
+                ComposerPollEditor(
+                    poll = poll,
+                    onOptionChange = viewModel::updatePollOption,
+                    onDurationChange = viewModel::setPollDuration,
+                    onRemove = viewModel::togglePoll,
+                    modifier = Modifier.padding(start = 52.dp),
+                )
+            }
             if (state.isBlockedByMedia) {
-                ComposerMediaBlockedNotice(Modifier.padding(start = 52.dp))
+                ComposerBlockedNotice(stringResource(R.string.feed_composer_media_blocked), Modifier.padding(start = 52.dp))
+            }
+            if (state.isBlockedByPoll) {
+                ComposerBlockedNotice(stringResource(R.string.feed_poll_blocked), Modifier.padding(start = 52.dp))
             }
 
             if (state.mode == ComposerMode.QUOTE && target != null) {
@@ -392,6 +406,7 @@ private fun FeedComposerScreen(
             onToggleFormatBar = viewModel::toggleFormatBar,
             onToggleExpressions = toggleExpressions,
             onPickImages = pickImages,
+            onTogglePoll = viewModel::togglePoll,
             onToggleNSFW = viewModel::toggleNSFW,
             onToggleSpoiler = viewModel::toggleSpoiler,
         )
@@ -481,6 +496,7 @@ private fun FeedComposerBottomBar(
     onToggleFormatBar: () -> Unit,
     onToggleExpressions: () -> Unit,
     onPickImages: () -> Unit,
+    onTogglePoll: () -> Unit,
     onToggleNSFW: () -> Unit,
     onToggleSpoiler: () -> Unit,
 ) {
@@ -527,6 +543,19 @@ private fun FeedComposerBottomBar(
                     imageVector = Icons.Outlined.Image,
                     contentDescription = stringResource(R.string.feed_composer_add_image),
                     tint = if (canPick) colors.textPrimary else colors.textSecondary.copy(alpha = 0.5f),
+                )
+            }
+            val hasPoll = state.poll != null
+            val canTogglePoll = (hasPoll || state.canAddPoll) && !state.isPreviewing
+            IconButton(onClick = onTogglePoll, enabled = canTogglePoll, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.Outlined.Poll,
+                    contentDescription = stringResource(if (hasPoll) R.string.feed_poll_remove else R.string.feed_poll_add),
+                    tint = when {
+                        !canTogglePoll -> colors.textSecondary.copy(alpha = 0.5f)
+                        hasPoll -> colors.tint
+                        else -> colors.textPrimary
+                    },
                 )
             }
         }

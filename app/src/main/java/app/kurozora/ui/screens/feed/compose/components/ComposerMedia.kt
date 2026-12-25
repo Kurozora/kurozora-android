@@ -41,7 +41,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -163,21 +165,22 @@ private fun Badge(text: String, filled: Boolean, modifier: Modifier = Modifier) 
     )
 }
 
-/** Why the post cannot go out while images are attached, and what to do about it. */
+/** Why the post cannot go out, such as an attachment the API does not take, and what to do about it. */
 @Composable
-internal fun ComposerMediaBlockedNotice(modifier: Modifier = Modifier) {
+internal fun ComposerBlockedNotice(message: String, modifier: Modifier = Modifier) {
     val colors = LocalKurozoraColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(colors.bgSecondary, RoundedCornerShape(10.dp))
             .border(1.dp, colors.borderPrimary, RoundedCornerShape(10.dp))
-            .padding(12.dp),
+            .padding(12.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
         Text(
-            text = stringResource(R.string.feed_composer_media_blocked),
+            text = message,
             color = colors.textSecondary,
             fontSize = 13.sp,
             modifier = Modifier.weight(1f),

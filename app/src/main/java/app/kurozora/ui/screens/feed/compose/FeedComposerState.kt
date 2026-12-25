@@ -3,6 +3,7 @@ package app.kurozora.ui.screens.feed.compose
 import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.media.ComposerMediaRules
+import app.kurozora.core.feed.poll.PollDraft
 import app.kurozora.ui.screens.feed.ComposerMode
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -92,6 +93,10 @@ data class FeedComposerUiState(
     val altTextUri: String? = null,
     /** Said once under the images, such as when more were picked than fit. */
     val mediaNotice: String? = null,
+    /** The poll being written, or null when the post has none. */
+    val poll: PollDraft? = null,
+    /** Whether the API takes polls; while it does not, a poll keeps the post from going out. */
+    val pollsSupported: Boolean = false,
 ) {
     val text: String get() = value.text
 
@@ -102,16 +107,23 @@ data class FeedComposerUiState(
     val isOverLimit: Boolean get() = charCount > charLimit
 
     /** Closing now would lose something the user typed or picked. */
-    val hasChanges: Boolean get() = text != initialText || media.isNotEmpty()
+    val hasChanges: Boolean get() = text != initialText || media.isNotEmpty() || poll != null
 
     /** An edit changes only the text, so images can be added to new posts, replies and quotes. */
     val canAttachMedia: Boolean
         get() = mode != ComposerMode.EDIT && media.size < ComposerMediaRules.MAX_ATTACHMENTS && !isPosting
+
+    /** Like images, a poll belongs to a new post, reply or quote, never to an edit. */
+    val canAddPoll: Boolean get() = mode != ComposerMode.EDIT && !isPosting
+
+    /** A poll is added but the API cannot take it yet. */
+    val isBlockedByPoll: Boolean get() = poll != null && !pollsSupported
 
     /** Images are attached but the API cannot take them yet. */
     val isBlockedByMedia: Boolean get() = media.isNotEmpty() && !imagesSupported
 
     // Sending images is not written yet; when the API takes them, post() and this rule change together.
     val canPost: Boolean
-        get() = request != null && text.isNotBlank() && !isBlockedByMedia && !isOverLimit && !isPosting && !isFinished
+        get() = request != null && text.isNotBlank() && !isBlockedByMedia && !isBlockedByPoll &&
+            (poll?.isValid ?: true) && !isOverLimit && !isPosting && !isFinished
 }

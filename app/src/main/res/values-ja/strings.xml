@@ -2255,6 +2255,20 @@
     <string name="feed_composer_alt_hint">画像が見えない人のために、この画像を説明してください。</string>
     <string name="feed_composer_media_limit">添付できる画像は最大 %1$d 枚です。</string>
     <string name="feed_composer_media_blocked">画像はまだ投稿できません。Kurozora API が添付ファイルに対応していないためです。投稿するには画像を削除してください。</string>
+    <string name="feed_poll_title">アンケート</string>
+    <string name="feed_poll_add">アンケートを追加</string>
+    <string name="feed_poll_remove">アンケートを削除</string>
+    <string name="feed_poll_option">選択肢 %1$d</string>
+    <string name="feed_poll_option_optional">選択肢 %1$d（任意）</string>
+    <string name="feed_poll_duplicates">選択肢はそれぞれ異なる必要があります。</string>
+    <string name="feed_poll_length">アンケートの期間</string>
+    <string name="feed_poll_1_hour">1時間</string>
+    <string name="feed_poll_6_hours">6時間</string>
+    <string name="feed_poll_12_hours">12時間</string>
+    <string name="feed_poll_1_day">1日</string>
+    <string name="feed_poll_3_days">3日</string>
+    <string name="feed_poll_7_days">7日</string>
+    <string name="feed_poll_blocked">アンケートはまだ投稿できません。Kurozora API がアンケートに対応していないためです。投稿するにはアンケートを削除してください。</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="other">残り %1$d 文字</item>
     </plurals>

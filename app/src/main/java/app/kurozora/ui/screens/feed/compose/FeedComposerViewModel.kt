@@ -9,9 +9,10 @@ import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.core.feed.editing.EditHistory
 import app.kurozora.core.feed.editing.MarkdownEditOps
 import app.kurozora.core.feed.glyphs.FeedGlyph
-import app.kurozora.core.feed.media.ComposerCapabilities
+import app.kurozora.core.feed.ComposerCapabilities
 import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.media.ComposerMediaRules
+import app.kurozora.core.feed.poll.PollDraft
 import app.kurozora.core.feed.glyphs.RecentGlyphStore
 import app.kurozora.core.feed.markdown.FeedCharCounter
 import app.kurozora.core.i18n.AppStrings
@@ -74,7 +75,35 @@ class FeedComposerViewModel(
             charLimit = charLimit(),
             recentGlyphs = recentGlyphStore?.recent().orEmpty(),
             imagesSupported = capabilities.images,
+            pollsSupported = capabilities.polls,
         )
+    }
+
+    /** Adds an empty poll, as kurozora.app does, or removes the one being written. */
+    fun togglePoll() {
+        _state.update {
+            when {
+                it.poll != null -> it.copy(poll = null)
+                it.canAddPoll -> it.copy(poll = PollDraft())
+                else -> it
+            }
+        }
+    }
+
+    fun updatePollOption(index: Int, value: String) {
+        _state.update { state ->
+            val poll = state.poll ?: return@update state
+            if (index !in poll.options.indices) return@update state
+            state.copy(poll = poll.withOption(index, value))
+        }
+    }
+
+    fun setPollDuration(minutes: Int) {
+        _state.update { state ->
+            val poll = state.poll ?: return@update state
+            if (minutes !in PollDraft.DURATIONS_MINUTES) return@update state
+            state.copy(poll = poll.withDuration(minutes))
+        }
     }
 
     /** Attaches what the Photo Picker returned, up to the limit, and says if some did not fit. */
@@ -233,7 +262,11 @@ class FeedComposerViewModel(
     /** Forgets the closed composer, so the next request starts empty. */
     fun reset() {
         history.clear()
-        _state.value = FeedComposerUiState(charLimit = charLimit(), imagesSupported = capabilities.images)
+        _state.value = FeedComposerUiState(
+            charLimit = charLimit(),
+            imagesSupported = capabilities.images,
+            pollsSupported = capabilities.polls,
+        )
     }
 
     fun post() {

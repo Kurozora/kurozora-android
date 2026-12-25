@@ -1,6 +1,6 @@
 package app.kurozora.core.feed
 
-import app.kurozora.core.feed.media.ComposerCapabilities
+import app.kurozora.core.feed.ComposerCapabilities
 import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.media.ComposerMediaRules
 import org.junit.Assert.assertEquals
@@ -49,5 +49,6 @@ class ComposerMediaRulesTest {
         assertFalse(image(1).isGif)
         assertFalse(ComposerMedia("content://x").isGif)
         assertFalse(ComposerCapabilities.Current.images)
+        assertFalse(ComposerCapabilities.Current.polls)
     }
 }

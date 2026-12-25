@@ -7,6 +7,7 @@ import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.core.feed.glyphs.BundledKuroChanGlyphSource
 import app.kurozora.core.feed.glyphs.RecentGlyphStore
 import app.kurozora.core.feed.media.ComposerMedia
+import app.kurozora.core.feed.poll.PollDraft
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
@@ -364,5 +365,56 @@ class FeedComposerViewModelTest {
         assertFalse(vm.state.value.canAttachMedia)
         vm.addMedia(listOf(ComposerMedia("content://media/picker/1")))
         assertTrue(vm.state.value.media.isEmpty())
+    }
+
+    @Test
+    fun aPollIsWrittenWithTheWebRulesAndBlocksPostingUntilTheApiTakesIt() {
+        val vm = composer(mockKit())
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.updateText("which one?")
+        assertTrue(vm.state.value.canPost)
+
+        vm.togglePoll()
+        val poll = vm.state.value.poll
+        assertNotNull(poll)
+        assertEquals(PollDraft.DEFAULT_DURATION_MINUTES, poll!!.durationMinutes)
+        assertTrue(vm.state.value.isBlockedByPoll)
+        assertTrue(vm.state.value.hasChanges)
+        assertFalse(vm.state.value.canPost)
+
+        vm.updatePollOption(0, "Frieren")
+        vm.updatePollOption(1, "frieren ")
+        assertTrue(vm.state.value.poll!!.hasDuplicates)
+        vm.updatePollOption(1, "Bocchi the Rock! Bocchi the Rock!")
+        assertEquals(PollDraft.MAX_OPTION_LENGTH, vm.state.value.poll!!.options[1].length)
+        assertTrue(vm.state.value.poll!!.isValid)
+        vm.updatePollOption(7, "ignored")
+        assertEquals(4, vm.state.value.poll!!.options.size)
+
+        vm.setPollDuration(4320)
+        assertEquals(4320, vm.state.value.poll!!.durationMinutes)
+        vm.setPollDuration(5)
+        assertEquals(4320, vm.state.value.poll!!.durationMinutes)
+
+        // Still blocked: the API takes no polls, so nothing is sent without it.
+        assertFalse(vm.state.value.canPost)
+        vm.post()
+        assertFalse(vm.state.value.isPosting)
+
+        vm.togglePoll()
+        assertNull(vm.state.value.poll)
+        assertTrue(vm.state.value.canPost)
+    }
+
+    @Test
+    fun aPollCannotBeAddedToAnEdit() = runBlocking {
+        val kit = mockKit()
+        val events = FeedComposerEvents()
+        val message: FeedMessage = loadedFeed(kit, events).state.value.explorePaged.items.first()
+        val vm = composer(kit, events)
+        vm.open(FeedComposerRequest(ComposerMode.EDIT, target = message, id = 1))
+        assertFalse(vm.state.value.canAddPoll)
+        vm.togglePoll()
+        assertNull(vm.state.value.poll)
     }
 }
