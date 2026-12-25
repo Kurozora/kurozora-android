@@ -20,6 +20,7 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.components.AppStatusBarKind
 import app.kurozora.ui.components.TopBannerState
 import app.kurozora.ui.screens.detail.episode.EpisodeDetailViewModel
@@ -34,8 +35,6 @@ import app.kurozora.ui.screens.profile.settings.SettingsViewModel
 import app.kurozora.ui.screens.profile.settings.buildSettingsSearchIndex
 import app.kurozora.ui.screens.reminder.ReminderViewModel
 import app.kurozora.ui.screens.schedule.ScheduleViewModel
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,7 +45,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -112,18 +110,6 @@ class PhaseE4OfflineFirstAndSyncTest {
         fun setStatus(next: ConnectivityStatus) {
             _status.value = next
         }
-    }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: suspend () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
-
-    private fun cancelAll(vararg viewModels: ViewModel) {
-        viewModels.forEach { it.viewModelScope.cancel() }
     }
 
     // -------------------------------------------------------------------------
@@ -430,7 +416,7 @@ class PhaseE4OfflineFirstAndSyncTest {
             coordinator.syncCompletedEvents.collect { syncEvents.add(it) }
         }
 
-        val mainVm = MainViewModel(
+        val mainVm = mainDispatcherRule.track(MainViewModel(
             kurozoraKit = kit,
             accountManager = accountManager,
             connectivityObserver = connectivity,
@@ -439,7 +425,7 @@ class PhaseE4OfflineFirstAndSyncTest {
             topBannerState = topBanner,
             appConfig = AppConfig(useMockKit = true),
             offlineSyncCoordinator = coordinator,
-        )
+        ))
 
         try {
             awaitUntil { queue.pendingCount.value == 0 && syncEvents.isNotEmpty() }
@@ -460,7 +446,6 @@ class PhaseE4OfflineFirstAndSyncTest {
             assertTrue(mainVm.syncCompletedEvents === coordinator.syncCompletedEvents)
         } finally {
             collectJob.cancel()
-            cancelAll(mainVm)
             bannerScope.cancel()
         }
     }
@@ -493,7 +478,7 @@ class PhaseE4OfflineFirstAndSyncTest {
         val topBanner = TopBannerState(scope = bannerScope)
         val coordinator = OfflineSyncCoordinator()
 
-        val mainVm = MainViewModel(
+        val mainVm = mainDispatcherRule.track(MainViewModel(
             kurozoraKit = kit,
             accountManager = accountManager,
             connectivityObserver = connectivity,
@@ -502,7 +487,7 @@ class PhaseE4OfflineFirstAndSyncTest {
             topBannerState = topBanner,
             appConfig = AppConfig(useMockKit = true),
             offlineSyncCoordinator = coordinator,
-        )
+        ))
 
         try {
             queue.enqueue(QueuedAction.FavoriteToggle(KKLibrary.Kind.SHOWS.name, "poison-1", isFavorited = true))
@@ -523,7 +508,6 @@ class PhaseE4OfflineFirstAndSyncTest {
             assertTrue("Action must be dropped after 3 failed attempts", queue.load().isEmpty())
             assertEquals(0, queue.pendingCount.value)
         } finally {
-            cancelAll(mainVm)
             bannerScope.cancel()
         }
     }
@@ -540,7 +524,7 @@ class PhaseE4OfflineFirstAndSyncTest {
         val bannerScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
         // Register MainViewModel drain handler in coordinator
-        val mainVm = MainViewModel(
+        val mainVm = mainDispatcherRule.track(MainViewModel(
             kurozoraKit = kit,
             accountManager = accountManager,
             connectivityObserver = connectivity,
@@ -549,15 +533,15 @@ class PhaseE4OfflineFirstAndSyncTest {
             topBannerState = TopBannerState(scope = bannerScope),
             appConfig = AppConfig(useMockKit = true),
             offlineSyncCoordinator = coordinator,
-        )
+        ))
 
-        val settingsVm = SettingsViewModel(
+        val settingsVm = mainDispatcherRule.track(SettingsViewModel(
             kurozoraKit = kit,
             accountManager = accountManager,
             offlineActionQueue = queue,
             offlineSyncCoordinator = coordinator,
             connectivityObserver = connectivity,
-        )
+        ))
 
         try {
             // Search index includes DATA_SYNC_OFFLINE_QUEUE
@@ -587,7 +571,6 @@ class PhaseE4OfflineFirstAndSyncTest {
             }
             assertFalse(settingsVm.state.value.statusBannerIsError)
         } finally {
-            cancelAll(mainVm, settingsVm)
             bannerScope.cancel()
         }
     }
@@ -630,13 +613,13 @@ class PhaseE4OfflineFirstAndSyncTest {
         val queue = OfflineActionQueue(accountManager)
         val handler = UserActionHandler(kit, queue)
 
-        val vm = LibraryViewModel(
+        val vm = mainDispatcherRule.track(LibraryViewModel(
             kurozoraKit = kit,
             userActionHandler = handler,
             accountManager = accountManager,
             itemBatchFetcher = ItemBatchFetcher(kit),
             localSnapshotCache = cache,
-        )
+        ))
 
         // 1. Online load populates UI AND LocalSnapshotCache
         vm.loadLibrary(KKLibrary.Kind.SHOWS, KKLibrary.Status.INPROGRESS)
@@ -645,13 +628,13 @@ class PhaseE4OfflineFirstAndSyncTest {
 
         // 2. Go offline & instantiate fresh ViewModel -> serves cached snapshot with ZERO blocking error!
         isOnlineFlag.set(false)
-        val offlineVm = LibraryViewModel(
+        val offlineVm = mainDispatcherRule.track(LibraryViewModel(
             kurozoraKit = kit,
             userActionHandler = handler,
             accountManager = accountManager,
             itemBatchFetcher = ItemBatchFetcher(kit),
             localSnapshotCache = cache,
-        )
+        ))
         offlineVm.loadLibrary(KKLibrary.Kind.SHOWS, KKLibrary.Status.INPROGRESS)
         awaitUntil { offlineVm.state.value.shows.map { it.id } == listOf(show1.id) && !offlineVm.state.value.isLoading }
         assertNull("Offline cached library must NOT show blocking error", offlineVm.state.value.errorMessage)
@@ -674,7 +657,6 @@ class PhaseE4OfflineFirstAndSyncTest {
         vm.updateStatus(show1.id, KKLibrary.Kind.SHOWS, KKLibrary.Status.DROPPED)
         awaitUntil { vm.state.value.actionError != null }
         assertEquals("HTTP 500 must roll back item into INPROGRESS list", listOf(show1.id), vm.state.value.shows.map { it.id })
-        cancelAll(vm, offlineVm)
     }
 
     @Test
@@ -702,7 +684,7 @@ class PhaseE4OfflineFirstAndSyncTest {
         accountManager.updateCurrentUser(user1, token = "tok-offline")
 
         // 1. ScheduleViewModel: load online -> cache -> load offline -> renders cached schedule!
-        val onlineScheduleVm = ScheduleViewModel(kit, accountManager, cache)
+        val onlineScheduleVm = mainDispatcherRule.track(ScheduleViewModel(kit, accountManager, cache))
         awaitUntil { !onlineScheduleVm.state.value.isLoading && onlineScheduleVm.state.value.shows.isNotEmpty() }
         awaitUntil {
             cache.readSchedule(user1.id, KKScheduleType.shows, onlineScheduleVm.state.value.selectedDate)
@@ -711,7 +693,7 @@ class PhaseE4OfflineFirstAndSyncTest {
         val expectedScheduleIds = onlineScheduleVm.state.value.shows.map { it.id }
 
         isOnlineFlag.set(false)
-        val offlineScheduleVm = ScheduleViewModel(kit, accountManager, cache)
+        val offlineScheduleVm = mainDispatcherRule.track(ScheduleViewModel(kit, accountManager, cache))
         awaitUntil { !offlineScheduleVm.state.value.isLoading && offlineScheduleVm.state.value.shows.isNotEmpty() }
         assertEquals(expectedScheduleIds, offlineScheduleVm.state.value.shows.map { it.id })
         assertNull("Offline Schedule must NOT show error when cached", offlineScheduleVm.state.value.errorMessage)
@@ -721,12 +703,12 @@ class PhaseE4OfflineFirstAndSyncTest {
             scope = user1.id,
             snapshot = ProfileSnapshot(user = user1, favoriteShows = listOf(show1)),
         )
-        val offlineProfileVm = ProfileViewModel(
+        val offlineProfileVm = mainDispatcherRule.track(ProfileViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = ItemBatchFetcher(kit),
             accountManager = accountManager,
             localSnapshotCache = cache,
-        )
+        ))
         offlineProfileVm.fetchUserDetails(user1.id)
         awaitUntil { offlineProfileVm.state.value.user?.id == user1.id && !offlineProfileVm.state.value.isLoading }
         assertEquals(listOf(show1.id), offlineProfileVm.state.value.favoriteShows.map { it.id })
@@ -734,16 +716,15 @@ class PhaseE4OfflineFirstAndSyncTest {
 
         // 3. ExploreViewModel: hydrate online -> cache -> offline renders cached categories!
         isOnlineFlag.set(true)
-        val onlineExploreVm = ExploreViewModel(kit, ItemBatchFetcher(kit), accountManager, cache)
+        val onlineExploreVm = mainDispatcherRule.track(ExploreViewModel(kit, ItemBatchFetcher(kit), accountManager, cache))
         awaitUntil { !onlineExploreVm.uiState.value.isLoading && onlineExploreVm.uiState.value.categories.isNotEmpty() }
         awaitUntil { cache.readExploreRoot(user1.id)?.data?.categories?.isNotEmpty() == true }
 
         isOnlineFlag.set(false)
-        val offlineExploreVm = ExploreViewModel(kit, ItemBatchFetcher(kit), accountManager, cache)
+        val offlineExploreVm = mainDispatcherRule.track(ExploreViewModel(kit, ItemBatchFetcher(kit), accountManager, cache))
         awaitUntil { !offlineExploreVm.uiState.value.isLoading && offlineExploreVm.uiState.value.categories.isNotEmpty() }
         assertNull("Offline Explore must NOT show error wall when cached", offlineExploreVm.uiState.value.error)
         assertTrue(offlineExploreVm.uiState.value.isOffline)
-        cancelAll(onlineScheduleVm, offlineScheduleVm, offlineProfileVm, onlineExploreVm, offlineExploreVm)
     }
 
     @Test
@@ -777,20 +758,20 @@ class PhaseE4OfflineFirstAndSyncTest {
         val handler = UserActionHandler(kit, queue)
 
         // Load Favorites, Reminders, Episode & Season while Online
-        val favVm = FavoriteViewModel(kit, handler, accountManager, cache)
+        val favVm = mainDispatcherRule.track(FavoriteViewModel(kit, handler, accountManager, cache))
         favVm.loadFavorites(KKLibrary.Kind.SHOWS)
         awaitUntil { favVm.state.value.shows.size == 2 }
 
-        val remVm = ReminderViewModel(kit, handler, accountManager, cache)
+        val remVm = mainDispatcherRule.track(ReminderViewModel(kit, handler, accountManager, cache))
         remVm.loadReminders()
         awaitUntil { remVm.state.value.shows.size == 2 }
 
-        val epVm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit), handler)
+        val epVm = mainDispatcherRule.track(EpisodeDetailViewModel(kit, ItemBatchFetcher(kit), handler))
         epVm.fetchEpisodeDetails(ep1.id)
         awaitUntil { epVm.state.value.episode?.id == ep1.id }
         val initialEpWatched = epVm.state.value.episode!!.attributes.watchStatus == WatchStatus.watched
 
-        val seasonVm = SeasonDetailViewModel(kit, ItemBatchFetcher(kit), userActionHandler = handler)
+        val seasonVm = mainDispatcherRule.track(SeasonDetailViewModel(kit, ItemBatchFetcher(kit), userActionHandler = handler))
         seasonVm.fetchSeasonEpisodes(season1.id)
         awaitUntil { seasonVm.state.value.hydratedEpisodes.isNotEmpty() }
         val hydratedEpId = seasonVm.state.value.hydratedEpisodes.keys.first()
@@ -828,7 +809,6 @@ class PhaseE4OfflineFirstAndSyncTest {
             !initialSeasonEpWatched,
             seasonVm.state.value.hydratedEpisodes[hydratedEpId]!!.attributes.watchStatus == WatchStatus.watched,
         )
-        cancelAll(favVm, remVm, epVm, seasonVm)
     }
 
     @Test
@@ -856,13 +836,12 @@ class PhaseE4OfflineFirstAndSyncTest {
                 jitterMs = 0L
             }
             .build()
-        val exploreVm = ExploreViewModel(
+        val exploreVm = mainDispatcherRule.track(ExploreViewModel(
             kurozoraKit = offlineKit,
             itemBatchFetcher = ItemBatchFetcher(offlineKit),
-        )
+        ))
         exploreVm.fetchItemDetail("cat-1", "show-1", app.kurozora.ui.screens.explore.ItemType.Show)
         delay(250L)
         assertTrue(exploreVm.uiState.value.categoryItems.isEmpty())
-        cancelAll(exploreVm)
     }
 }

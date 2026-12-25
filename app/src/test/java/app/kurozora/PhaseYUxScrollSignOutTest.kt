@@ -1,11 +1,11 @@
 package app.kurozora
 
-import androidx.lifecycle.viewModelScope
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.detail.game.GameDetailState
 import app.kurozora.ui.screens.detail.game.GameDetailViewModel
 import app.kurozora.ui.screens.detail.literature.LiteratureDetailState
@@ -24,7 +24,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.api.AccountUser
@@ -71,14 +70,6 @@ class PhaseYUxScrollSignOutTest {
 
     private fun findMainDir(): File =
         listOf(File("src/main"), File("app/src/main")).first { it.exists() }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     // -------------------------------------------------------------------------
     // 1. Phase Y-1: Episode Detail Header & DetailContent Section Ordering
@@ -312,7 +303,7 @@ class PhaseYUxScrollSignOutTest {
         val fetcher = ItemBatchFetcher(kit)
 
         // ShowDetailViewModel
-        val showVm = ShowDetailViewModel(kit, fetcher)
+        val showVm = mainDispatcherRule.track(ShowDetailViewModel(kit, fetcher))
         showVm.fetchShowDetails(show1.id)
         awaitUntil { showVm.state.value is ShowDetailState.Success && showCalls.get() >= 1 }
         val showCallsAfterFirst = showCalls.get()
@@ -329,10 +320,9 @@ class PhaseYUxScrollSignOutTest {
         showVm.fetchShowDetails(show1.id, forceRefresh = true)
         awaitUntil { showCalls.get() > showCallsAfterFirst && showVm.state.value is ShowDetailState.Success }
         showCollector.cancel()
-        showVm.viewModelScope.cancel()
 
         // LiteratureDetailViewModel
-        val litVm = LiteratureDetailViewModel(kit, fetcher)
+        val litVm = mainDispatcherRule.track(LiteratureDetailViewModel(kit, fetcher))
         litVm.fetchLiteratureDetails(lit1.id)
         awaitUntil { litVm.state.value is LiteratureDetailState.Success && litCalls.get() >= 1 }
         val litCallsAfterFirst = litCalls.get()
@@ -349,10 +339,9 @@ class PhaseYUxScrollSignOutTest {
         litVm.fetchLiteratureDetails(lit1.id, forceRefresh = true)
         awaitUntil { litCalls.get() > litCallsAfterFirst && litVm.state.value is LiteratureDetailState.Success }
         litCollector.cancel()
-        litVm.viewModelScope.cancel()
 
         // GameDetailViewModel
-        val gameVm = GameDetailViewModel(kit, fetcher)
+        val gameVm = mainDispatcherRule.track(GameDetailViewModel(kit, fetcher))
         gameVm.fetchGameDetails(game1.id)
         awaitUntil { gameVm.state.value is GameDetailState.Success && gameCalls.get() >= 1 }
         val gameCallsAfterFirst = gameCalls.get()
@@ -369,7 +358,6 @@ class PhaseYUxScrollSignOutTest {
         gameVm.fetchGameDetails(game1.id, forceRefresh = true)
         awaitUntil { gameCalls.get() > gameCallsAfterFirst && gameVm.state.value is GameDetailState.Success }
         gameCollector.cancel()
-        gameVm.viewModelScope.cancel()
     }
 
     // -------------------------------------------------------------------------
@@ -483,7 +471,7 @@ class PhaseYUxScrollSignOutTest {
         val fetcher = ItemBatchFetcher(kit)
 
         // LibraryViewModel (verifies Page 2 is NOT truncated on re-entry!)
-        val libraryVm = LibraryViewModel(kit, itemBatchFetcher = fetcher)
+        val libraryVm = mainDispatcherRule.track(LibraryViewModel(kit, itemBatchFetcher = fetcher))
         libraryVm.loadLibrary(KKLibrary.Kind.SHOWS)
         awaitUntil { libraryVm.state.value.shows.size == 1 && !libraryVm.state.value.isLoading }
         libraryVm.loadMore()
@@ -497,10 +485,9 @@ class PhaseYUxScrollSignOutTest {
 
         libraryVm.loadLibrary(KKLibrary.Kind.SHOWS, forceRefresh = true)
         awaitUntil { libraryCalls.get() > libCount1 }
-        libraryVm.viewModelScope.cancel()
 
         // FavoriteViewModel (verifies Page 2 is NOT truncated on re-entry!)
-        val favVm = FavoriteViewModel(kit)
+        val favVm = mainDispatcherRule.track(FavoriteViewModel(kit))
         favVm.loadFavorites(KKLibrary.Kind.SHOWS)
         awaitUntil { favVm.state.value.shows.size == 1 && !favVm.state.value.isLoading }
         favVm.loadMore()
@@ -514,10 +501,9 @@ class PhaseYUxScrollSignOutTest {
 
         favVm.loadFavorites(KKLibrary.Kind.SHOWS, forceRefresh = true)
         awaitUntil { favoriteCalls.get() > favCount1 }
-        favVm.viewModelScope.cancel()
 
         // ReminderViewModel (verifies Page 2 is NOT truncated on re-entry!)
-        val remVm = ReminderViewModel(kit)
+        val remVm = mainDispatcherRule.track(ReminderViewModel(kit))
         remVm.loadReminders()
         awaitUntil { remVm.state.value.shows.size == 1 && !remVm.state.value.isLoading }
         remVm.loadMore()
@@ -531,10 +517,9 @@ class PhaseYUxScrollSignOutTest {
 
         remVm.loadReminders(forceRefresh = true)
         awaitUntil { reminderCalls.get() > remCount1 }
-        remVm.viewModelScope.cancel()
 
         // ProfileViewModel
-        val profileVm = ProfileViewModel(kit, fetcher)
+        val profileVm = mainDispatcherRule.track(ProfileViewModel(kit, fetcher))
         profileVm.fetchUserDetails("me")
         awaitUntil { profileVm.state.value.user != null && !profileVm.state.value.isLoading }
         val profCount1 = profileCalls.get()
@@ -544,10 +529,9 @@ class PhaseYUxScrollSignOutTest {
         assertNotNull(profileVm.state.value.user)
         profileVm.fetchUserDetails("me", forceRefresh = true)
         awaitUntil { profileCalls.get() > profCount1 }
-        profileVm.viewModelScope.cancel()
 
         // NotificationViewModel
-        val notifVm = NotificationViewModel(kit)
+        val notifVm = mainDispatcherRule.track(NotificationViewModel(kit))
         notifVm.fetchNotifications()
         awaitUntil { notifVm.state.value.paged.items.isNotEmpty() && !notifVm.state.value.isLoading }
         val notifCount1 = notifCalls.get()
@@ -556,10 +540,9 @@ class PhaseYUxScrollSignOutTest {
         assertEquals("NotificationViewModel must not reload on re-entry", notifCount1, notifCalls.get())
         notifVm.fetchNotifications(forceRefresh = true)
         awaitUntil { notifCalls.get() > notifCount1 }
-        notifVm.viewModelScope.cancel()
 
         // ActiveSessionsViewModel
-        val sessVm = ActiveSessionsViewModel(kit)
+        val sessVm = mainDispatcherRule.track(ActiveSessionsViewModel(kit))
         sessVm.fetchSessions()
         awaitUntil { sessVm.state.value.paged.items.isNotEmpty() && !sessVm.state.value.isLoading }
         val sessCount1 = sessionCalls.get()
@@ -568,10 +551,9 @@ class PhaseYUxScrollSignOutTest {
         assertEquals("ActiveSessionsViewModel must not reload on re-entry", sessCount1, sessionCalls.get())
         sessVm.fetchSessions(forceRefresh = true)
         awaitUntil { sessionCalls.get() > sessCount1 }
-        sessVm.viewModelScope.cancel()
 
         // ProfileAchievementsViewModel ("me" route resolved to numeric user.id)
-        val achVm = ProfileAchievementsViewModel(kit)
+        val achVm = mainDispatcherRule.track(ProfileAchievementsViewModel(kit))
         achVm.load("me")
         awaitUntil { achVm.state.value.achievements.isNotEmpty() && !achVm.state.value.achievementsPage.isLoading }
         val achCount1 = achievementCalls.get()
@@ -580,7 +562,6 @@ class PhaseYUxScrollSignOutTest {
         assertEquals("ProfileAchievementsViewModel must match lastRequestedUserId 'me' on re-entry", achCount1, achievementCalls.get())
         achVm.load("me", forceRefresh = true)
         awaitUntil { achievementCalls.get() > achCount1 }
-        achVm.viewModelScope.cancel()
     }
 
     // -------------------------------------------------------------------------

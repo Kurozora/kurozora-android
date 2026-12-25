@@ -5,7 +5,6 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.newSingleThreadContext
 import androidx.compose.ui.graphics.Color
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.kurozora.core.actions.UserActionHandler
 import app.kurozora.core.config.AppConfig
@@ -319,7 +318,7 @@ class PhaseW2AccountScopedSettingsTest {
         // right after the test switched to User A, switching the scope back and timing out at random.
         val singleMainThread = newSingleThreadContext("test-main")
         Dispatchers.setMain(singleMainThread)
-        val mainViewModel = MainViewModel(
+        val mainViewModel = mainDispatcherRule.track(MainViewModel(
             kurozoraKit = restartedKit,
             accountManager = restartedAccountManager,
             connectivityObserver = FakeConnectivityObserver(),
@@ -328,7 +327,7 @@ class PhaseW2AccountScopedSettingsTest {
             topBannerState = TopBannerState(),
             appConfig = AppConfig(apiKey = "test-key", useMockKit = true),
             settingsManager = restartedSettings,
-        )
+        ))
         // Deterministically wait for MainViewModel.init's syncAuthenticatedUserFromKit() to finish
         withTimeout(10_000L) {
             while (mainViewModel.appState.currentUser?.id != "202") {
@@ -357,6 +356,7 @@ class PhaseW2AccountScopedSettingsTest {
         assertEquals("es", mainViewModel.appState.appLanguageCode)
         assertEquals(MusicPlaybackMode.OPEN_PREFERRED_SERVICE, mainViewModel.appState.musicPlaybackMode)
         assertEquals(MusicStreamingService.DEEZER, mainViewModel.appState.preferredMusicService)
+        // Stop its work before Main goes back to the rule's dispatcher; the rule clears it later.
         mainViewModel.viewModelScope.cancel()
         Dispatchers.setMain(mainDispatcherRule.dispatcher)
         singleMainThread.close()
@@ -530,31 +530,31 @@ class PhaseW2AccountScopedSettingsTest {
 
         // Start with User A active and instantiate all 4 activity-scoped ViewModels
         am.switchAccount("101")
-        val settingsVm = SettingsViewModel(
+        val settingsVm = mainDispatcherRule.track(SettingsViewModel(
             kurozoraKit = kit,
             accountManager = am,
             settingsManager = sm,
             keyValueStore = store,
-        )
-        val libraryVm = LibraryViewModel(
+        ))
+        val libraryVm = mainDispatcherRule.track(LibraryViewModel(
             kurozoraKit = kit,
             accountManager = am,
             itemBatchFetcher = batchFetcher,
             settingsManager = sm,
-        )
-        val seasonVm = SeasonDetailViewModel(
+        ))
+        val seasonVm = mainDispatcherRule.track(SeasonDetailViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = batchFetcher,
             settingsManager = sm,
-        )
-        val searchVm = SearchViewModel(
+        ))
+        val searchVm = mainDispatcherRule.track(SearchViewModel(
             kurozoraKit = kit,
             itemBatchFetcher = batchFetcher,
             keyValueStore = store,
             debounceMillis = 0L,
             suggestionsDebounceMillis = 0L,
             settingsManager = sm,
-        )
+        ))
         searchVm.configureCatalog(
             catalogType = "search",
             title = "Search Kurozora",
@@ -614,7 +614,6 @@ class PhaseW2AccountScopedSettingsTest {
         assertEquals(KKLibrary.Kind.SHOWS, libraryVm.state.value.selectedKind)
         assertFalse(seasonVm.state.value.hideFillers)
         assertNotNull(settingsVm.state.value)
-        listOf<ViewModel>(settingsVm, libraryVm, seasonVm, searchVm).forEach { it.viewModelScope.cancel() }
     }
 
     // -------------------------------------------------------------------------
