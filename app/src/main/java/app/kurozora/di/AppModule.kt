@@ -63,6 +63,7 @@ import app.kurozora.core.translation.OnDeviceTranslationManager
 import app.kurozora.ui.BuildConfig
 import app.kurozora.ui.components.TopBannerState
 import app.kurozora.widget.WidgetSyncBridge
+import app.kurozora.core.feed.gifs.FavoriteGifStore
 import app.kurozora.ui.components.messages.FeedLinkPreviewResolver
 import app.kurozora.ui.screens.airseason.AirSeasonViewModel
 import app.kurozora.ui.screens.auth.AuthViewModel
@@ -342,6 +343,10 @@ val appModule = module {
     single { DeepLinkBus() }
     single { DeepLinkResolver(get()) }
     single { FeedLinkPreviewResolver(get()) }
+    single {
+        val settings = get<SettingsManager>()
+        FavoriteGifStore(settings::getFeedFavoriteGifs, settings::setFeedFavoriteGifs)
+    }
     single { FeedComposerEvents() }
     single { FeedMessageSync() }
     single<SongPreviewHttpClient> { HttpUrlConnectionSongPreviewClient() }
@@ -476,6 +481,7 @@ val appModule = module {
             recentGlyphStore = RecentGlyphStore(settings::getFeedRecentGlyphs, settings::setFeedRecentGlyphs),
             mentionSource = KurozoraMentionSource(get(), get()),
             draftStore = FeedDraftStore(settings::getFeedDrafts, settings::setFeedDrafts, scope = { settings.activeScope.value }),
+            favoriteGifs = get(),
         )
     }
     viewModel { NotificationViewModel(get(), get()) }

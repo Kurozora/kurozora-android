@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.GifBox
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
@@ -60,6 +59,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kurozora.core.feed.gifs.FeedGif
+import app.kurozora.core.feed.gifs.GifPicker
 import app.kurozora.core.feed.glyphs.BundledKuroChanGlyphSource
 import app.kurozora.core.feed.glyphs.EmojiCategoryId
 import app.kurozora.core.feed.glyphs.FeedGlyph
@@ -80,6 +81,7 @@ class ExpressionPanelActions(
     val onGlyph: (FeedGlyph) -> Unit,
     val onRecent: (String) -> Unit,
     val onTabChange: (ExpressionTab) -> Unit,
+    val onGif: (FeedGif) -> Unit = {},
     /** A search field took or lost focus, so the keyboard may come up over the panel. */
     val onSearchFocusChange: (Boolean) -> Unit = {},
 )
@@ -95,12 +97,13 @@ fun ExpressionPanel(
     actions: ExpressionPanelActions,
     modifier: Modifier = Modifier,
     glyphs: GlyphSource = BundledKuroChanGlyphSource,
+    gifs: GifPicker? = null,
 ) {
     val colors = LocalKurozoraColors.current
     Column(modifier = modifier.background(colors.bgSecondary)) {
         ExpressionTabs(selected = tab, onSelect = actions.onTabChange)
         when (tab) {
-            ExpressionTab.Gifs -> GifsUnavailable(Modifier.weight(1f))
+            ExpressionTab.Gifs -> gifs?.let { GifTab(it, actions.onGif, actions.onSearchFocusChange, Modifier.weight(1f)) }
             ExpressionTab.Stickers -> StickerTab(glyphs.stickers, actions.onGlyph, actions.onSearchFocusChange, Modifier.weight(1f))
             ExpressionTab.Emoji -> EmojiTab(recent, actions, Modifier.weight(1f))
         }
@@ -145,7 +148,7 @@ private val ExpressionTab.label: Int
     }
 
 @Composable
-private fun PanelSearchField(
+internal fun PanelSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,
@@ -187,26 +190,6 @@ private fun EmptyPanelMessage(text: String, modifier: Modifier = Modifier) {
     val colors = LocalKurozoraColors.current
     Box(modifier = modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
         Text(text = text, color = colors.textSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
-    }
-}
-
-/** kurozora.app finds GIFs on its server, which the API does not offer yet; say so plainly. */
-@Composable
-private fun GifsUnavailable(modifier: Modifier = Modifier) {
-    val colors = LocalKurozoraColors.current
-    Column(
-        modifier = modifier.fillMaxWidth().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(Icons.Outlined.GifBox, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(40.dp))
-        Spacer(Modifier.size(8.dp))
-        Text(
-            text = stringResource(R.string.feed_composer_gifs_unavailable),
-            color = colors.textSecondary,
-            fontSize = 14.sp,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 

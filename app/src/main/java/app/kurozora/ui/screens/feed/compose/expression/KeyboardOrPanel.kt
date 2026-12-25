@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import app.kurozora.core.feed.gifs.GifPicker
 import app.kurozora.ui.screens.feed.compose.ExpressionTab
 import kotlinx.coroutines.delay
 
@@ -38,6 +39,7 @@ internal fun KeyboardOrPanel(
     tab: ExpressionTab?,
     recent: List<String>,
     actions: ExpressionPanelActions,
+    gifs: GifPicker? = null,
     keyboardHeightPx: Int,
     onKeyboardHeight: (Int) -> Unit,
     awaitingKeyboard: Boolean,
@@ -88,6 +90,7 @@ internal fun KeyboardOrPanel(
                     tab = tab,
                     recent = recent,
                     actions = actions,
+                    gifs = gifs,
                     modifier = Modifier.fillMaxWidth().height(panelHeight),
                 )
                 Spacer(Modifier.height(toDp(below)))

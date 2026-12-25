@@ -36,6 +36,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
+import androidx.compose.runtime.collectAsState
+import app.kurozora.ui.screens.feed.compose.expression.FavoriteStar
+import app.kurozora.core.feed.gifs.FeedGif
+import app.kurozora.core.feed.gifs.FavoriteGifStore
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -211,7 +215,7 @@ fun FeedAttachmentCards(urls: List<String>, modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         urls.forEach { url ->
             key(url) {
-                FeedAttachmentPreviewItem(url = url, resolver = resolver, onOpenLink = {}, onOpenLightbox = {})
+                FeedAttachmentPreviewItem(url = url, resolver = resolver, onOpenLink = {}, onOpenLightbox = {}, favoriteGifs = null)
             }
         }
     }
@@ -223,6 +227,9 @@ private fun FeedAttachmentPreviewItem(
     resolver: FeedLinkPreviewResolver?,
     onOpenLink: (String) -> Unit,
     onOpenLightbox: (LightboxMedia) -> Unit,
+    favoriteGifs: FavoriteGifStore? = remember {
+        runCatching { GlobalContext.getOrNull()?.get<FavoriteGifStore>() }.getOrNull()
+    },
 ) {
     val initialState = remember(url) {
         if (isDirectImageUrl(url)) {
@@ -256,6 +263,7 @@ private fun FeedAttachmentPreviewItem(
                     FeedMediaAttachmentCard(
                         mediaUrl = attachment.url,
                         badgeLabel = badge,
+                        favorite = if (attachment.isGif) favoriteGifs?.let { FeedGif(attachment.url, attachment.url) to it } else null,
                         onClick = {
                             onOpenLightbox(
                                 LightboxMedia(
@@ -274,6 +282,8 @@ private fun FeedAttachmentPreviewItem(
                     FeedMediaAttachmentCard(
                         mediaUrl = attachment.gifUrl,
                         badgeLabel = badge,
+                        // The share page goes into a post, so the GIF keeps its source.
+                        favorite = favoriteGifs?.let { FeedGif(attachment.sourceUrl, attachment.gifUrl) to it },
                         onClick = {
                             onOpenLightbox(
                                 LightboxMedia(
@@ -314,10 +324,13 @@ private fun FeedMediaAttachmentCard(
     badgeLabel: String?,
     onClick: () -> Unit,
     onFallbackOpenLink: () -> Unit,
+    /** A GIF and where it is starred: the card then carries Discord's star. */
+    favorite: Pair<FeedGif, FavoriteGifStore>? = null,
 ) {
     val colors = LocalKurozoraColors.current
     val shape = RoundedCornerShape(12.dp)
     var loadFailed by remember(mediaUrl) { mutableStateOf(false) }
+    val favoriteVersion = favorite?.second?.version?.collectAsState()?.value
 
     Box(
         modifier = Modifier
@@ -382,6 +395,14 @@ private fun FeedMediaAttachmentCard(
                         letterSpacing = 0.4.sp,
                     )
                 }
+            }
+            favorite?.let { (gif, store) ->
+                val isFavorite = remember(favoriteVersion, gif.url) { store.isFavorite(gif.url) }
+                FavoriteStar(
+                    isFavorite = isFavorite,
+                    onToggle = { store.toggle(gif) },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                )
             }
         }
     }

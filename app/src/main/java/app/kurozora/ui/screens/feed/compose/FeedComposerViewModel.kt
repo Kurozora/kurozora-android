@@ -9,6 +9,14 @@ import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.core.feed.editing.EditHistory
 import app.kurozora.core.feed.editing.MarkdownEditOps
 import app.kurozora.core.feed.glyphs.FeedGlyph
+import app.kurozora.ui.components.messages.parseFeedMessageContent
+import app.kurozora.ui.components.messages.isGifSharePageUrl
+import app.kurozora.ui.components.messages.isAnimatedMediaUrl
+import app.kurozora.core.feed.gifs.UnavailableGifSource
+import app.kurozora.core.feed.gifs.GifSource
+import app.kurozora.core.feed.gifs.GifPicker
+import app.kurozora.core.feed.gifs.FeedGif
+import app.kurozora.core.feed.gifs.FavoriteGifStore
 import app.kurozora.core.feed.ComposerCapabilities
 import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.media.ComposerMediaRules
@@ -63,7 +71,12 @@ class FeedComposerViewModel(
     private val mentionDebounceMs: Long = 250L,
     private val draftStore: FeedDraftStore? = null,
     private val draftSaveDelayMs: Long = 400L,
+    gifSource: GifSource = UnavailableGifSource,
+    favoriteGifs: FavoriteGifStore? = null,
 ) : ViewModel() {
+
+    /** The GIF tab: search, categories and favourites. */
+    val gifs = GifPicker(gifSource, favoriteGifs, viewModelScope)
 
     private var draftJob: Job? = null
 
@@ -447,6 +460,21 @@ class FeedComposerViewModel(
     }
 
     /** Inserts an entry of [FeedComposerUiState.recentGlyphs] as it was first picked. */
+    /**
+     * Puts [gif]'s address on a line of its own, which the feed shows as the GIF, and closes the
+     * panel so the post shows; a post holds at most [GifSource.MAX_PER_POST] GIFs.
+     */
+    fun insertGif(gif: FeedGif) {
+        val before = _state.value.value
+        val gifCount = parseFeedMessageContent(before.text).attachmentUrls.count { isAnimatedMediaUrl(it) || isGifSharePageUrl(it) }
+        if (gifCount >= GifSource.MAX_PER_POST) {
+            _state.update { it.copy(mediaNotice = strings.get(R.string.feed_composer_gif_limit, GifSource.MAX_PER_POST)) }
+            return
+        }
+        commit(before, MarkdownEditOps.insertBlock(before, gif.url))
+        _state.update { it.copy(expressionTab = null) }
+    }
+
     fun insertRecent(entry: String) {
         val before = _state.value.value
         commit(before, MarkdownEditOps.replaceSelection(before, entry))

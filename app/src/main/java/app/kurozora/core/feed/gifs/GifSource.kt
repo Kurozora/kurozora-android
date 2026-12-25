@@ -10,8 +10,9 @@ data class FeedGif(
 data class GifPage(val gifs: List<FeedGif>, val hasMore: Boolean)
 
 /**
- * Where the GIF tab gets its GIFs. kurozora.app searches them on its server; the API does not
- * offer that yet, so the app ships [UnavailableGifSource] and the tab says so.
+ * Where the GIF tab finds GIFs. Neither the Kurozora API nor kurozora.app searches GIFs yet, so
+ * the app ships [UnavailableGifSource]: the tab then shows only the user's favourites and says
+ * that searching is not available. A real source only has to implement this to light it up.
  */
 interface GifSource {
     val isAvailable: Boolean

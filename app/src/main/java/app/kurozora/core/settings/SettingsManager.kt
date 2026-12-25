@@ -179,6 +179,7 @@ class SettingsManager(
         const val PREF_IDENTITY_CONFIRMATION_METHOD = "app.kurozora.pref.identity_confirmation_method"
         const val PREF_FEED_RECENT_GLYPHS = "app.kurozora.pref.feed_recent_glyphs"
         const val PREF_FEED_DRAFTS = "app.kurozora.pref.feed_drafts"
+        const val PREF_FEED_FAVORITE_GIFS = "app.kurozora.pref.feed_favorite_gifs"
 
         const val DEFAULT_EPISODE_REMINDER_LEAD_MINUTES = 15
         val ALLOWED_EPISODE_REMINDER_LEAD_MINUTES = setOf(0, 15, 30, 60)
@@ -220,6 +221,7 @@ class SettingsManager(
             PREF_IDENTITY_CONFIRMATION_METHOD,
             PREF_FEED_RECENT_GLYPHS,
             PREF_FEED_DRAFTS,
+            PREF_FEED_FAVORITE_GIFS,
         )
     }
 
@@ -384,6 +386,13 @@ class SettingsManager(
 
     fun setFeedRecentGlyphs(raw: String) {
         writeScoped(PREF_FEED_RECENT_GLYPHS, raw)
+    }
+
+    /** The GIFs the active account starred, as JSON. */
+    fun getFeedFavoriteGifs(): String? = readScoped(PREF_FEED_FAVORITE_GIFS)
+
+    fun setFeedFavoriteGifs(raw: String) {
+        writeScoped(PREF_FEED_FAVORITE_GIFS, raw)
     }
 
     /** The composer's drafts, as JSON, for the active account; signing out clears them. */

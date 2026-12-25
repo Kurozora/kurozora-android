@@ -282,6 +282,7 @@ private fun FeedComposerScreen(
             onEmoji = { haptics.tap(); viewModel.insertEmoji(it) },
             onGlyph = { haptics.tap(); viewModel.insertGlyph(it) },
             onRecent = { haptics.tap(); viewModel.insertRecent(it) },
+            onGif = { haptics.tap(); viewModel.insertGif(it) },
             onTabChange = { tab ->
                 lastTab = tab
                 viewModel.showExpressionPanel(tab)
@@ -498,6 +499,7 @@ private fun FeedComposerScreen(
                 tab = state.expressionTab,
                 recent = state.recentGlyphs,
                 actions = panelActions,
+                gifs = viewModel.gifs,
                 keyboardHeightPx = viewModel.keyboardHeightPx,
                 onKeyboardHeight = { viewModel.keyboardHeightPx = it },
                 awaitingKeyboard = awaitingKeyboard,
@@ -512,6 +514,7 @@ private fun FeedComposerScreen(
                     tab = tab,
                     recent = state.recentGlyphs,
                     actions = panelActions,
+                    gifs = viewModel.gifs,
                     modifier = Modifier.fillMaxWidth().height(300.dp),
                 )
             }

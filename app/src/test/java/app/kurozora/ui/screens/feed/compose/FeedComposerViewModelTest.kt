@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import app.kurozora.core.feed.editing.ComposerFormat
 import app.kurozora.core.feed.editing.ComposerText
+import app.kurozora.core.feed.gifs.FeedGif
 import app.kurozora.core.feed.glyphs.BundledKuroChanGlyphSource
 import app.kurozora.core.feed.glyphs.RecentGlyphStore
 import app.kurozora.core.feed.media.ComposerMedia
@@ -276,6 +277,24 @@ class FeedComposerViewModelTest {
         assertFalse(vm.state.value.canUndo)
         assertFalse(vm.state.value.isPreviewing)
         assertFalse(vm.state.value.isFormatBarVisible)
+    }
+
+    @Test
+    fun aPickedGifGoesOnItsOwnLineAndAPostHoldsAtMostFour() {
+        val vm = composer(mockKit())
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.onEditorChange(ComposerText("look"))
+        vm.showExpressionPanel(ExpressionTab.Gifs)
+
+        vm.insertGif(FeedGif("https://media.tenor.com/a.gif", "https://media.tenor.com/a.gif"))
+        assertEquals("look\nhttps://media.tenor.com/a.gif\n", vm.state.value.text)
+        assertNull(vm.state.value.expressionTab)
+
+        repeat(3) { vm.insertGif(FeedGif("https://media.tenor.com/${it + 2}.gif", "")) }
+        val full = vm.state.value.text
+        vm.insertGif(FeedGif("https://media.tenor.com/5.gif", ""))
+        assertEquals(full, vm.state.value.text)
+        assertEquals("@string/${R.string.feed_composer_gif_limit}(4)", vm.state.value.mediaNotice)
     }
 
     @Test
