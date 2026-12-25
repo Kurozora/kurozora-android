@@ -2392,6 +2392,15 @@
     <string name="feed_draft_clear">مسح</string>
     <string name="feed_task_done">مكتمل</string>
     <string name="feed_task_open">غير مكتمل</string>
+    <string name="feed_poll_time_left">يتبقى %1$s</string>
+    <plurals name="feed_poll_votes">
+        <item quantity="zero">%1$d صوت</item>
+        <item quantity="one">صوت واحد (%1$d)</item>
+        <item quantity="two">صوتان (%1$d)</item>
+        <item quantity="few">%1$d أصوات</item>
+        <item quantity="many">%1$d صوتًا</item>
+        <item quantity="other">%1$d صوت</item>
+    </plurals>
     <plurals name="feed_composer_characters_left">
         <item quantity="zero">الأحرف المتبقية: %1$d</item>
         <item quantity="one">الأحرف المتبقية: %1$d</item>

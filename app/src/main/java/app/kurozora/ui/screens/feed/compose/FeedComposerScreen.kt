@@ -9,6 +9,8 @@ import app.kurozora.ui.screens.feed.compose.components.ComposerFormatBar
 import app.kurozora.ui.screens.feed.compose.components.ComposerLinkDialog
 import app.kurozora.ui.screens.feed.compose.components.ComposerTextField
 import app.kurozora.ui.screens.feed.compose.components.FeedMarkdownPreview
+import app.kurozora.ui.screens.feed.compose.components.CatalogMentionFilters
+import app.kurozora.core.feed.mentions.MentionTriggerKind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
@@ -384,7 +386,12 @@ private fun FeedComposerScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AuthorAvatar(currentUser, size = 40)
                 if (state.isPreviewing) {
-                    FeedMarkdownPreview(text = state.text, modifier = Modifier.weight(1f))
+                    FeedMarkdownPreview(
+                        text = state.text,
+                        media = state.media,
+                        poll = state.poll,
+                        modifier = Modifier.weight(1f),
+                    )
                 } else {
                     ComposerTextField(
                         requestId = state.request?.id ?: 0L,
@@ -404,7 +411,7 @@ private fun FeedComposerScreen(
                 }
             }
 
-            if (state.media.isNotEmpty()) {
+            if (state.media.isNotEmpty() && !state.isPreviewing) {
                 ComposerMediaRow(
                     media = state.media,
                     onRemove = viewModel::removeMedia,
@@ -412,7 +419,7 @@ private fun FeedComposerScreen(
                     modifier = Modifier.padding(start = 52.dp),
                 )
             }
-            state.mediaNotice?.let { notice ->
+            state.mediaNotice?.takeIf { !state.isPreviewing }?.let { notice ->
                 Text(
                     text = notice,
                     color = colors.textSecondary,
@@ -420,7 +427,7 @@ private fun FeedComposerScreen(
                     modifier = Modifier.padding(start = 52.dp),
                 )
             }
-            state.poll?.let { poll ->
+            state.poll?.takeIf { !state.isPreviewing }?.let { poll ->
                 ComposerPollEditor(
                     poll = poll,
                     onOptionChange = viewModel::updatePollOption,
@@ -456,6 +463,9 @@ private fun FeedComposerScreen(
                 isSearching = state.isSearchingMentions,
                 error = state.mentionError,
                 onPick = { haptics.tap(); viewModel.pickMention(it) },
+                filters = CatalogMentionFilters.takeIf { state.mentionTrigger?.kind == MentionTriggerKind.Catalog },
+                selectedFilter = state.mentionFilter,
+                onFilter = { haptics.tap(); viewModel.setMentionFilter(it) },
             )
         }
         HorizontalDivider(color = colors.borderPrimary)

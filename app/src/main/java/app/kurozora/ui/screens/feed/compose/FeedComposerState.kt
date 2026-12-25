@@ -3,6 +3,7 @@ package app.kurozora.ui.screens.feed.compose
 import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.mentions.MentionCandidate
+import app.kurozora.core.feed.mentions.MentionType
 import app.kurozora.core.feed.mentions.MentionInsertion
 import app.kurozora.core.feed.mentions.MentionRef
 import app.kurozora.core.feed.mentions.MentionTrigger
@@ -107,6 +108,8 @@ data class FeedComposerUiState(
     /** The suggestion Enter or Tab would pick on a hardware keyboard. */
     val mentionActiveIndex: Int = 0,
     val isSearchingMentions: Boolean = false,
+    /** The kind of item the catalog suggestions keep to; null shows every kind. */
+    val mentionFilter: MentionType? = null,
     val mentionError: String? = null,
     /** Catalog items picked from the suggestions, for the API's `mentions` list. */
     val mentions: List<MentionRef> = emptyList(),

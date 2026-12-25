@@ -2,11 +2,21 @@ package app.kurozora.ui.components.messages
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,8 +84,8 @@ class FeedMarkdownLinks(
 )
 
 /**
- * A feed message as kurozora.app draws it: formatting applied, markers gone, Kuro-chan stickers
- * as pictures, spoilers hidden until tapped, lists, tables and code. The composer's preview and
+ * A feed message with its formatting applied and markers gone: Kuro-chan stickers as pictures,
+ * each spoiler hidden until tapped, headings, small print, quotes, rules, lists, tables and code. The composer's preview and
  * the feed both use it, so a post looks the same before and after it is sent.
  *
  * Other `:token:` glyphs, whose pictures live on the server, keep their name, and catalog tags
@@ -84,8 +94,6 @@ class FeedMarkdownLinks(
 @Composable
 fun FeedMarkdownBody(
     text: String,
-    revealSpoilers: Boolean,
-    onToggleSpoilers: () -> Unit,
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 17.sp,
     lineHeight: TextUnit = 24.sp,
@@ -93,13 +101,51 @@ fun FeedMarkdownBody(
 ) {
     val colors = LocalKurozoraColors.current
     val blocks = remember(text) { groupBlocks(text) }
-    val style = BodyStyle(fontSize, lineHeight, revealSpoilers, onToggleSpoilers, links)
+    // Each spoiler opens on its own and stays open, as on Discord.
+    var revealed by rememberSaveable(text, stateSaver = revealedSaver) { mutableStateOf(emptySet<String>()) }
+    val style = BodyStyle(fontSize, lineHeight, revealed, { keys -> revealed = revealed + keys }, links)
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        blocks.forEach { block ->
+        blocks.forEachIndexed { blockIndex, block ->
+            val scope = "$blockIndex"
             @Suppress("UNCHECKED_CAST")
             when (block) {
-                is List<*> -> InlineParagraph(block as List<FeedInline>, style)
+                is List<*> -> InlineParagraph(block as List<FeedInline>, style, scope)
+                is FeedBlock.Heading -> InlineParagraph(
+                    tokens = block.content,
+                    style = style,
+                    scope = scope,
+                    fontSize = fontSize * headingScale(block.level),
+                    lineHeight = lineHeight * headingScale(block.level),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() },
+                )
+                is FeedBlock.Subtext -> InlineParagraph(
+                    tokens = block.content,
+                    style = style,
+                    scope = scope,
+                    fontSize = fontSize * 0.8f,
+                    lineHeight = lineHeight * 0.8f,
+                    color = colors.textSecondary,
+                )
+                is FeedBlock.Quote -> Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                    Spacer(
+                        Modifier
+                            .width(3.dp)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(colors.textSecondary.copy(alpha = 0.5f)),
+                    )
+                    Column(
+                        modifier = Modifier.padding(start = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        block.lines.forEachIndexed { line, tokens ->
+                            InlineParagraph(tokens, style, "$scope/$line")
+                        }
+                    }
+                }
+                FeedBlock.Rule -> HorizontalDivider(color = colors.borderPrimary, modifier = Modifier.padding(vertical = 4.dp))
                 is FeedBlock.CodeBlock -> Text(
                     text = block.content,
                     color = colors.textPrimary,
@@ -112,8 +158,8 @@ fun FeedMarkdownBody(
                         .horizontalScroll(rememberScrollState())
                         .padding(12.dp),
                 )
-                is FeedBlock.ListBlock -> ListBody(block, style)
-                is FeedBlock.Table -> TableBody(block, style)
+                is FeedBlock.ListBlock -> ListBody(block, style, scope)
+                is FeedBlock.Table -> TableBody(block, style, scope)
                 is FeedBlock.Gallery -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     block.urls.forEach { url ->
                         AsyncImage(
@@ -136,9 +182,24 @@ fun FeedMarkdownBody(
 private class BodyStyle(
     val fontSize: TextUnit,
     val lineHeight: TextUnit,
-    val revealSpoilers: Boolean,
-    val onToggleSpoilers: () -> Unit,
+    /** Keys of the spoilers opened so far: see [spoilerKey]. */
+    val revealed: Set<String>,
+    val onReveal: (Collection<String>) -> Unit,
     val links: FeedMarkdownLinks?,
+)
+
+private fun headingScale(level: Int): Float = when (level) {
+    1 -> 1.5f
+    2 -> 1.3f
+    else -> 1.15f
+}
+
+/** Names one spoiler: where its paragraph sits in the message, and where it starts in that paragraph. */
+private fun spoilerKey(scope: String, token: FeedInline.Styled): String = "$scope@${token.start}"
+
+private val revealedSaver = Saver<Set<String>, String>(
+    save = { it.joinToString("\n") },
+    restore = { saved -> saved.split("\n").filter { it.isNotEmpty() }.toSet() },
 )
 
 /** Runs of inline tokens become one paragraph each; blocks stay as they are. */
@@ -159,44 +220,79 @@ private fun groupBlocks(text: String): List<Any> {
 }
 
 @Composable
-private fun InlineParagraph(tokens: List<FeedInline>, style: BodyStyle) {
+private fun InlineParagraph(
+    tokens: List<FeedInline>,
+    style: BodyStyle,
+    scope: String,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = style.fontSize,
+    lineHeight: TextUnit = style.lineHeight,
+    fontWeight: FontWeight? = null,
+    color: Color = LocalKurozoraColors.current.textPrimary,
+) {
     val colors = LocalKurozoraColors.current
     val stickers = remember { mutableSetOf<String>() }
-    val text = remember(tokens, style.revealSpoilers, colors, style.links) {
+    val text = remember(tokens, style.revealed, colors, style.links, scope) {
         stickers.clear()
-        buildAnnotatedString { appendInline(tokens, colors, style.revealSpoilers, stickers, style.links) }
+        buildAnnotatedString { appendInline(tokens, colors, InlineContext(scope, style, stickers), style.links) }
     }
     Text(
         text = text,
-        color = colors.textPrimary,
-        fontSize = style.fontSize,
-        lineHeight = style.lineHeight,
+        color = color,
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        fontWeight = fontWeight,
         inlineContent = stickerContent(stickers),
-        modifier = Modifier.spoilerToggle(tokens, style),
+        modifier = modifier.spoilerSemantics(tokens, style, scope),
     )
 }
 
+/** What [appendInline] needs to draw and open spoilers and to collect stickers. */
+private class InlineContext(val scope: String, val style: BodyStyle, val stickers: MutableSet<String>)
+
 /**
- * Taps on text with a spoiler show or hide it. While hidden, TalkBack hears "[Spoiler]" in its
- * place: the hidden words are only drawn transparent, so a screen reader would read them aloud.
+ * Hidden spoiler words are only drawn transparent, so TalkBack would read them aloud. While any
+ * spoiler in [tokens] is closed, TalkBack hears "[Spoiler]" in its place instead, and a double
+ * tap opens the closed ones. A finger opens each spoiler on its own, by tapping it.
  */
 @Composable
-private fun Modifier.spoilerToggle(tokens: List<FeedInline>, style: BodyStyle): Modifier {
-    val hasSpoiler = remember(tokens) { tokens.any { it.containsSpoiler() } }
-    if (!hasSpoiler) return this
+private fun Modifier.spoilerSemantics(tokens: List<FeedInline>, style: BodyStyle, scope: String): Modifier {
+    val closed = remember(tokens, scope, style.revealed) {
+        buildList { tokens.forEach { it.collectSpoilers(scope, this) } }.filterNot { it in style.revealed }
+    }
+    if (closed.isEmpty()) return this
     val mask = "[" + stringResource(R.string.feed_spoiler) + "]"
-    val label = stringResource(if (style.revealSpoilers) R.string.feed_hide else R.string.feed_tap_to_reveal)
-    val toggle = clickable(onClickLabel = label, onClick = style.onToggleSpoilers)
-    if (style.revealSpoilers) return toggle
-    val spoken = remember(tokens, mask) { FeedMarkdownPlainText.ofInline(tokens, mask) }
-    return toggle.clearAndSetSemantics {
+    val label = stringResource(R.string.feed_tap_to_reveal)
+    val spoken = remember(tokens, mask, closed) { buildString { tokens.forEach { appendSpoken(it, scope, closed, mask) } } }
+    return clearAndSetSemantics {
         contentDescription = spoken
-        onClick(label) { style.onToggleSpoilers(); true }
+        onClick(label) { style.onReveal(closed); true }
+    }
+}
+
+private fun FeedInline.collectSpoilers(scope: String, into: MutableList<String>) {
+    when (this) {
+        is FeedInline.Styled -> {
+            if (style == FeedInlineStyle.Spoiler) into += spoilerKey(scope, this)
+            children.forEach { it.collectSpoilers(scope, into) }
+        }
+        is FeedInline.Link -> label.forEach { it.collectSpoilers(scope, into) }
+        else -> Unit
+    }
+}
+
+/** The text TalkBack reads: closed spoilers become [mask], everything else reads as written. */
+private fun StringBuilder.appendSpoken(token: FeedInline, scope: String, closed: List<String>, mask: String) {
+    when {
+        token is FeedInline.Styled && token.style == FeedInlineStyle.Spoiler && spoilerKey(scope, token) in closed -> append(mask)
+        token is FeedInline.Styled -> token.children.forEach { appendSpoken(it, scope, closed, mask) }
+        token is FeedInline.Link -> token.label.forEach { appendSpoken(it, scope, closed, mask) }
+        else -> append(FeedMarkdownPlainText.ofInline(listOf(token)))
     }
 }
 
 @Composable
-private fun ListBody(block: FeedBlock.ListBlock, style: BodyStyle) {
+private fun ListBody(block: FeedBlock.ListBlock, style: BodyStyle, scope: String) {
     val colors = LocalKurozoraColors.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         block.items.forEachIndexed { index, item ->
@@ -217,14 +313,14 @@ private fun ListBody(block: FeedBlock.ListBlock, style: BodyStyle) {
                         modifier = Modifier.widthIn(min = 16.dp),
                     )
                 }
-                InlineParagraph(item.content, style)
+                InlineParagraph(item.content, style, "$scope/$index")
             }
         }
     }
 }
 
 @Composable
-private fun TableBody(block: FeedBlock.Table, style: BodyStyle) {
+private fun TableBody(block: FeedBlock.Table, style: BodyStyle, scope: String) {
     val colors = LocalKurozoraColors.current
     val shape = RoundedCornerShape(8.dp)
     Column(
@@ -247,15 +343,17 @@ private fun TableBody(block: FeedBlock.Table, style: BodyStyle) {
                         FeedTableAlignment.Right -> TextAlign.End
                         else -> TextAlign.Start
                     }
+                    val cellScope = "$scope/$rowIndex/$column"
                     val stickers = remember { mutableSetOf<String>() }
                     Text(
                         text = buildAnnotatedString {
+                            val context = InlineContext(cellScope, style, stickers)
                             if (rowIndex == 0) {
                                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                                    appendInline(cell, colors, style.revealSpoilers, stickers, style.links)
+                                    appendInline(cell, colors, context, style.links)
                                 }
                             } else {
-                                appendInline(cell, colors, style.revealSpoilers, stickers, style.links)
+                                appendInline(cell, colors, context, style.links)
                             }
                         },
                         color = colors.textPrimary,
@@ -265,7 +363,7 @@ private fun TableBody(block: FeedBlock.Table, style: BodyStyle) {
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxSize()
-                            .spoilerToggle(cell, style)
+                            .spoilerSemantics(cell, style, cellScope)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                     )
                 }
@@ -285,12 +383,6 @@ private fun stickerContent(names: Set<String>): Map<String, InlineTextContent> =
     }
 }
 
-private fun FeedInline.containsSpoiler(): Boolean = when (this) {
-    is FeedInline.Styled -> style == FeedInlineStyle.Spoiler || children.any { it.containsSpoiler() }
-    is FeedInline.Link -> label.any { it.containsSpoiler() }
-    else -> false
-}
-
 private val inlineStyles = mapOf(
     FeedInlineStyle.Bold to EditorStyle.Bold,
     FeedInlineStyle.Italic to EditorStyle.Italic,
@@ -307,14 +399,18 @@ private fun webAddress(raw: String): String? {
     return trimmed.takeIf { it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true) }
 }
 
-/** Appends [tokens] without their markers; Kuro-chan stickers become inline content named in [stickers]. */
+/**
+ * Appends [tokens] without their markers. Kuro-chan stickers become inline content named in the
+ * context's stickers. A closed spoiler is a tap target of its own, and nothing inside it opens
+ * until it is revealed, so a tap meant to reveal it never follows a hidden link.
+ */
 private fun AnnotatedString.Builder.appendInline(
     tokens: List<FeedInline>,
     colors: KurozoraColorTokens,
-    revealSpoilers: Boolean,
-    stickers: MutableSet<String>,
+    context: InlineContext,
     links: FeedMarkdownLinks?,
 ) {
+    val stickers = context.stickers
     val linkStyle = TextLinkStyles(SpanStyle(color = colors.tint, textDecoration = TextDecoration.Underline))
     val mentionStyle = SpanStyle(color = colors.tint, fontWeight = FontWeight.SemiBold)
     fun link(target: String?, onOpen: ((String) -> Unit)?, styles: TextLinkStyles, content: AnnotatedString.Builder.() -> Unit) {
@@ -327,17 +423,26 @@ private fun AnnotatedString.Builder.appendInline(
     tokens.forEach { token ->
         when (token) {
             is FeedInline.Text -> append(token.content)
-            is FeedInline.Styled -> {
-                val style = if (token.style == FeedInlineStyle.Spoiler) {
-                    if (revealSpoilers) {
-                        SpanStyle(background = colors.textPrimary.copy(alpha = 0.1f))
-                    } else {
-                        SpanStyle(color = Color.Transparent, background = colors.textSecondary)
+            is FeedInline.Styled -> if (token.style == FeedInlineStyle.Spoiler) {
+                val key = spoilerKey(context.scope, token)
+                if (key in context.style.revealed) {
+                    withStyle(SpanStyle(background = colors.textPrimary.copy(alpha = 0.1f))) {
+                        appendInline(token.children, colors, context, links)
                     }
                 } else {
-                    editorSpanStyle(inlineStyles.getValue(token.style), colors)
+                    val hidden = SpanStyle(color = Color.Transparent, background = colors.textSecondary)
+                    withLink(
+                        LinkAnnotation.Clickable(
+                            tag = "feed_spoiler",
+                            styles = TextLinkStyles(hidden),
+                            linkInteractionListener = { context.style.onReveal(listOf(key)) },
+                        )
+                    ) { appendInline(token.children, colors, context, links = null) }
                 }
-                withStyle(style) { appendInline(token.children, colors, revealSpoilers, stickers, links) }
+            } else {
+                withStyle(editorSpanStyle(inlineStyles.getValue(token.style), colors)) {
+                    appendInline(token.children, colors, context, links)
+                }
             }
             is FeedInline.Code -> withStyle(editorSpanStyle(EditorStyle.Code, colors)) {
                 token.children.forEach { if (it is FeedInline.Text) append(it.content) }
@@ -354,7 +459,7 @@ private fun AnnotatedString.Builder.appendInline(
             }
             is FeedInline.CandidateMention -> withStyle(mentionStyle) { append(token.content) }
             is FeedInline.Link -> link(webAddress(token.rawHref), links?.onOpenUrl, linkStyle) {
-                appendInline(token.label, colors, revealSpoilers, stickers, links)
+                appendInline(token.label, colors, context, links)
             }
             is FeedInline.Url -> link(webAddress(token.url), links?.onOpenUrl, TextLinkStyles(SpanStyle(color = colors.tint))) {
                 append(token.url.removePrefix(token.scheme))

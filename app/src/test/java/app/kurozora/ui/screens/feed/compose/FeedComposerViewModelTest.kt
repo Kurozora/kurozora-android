@@ -458,6 +458,32 @@ class FeedComposerViewModelTest {
     }
 
     @Test
+    fun aKindTabNarrowsCatalogSuggestionsAndANewTagStartsOnAll() = runBlocking {
+        val vm = mentionComposer(mockKit())
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+
+        vm.updateText("[[frieren")
+        awaitUntil { !vm.state.value.isSearchingMentions && vm.state.value.mentionCandidates.isNotEmpty() }
+        assertNull(vm.state.value.mentionFilter)
+
+        vm.setMentionFilter(MentionType.Anime)
+        assertEquals(MentionType.Anime, vm.state.value.mentionFilter)
+        awaitUntil { !vm.state.value.isSearchingMentions }
+        assertTrue(vm.state.value.mentionCandidates.isNotEmpty())
+        assertTrue(vm.state.value.mentionCandidates.all { it.type == MentionType.Anime })
+
+        // Typing on in the same tag keeps the tab.
+        vm.updateText("[[frieren ")
+        assertEquals(MentionType.Anime, vm.state.value.mentionFilter)
+
+        vm.updateText("[[frieren done @kiri")
+        assertNull(vm.state.value.mentionFilter)
+        // Users have no tabs.
+        vm.setMentionFilter(MentionType.Anime)
+        assertNull(vm.state.value.mentionFilter)
+    }
+
+    @Test
     fun suggestionsFollowTheKeysAndStayClosedOnceDismissed() = runBlocking {
         val vm = mentionComposer(mockKit())
         vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))

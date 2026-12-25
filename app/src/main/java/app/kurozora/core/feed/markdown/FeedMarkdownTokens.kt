@@ -128,6 +128,18 @@ sealed interface FeedBlock : FeedToken {
     /** [checked] is null for a plain item and true/false for a checklist item. */
     data class ListItem(val checked: Boolean?, val content: List<FeedInline>)
 
+    /** `# Title`, `## Title` or `### Title`: [level] is 1 to 3. */
+    data class Heading(val level: Int, val content: List<FeedInline>) : FeedBlock
+
+    /** `-# small print`, drawn small and muted. */
+    data class Subtext(val content: List<FeedInline>) : FeedBlock
+
+    /** A run of `> ` lines, one entry per line. */
+    data class Quote(val lines: List<List<FeedInline>>) : FeedBlock
+
+    /** `---`, `***` or `___` alone on a line. */
+    data object Rule : FeedBlock
+
     /** Two to four image addresses in a row, shown as one tiled gallery. */
     data class Gallery(val urls: List<String>) : FeedBlock
 }

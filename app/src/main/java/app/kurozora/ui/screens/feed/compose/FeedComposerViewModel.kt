@@ -16,6 +16,8 @@ import app.kurozora.core.feed.poll.PollDraft
 import app.kurozora.core.feed.mentions.MentionCandidate
 import app.kurozora.core.feed.mentions.MentionInsertion
 import app.kurozora.core.feed.mentions.MentionSource
+import app.kurozora.core.feed.mentions.MentionTrigger
+import app.kurozora.core.feed.mentions.MentionType
 import app.kurozora.core.feed.mentions.MentionTriggerDetector
 import app.kurozora.core.feed.mentions.MentionTriggerKind
 import kotlinx.coroutines.Job
@@ -224,7 +226,14 @@ class FeedComposerViewModel(
         mentionJob?.cancel()
         mentionJob = null
         _state.update {
-            it.copy(mentionTrigger = null, mentionCandidates = emptyList(), isSearchingMentions = false, mentionError = null, mentionActiveIndex = 0)
+            it.copy(
+                mentionTrigger = null,
+                mentionCandidates = emptyList(),
+                isSearchingMentions = false,
+                mentionError = null,
+                mentionActiveIndex = 0,
+                mentionFilter = null,
+            )
         }
     }
 
@@ -252,16 +261,35 @@ class FeedComposerViewModel(
                 mentionTrigger = trigger,
                 // Keeps the last results while the next ones load, so the list does not flicker.
                 mentionCandidates = if (sameTag) it.mentionCandidates else emptyList(),
+                // A new tag starts on every kind; typing on in the same tag keeps the chosen one.
+                mentionFilter = if (sameTag) it.mentionFilter else null,
                 mentionActiveIndex = 0,
                 isSearchingMentions = true,
                 mentionError = null,
             )
         }
+        searchMentions(source, trigger, mentionDebounceMs)
+    }
+
+    /** Keeps the catalog suggestions to one kind of item, or to every kind with null, and searches again at once. */
+    fun setMentionFilter(filter: MentionType?) {
+        val source = mentionSource ?: return
+        val current = _state.value
+        val trigger = current.mentionTrigger ?: return
+        if (trigger.kind != MentionTriggerKind.Catalog || current.mentionFilter == filter) return
+        _state.update {
+            it.copy(mentionFilter = filter, mentionCandidates = emptyList(), mentionActiveIndex = 0, isSearchingMentions = true, mentionError = null)
+        }
+        searchMentions(source, trigger, delayMs = 0L)
+    }
+
+    private fun searchMentions(source: MentionSource, trigger: MentionTrigger, delayMs: Long) {
         mentionJob?.cancel()
         mentionJob = viewModelScope.launch {
-            delay(mentionDebounceMs)
-            val result = source.search(trigger.kind, trigger.query)
-            if (_state.value.mentionTrigger != trigger) return@launch
+            if (delayMs > 0) delay(delayMs)
+            val filter = _state.value.mentionFilter
+            val result = source.search(trigger.kind, trigger.query, filter)
+            if (_state.value.mentionTrigger != trigger || _state.value.mentionFilter != filter) return@launch
             _state.update {
                 when (result) {
                     is Result.Success -> it.copy(mentionCandidates = result.data, isSearchingMentions = false)

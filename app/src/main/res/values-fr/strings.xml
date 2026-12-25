@@ -2316,6 +2316,12 @@
     <string name="feed_draft_clear">Effacer</string>
     <string name="feed_task_done">Fait</string>
     <string name="feed_task_open">À faire</string>
+    <string name="feed_poll_time_left">Il reste %1$s</string>
+    <plurals name="feed_poll_votes">
+        <item quantity="one">%1$d vote</item>
+        <item quantity="many">%1$d votes</item>
+        <item quantity="other">%1$d votes</item>
+    </plurals>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d caractère restant</item>
         <item quantity="other">%1$d caractères restants</item>

@@ -129,7 +129,7 @@ internal fun ComposerPollEditor(
             PollDraft.DURATIONS_MINUTES.forEach { minutes ->
                 val selected = minutes == poll.durationMinutes
                 Text(
-                    text = stringResource(durationLabel(minutes)),
+                    text = stringResource(pollDurationLabel(minutes)),
                     color = if (selected) colors.btnTintedText else colors.textSecondary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -145,7 +145,8 @@ internal fun ComposerPollEditor(
     }
 }
 
-private fun durationLabel(minutes: Int): Int = when (minutes) {
+/** The name of a poll length, such as "1 day". */
+internal fun pollDurationLabel(minutes: Int): Int = when (minutes) {
     60 -> R.string.feed_poll_1_hour
     360 -> R.string.feed_poll_6_hours
     720 -> R.string.feed_poll_12_hours

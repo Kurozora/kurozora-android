@@ -59,7 +59,6 @@ import app.kurozora.ui.components.media.MediaLightboxState
 import app.kurozora.ui.components.rememberInlineTranslation
 import app.kurozora.ui.theme.LocalKurozoraColors
 import coil3.compose.AsyncImage
-import androidx.compose.runtime.saveable.rememberSaveable
 import app.kurozora.core.navigation.DeepLinkBus
 import org.koin.core.context.GlobalContext
 
@@ -117,7 +116,6 @@ fun FeedRichMessageContent(
         runCatching { GlobalContext.getOrNull()?.get<FeedLinkPreviewResolver>() }.getOrNull()
     }
     var lightboxMedia by remember { mutableStateOf<LightboxMedia?>(null) }
-    var revealSpoilers by rememberSaveable(bodyText) { mutableStateOf(false) }
     val deepLinkBus = remember { runCatching { GlobalContext.getOrNull()?.get<DeepLinkBus>() }.getOrNull() }
     val markdownLinks = remember(onOpenLink, deepLinkBus) {
         FeedMarkdownLinks(
@@ -141,8 +139,6 @@ fun FeedRichMessageContent(
             ) {
                 FeedMarkdownBody(
                     text = displayedProse,
-                    revealSpoilers = revealSpoilers,
-                    onToggleSpoilers = { revealSpoilers = !revealSpoilers },
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
                     links = markdownLinks,

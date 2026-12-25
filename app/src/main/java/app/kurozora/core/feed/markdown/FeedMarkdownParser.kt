@@ -9,6 +9,7 @@ import kotlin.math.max
  *   no blocks. Its token offsets point into the input, so the editor can style text in place.
  * - [parseBlocks] is what the web runs to show a posted message: code blocks, tables and lists
  *   first, inline tokens for everything else, then 2–4 image addresses in a row become a gallery.
+ *   Headings, small print, quotes and rules are the app's own, in the manner of Discord.
  *
  * The web's quirks are kept on purpose (for example, `_` inside a URL still starts italics), so a
  * message reads and counts the same everywhere. Change a rule here only together with the web.
@@ -51,6 +52,10 @@ object FeedMarkdownParser {
     private val unescapedPipe = Regex("(?<!\\\\)\\|")
     private val listItem = Regex(" {0,3}(?:[-*]|(\\d{1,9})\\.) +(\\S.*)")
     private val checkbox = Regex("\\[([ xX])] +(.*)")
+    private val heading = Regex(" {0,3}(#{1,3}) +(\\S.*)")
+    private val subtext = Regex(" {0,3}-# +(\\S.*)")
+    private val quoteLine = Regex(" {0,3}> ?(.*)")
+    private val rule = Regex(" {0,3}(?:-{3,}|\\*{3,}|_{3,})\\s*")
     private val imageUrl = Regex("\\.(gif|png|jpe?g|webp)(\\?.*)?$", RegexOption.IGNORE_CASE)
 
     /** Inline tokens for [text], with offsets into [text]. */
@@ -73,7 +78,7 @@ object FeedMarkdownParser {
 
         var index = 0
         while (index < lines.size) {
-            val block = codeBlock(lines, index) ?: table(lines, index) ?: list(lines, index)
+            val block = codeBlock(lines, index) ?: table(lines, index) ?: list(lines, index) ?: line(lines, index) ?: quote(lines, index)
             if (block == null) {
                 pending += lines[index++]
                 continue
@@ -272,6 +277,27 @@ object FeedMarkdownParser {
         }
         val startNumber = first.groups[1]?.value?.toInt() ?: 1
         return FeedBlock.ListBlock(isOrdered, startNumber, items) to next
+    }
+
+    /** One-line blocks: a heading, small print or a rule. */
+    private fun line(lines: List<String>, index: Int): Pair<FeedBlock, Int>? {
+        val text = lines[index]
+        heading.matchEntire(text)?.let { return FeedBlock.Heading(it.groupValues[1].length, parseInline(it.groupValues[2])) to index + 1 }
+        subtext.matchEntire(text)?.let { return FeedBlock.Subtext(parseInline(it.groupValues[1])) to index + 1 }
+        if (rule.matches(text)) return FeedBlock.Rule to index + 1
+        return null
+    }
+
+    private fun quote(lines: List<String>, index: Int): Pair<FeedBlock, Int>? {
+        if (quoteLine.matchEntire(lines[index]) == null) return null
+        val quoted = mutableListOf<List<FeedInline>>()
+        var next = index
+        while (next < lines.size) {
+            val match = quoteLine.matchEntire(lines[next]) ?: break
+            quoted += parseInline(match.groupValues[1])
+            next++
+        }
+        return FeedBlock.Quote(quoted) to next
     }
 
     /**

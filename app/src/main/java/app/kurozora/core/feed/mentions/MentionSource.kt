@@ -19,7 +19,8 @@ import kurozorakit.shared.Result
 
 /** Finds what can be tagged for what is being typed. */
 interface MentionSource {
-    suspend fun search(kind: MentionTriggerKind, query: String): Result<List<MentionCandidate>>
+    /** [filter], for a catalog tag, keeps to one kind of item; null mixes all of them. */
+    suspend fun search(kind: MentionTriggerKind, query: String, filter: MentionType? = null): Result<List<MentionCandidate>>
 }
 
 /**
@@ -34,10 +35,10 @@ class KurozoraMentionSource(
     private val fetcher: ItemBatchFetcher,
 ) : MentionSource {
 
-    override suspend fun search(kind: MentionTriggerKind, query: String): Result<List<MentionCandidate>> =
+    override suspend fun search(kind: MentionTriggerKind, query: String, filter: MentionType?): Result<List<MentionCandidate>> =
         when (kind) {
             MentionTriggerKind.User -> users(query)
-            MentionTriggerKind.Catalog -> catalog(query)
+            MentionTriggerKind.Catalog -> if (filter == null || filter == MentionType.User) catalog(query) else catalogOf(filter, query)
             MentionTriggerKind.Hashtag -> Result.Success(emptyList())
         }
 
@@ -68,6 +69,34 @@ class KurozoraMentionSource(
             ).awaitAll()
         }
         return Result.Success(MentionInsertion.interleave(groups, CATALOG_LIMIT))
+    }
+
+    /** One kind of item only, so the list has room for more of it. */
+    private suspend fun catalogOf(type: MentionType, query: String): Result<List<MentionCandidate>> {
+        val searchType = when (type) {
+            MentionType.Anime -> KKSearchType.shows
+            MentionType.Manga -> KKSearchType.literatures
+            MentionType.Game -> KKSearchType.games
+            MentionType.Character -> KKSearchType.characters
+            MentionType.Person -> KKSearchType.people
+            MentionType.Studio -> KKSearchType.studios
+            MentionType.User -> KKSearchType.users
+        }
+        val response = kurozoraKit.search().search(KKSearchScope.kurozora, listOf(searchType), query, limit = CATALOG_LIMIT)
+        val found = when (response) {
+            is Result.Success -> response.data.data
+            is Result.Error -> return response
+        }
+        val candidates = when (type) {
+            MentionType.Anime -> hydrate<Show>(ItemType.Show, found.shows?.data?.map { it.id }) { it.toCandidate() }
+            MentionType.Manga -> hydrate<Literature>(ItemType.Literature, found.literatures?.data?.map { it.id }) { it.toCandidate() }
+            MentionType.Game -> hydrate<Game>(ItemType.Game, found.games?.data?.map { it.id }) { it.toCandidate() }
+            MentionType.Character -> hydrate<Character>(ItemType.Character, found.characters?.data?.map { it.id }) { it.toCandidate() }
+            MentionType.Person -> hydrate<Person>(ItemType.Person, found.people?.data?.map { it.id }) { it.toCandidate() }
+            MentionType.Studio -> hydrate<Studio>(ItemType.Studio, found.studios?.data?.map { it.id }) { it.toCandidate() }
+            MentionType.User -> emptyList()
+        }
+        return Result.Success(candidates)
     }
 
     private suspend fun <T : Any> hydrate(

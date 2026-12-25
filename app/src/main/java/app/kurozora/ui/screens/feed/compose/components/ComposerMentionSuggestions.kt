@@ -10,7 +10,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AlternateEmail
+import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -53,6 +70,9 @@ internal fun ComposerMentionSuggestions(
     error: String?,
     onPick: (MentionCandidate) -> Unit,
     modifier: Modifier = Modifier,
+    filters: List<MentionType>? = null,
+    selectedFilter: MentionType? = null,
+    onFilter: (MentionType?) -> Unit = {},
 ) {
     val colors = LocalKurozoraColors.current
     val listState = rememberLazyListState()
@@ -60,32 +80,95 @@ internal fun ComposerMentionSuggestions(
         if (activeIndex in candidates.indices) listState.animateScrollToItem(activeIndex)
     }
     val description = stringResource(R.string.feed_mention_suggestions)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(max = 232.dp)
-            .background(colors.bgPrimary)
-            .semantics { contentDescription = description },
-    ) {
-        when {
-            candidates.isNotEmpty() -> LazyColumn(state = listState) {
-                itemsIndexed(candidates, key = { index, item -> "${item.type}_${item.id}_$index" }) { index, candidate ->
-                    MentionRow(candidate, isActive = index == activeIndex, onClick = { onPick(candidate) })
+    Column(modifier = modifier.fillMaxWidth().background(colors.bgPrimary)) {
+        if (filters != null) {
+            MentionFilterTabs(filters, selectedFilter, onFilter)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 232.dp)
+                .semantics { contentDescription = description },
+        ) {
+            when {
+                candidates.isNotEmpty() -> LazyColumn(state = listState) {
+                    itemsIndexed(candidates, key = { index, item -> "${item.type}_${item.id}_$index" }) { index, candidate ->
+                        MentionRow(candidate, isActive = index == activeIndex, onClick = { onPick(candidate) })
+                    }
+                }
+                isSearching -> StatusRow {
+                    CircularProgressIndicator(color = colors.tint, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.feed_mention_searching), color = colors.textSecondary, fontSize = 14.sp)
+                }
+                else -> StatusRow {
+                    Text(
+                        text = error ?: stringResource(R.string.feed_mention_no_matches),
+                        color = if (error != null) colors.dangerRed else colors.textSecondary,
+                        fontSize = 14.sp,
+                    )
                 }
             }
-            isSearching -> StatusRow {
-                CircularProgressIndicator(color = colors.tint, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.feed_mention_searching), color = colors.textSecondary, fontSize = 14.sp)
-            }
-            else -> StatusRow {
+        }
+    }
+}
+
+/** The kinds a catalog tag can point to, as small tabs with icons; "All" mixes them. */
+@Composable
+private fun MentionFilterTabs(filters: List<MentionType>, selected: MentionType?, onFilter: (MentionType?) -> Unit) {
+    val colors = LocalKurozoraColors.current
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+    ) {
+        val entries = listOf<MentionType?>(null) + filters
+        items(entries, key = { it?.name ?: "all" }) { type ->
+            val isSelected = type == selected
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (isSelected) colors.tint else colors.bgSecondary)
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onFilter(type) })
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Icon(
+                    imageVector = filterIcon(type),
+                    contentDescription = null,
+                    tint = if (isSelected) colors.btnTintedText else colors.textSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
                 Text(
-                    text = error ?: stringResource(R.string.feed_mention_no_matches),
-                    color = if (error != null) colors.dangerRed else colors.textSecondary,
-                    fontSize = 14.sp,
+                    text = stringResource(if (type == null) R.string.search_tab_all else typeLabel(type)),
+                    color = if (isSelected) colors.btnTintedText else colors.textPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                 )
             }
         }
     }
+}
+
+/** The kinds a `[[` tag can be narrowed to, in the order of the tabs. */
+internal val CatalogMentionFilters = listOf(
+    MentionType.Anime,
+    MentionType.Manga,
+    MentionType.Game,
+    MentionType.Character,
+    MentionType.Person,
+    MentionType.Studio,
+)
+
+private fun filterIcon(type: MentionType?): ImageVector = when (type) {
+    null -> Icons.Filled.Apps
+    MentionType.Anime -> Icons.Filled.Tv
+    MentionType.Manga -> Icons.AutoMirrored.Filled.MenuBook
+    MentionType.Game -> Icons.Filled.SportsEsports
+    MentionType.Character -> Icons.Filled.Face
+    MentionType.Person -> Icons.Filled.Person
+    MentionType.Studio -> Icons.Filled.Apartment
+    MentionType.User -> Icons.Filled.AlternateEmail
 }
 
 @Composable

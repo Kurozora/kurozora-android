@@ -2288,6 +2288,10 @@
     <string name="feed_draft_clear">クリア</string>
     <string name="feed_task_done">完了</string>
     <string name="feed_task_open">未完了</string>
+    <string name="feed_poll_time_left">残り%1$s</string>
+    <plurals name="feed_poll_votes">
+        <item quantity="other">%1$d票</item>
+    </plurals>
     <plurals name="feed_composer_characters_left">
         <item quantity="other">残り %1$d 文字</item>
     </plurals>

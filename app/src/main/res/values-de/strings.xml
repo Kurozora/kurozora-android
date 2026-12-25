@@ -2313,6 +2313,11 @@
     <string name="feed_draft_clear">Leeren</string>
     <string name="feed_task_done">Erledigt</string>
     <string name="feed_task_open">Offen</string>
+    <string name="feed_poll_time_left">Noch %1$s</string>
+    <plurals name="feed_poll_votes">
+        <item quantity="one">%1$d Stimme</item>
+        <item quantity="other">%1$d Stimmen</item>
+    </plurals>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">Noch %1$d Zeichen</item>
         <item quantity="other">Noch %1$d Zeichen</item>

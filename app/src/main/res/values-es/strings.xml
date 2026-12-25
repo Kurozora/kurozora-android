@@ -2316,6 +2316,12 @@
     <string name="feed_draft_clear">Borrar</string>
     <string name="feed_task_done">Hecho</string>
     <string name="feed_task_open">Sin hacer</string>
+    <string name="feed_poll_time_left">Quedan %1$s</string>
+    <plurals name="feed_poll_votes">
+        <item quantity="one">%1$d voto</item>
+        <item quantity="many">%1$d votos</item>
+        <item quantity="other">%1$d votos</item>
+    </plurals>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">Queda %1$d carácter</item>
         <item quantity="other">Quedan %1$d caracteres</item>

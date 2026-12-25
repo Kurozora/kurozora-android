@@ -220,4 +220,25 @@ class FeedMarkdownParserTest {
         assertEquals(3, FeedCharCounter.overflowStart(":a::b:", 1))
         assertEquals(2, FeedCharCounter.overflowStart("\\**x", 1))
     }
+
+    @Test
+    fun headingsSmallPrintQuotesAndRulesAreBlocks() {
+        val tokens = FeedMarkdownParser.parseBlocks("# Big\n### Small **bold**\n-# fine print\n> one\n>two\nafter\n---\n#anime")
+        assertEquals(1, (tokens[0] as FeedBlock.Heading).level)
+        val third = tokens[1] as FeedBlock.Heading
+        assertEquals(3, third.level)
+        assertTrue(third.content.any { it is FeedInline.Styled && it.style == FeedInlineStyle.Bold })
+        assertTrue(tokens[2] is FeedBlock.Subtext)
+        assertEquals(2, (tokens[3] as FeedBlock.Quote).lines.size)
+        assertEquals("after", (tokens[4] as FeedInline.Text).content)
+        assertEquals(FeedBlock.Rule, tokens[5])
+        // A hashtag at the start of a line is not a heading: a heading needs a space after its #.
+        assertTrue(tokens[6] is FeedInline.Hashtag)
+    }
+
+    @Test
+    fun aListItemDashIsNotSmallPrintAndFourHashesAreText() {
+        assertTrue(FeedMarkdownParser.parseBlocks("- item").single() is FeedBlock.ListBlock)
+        assertTrue(FeedMarkdownParser.parseBlocks("#### four").none { it is FeedBlock.Heading })
+    }
 }

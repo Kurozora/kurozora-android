@@ -52,6 +52,17 @@ object FeedMarkdownPlainText {
                 }
             }
             is FeedBlock.Gallery -> Unit
+            is FeedBlock.Heading -> block.content.forEach { appendInline(it, mask) }
+            is FeedBlock.Subtext -> block.content.forEach { appendInline(it, mask) }
+            is FeedBlock.Quote -> {
+                append("“")
+                block.lines.forEachIndexed { index, line ->
+                    if (index > 0) append('\n')
+                    line.forEach { appendInline(it, mask) }
+                }
+                append("”")
+            }
+            FeedBlock.Rule -> Unit
         }
     }
 

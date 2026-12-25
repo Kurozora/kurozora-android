@@ -2312,6 +2312,11 @@
     <string name="feed_draft_clear">Temizle</string>
     <string name="feed_task_done">Tamamlandı</string>
     <string name="feed_task_open">Tamamlanmadı</string>
+    <string name="feed_poll_time_left">%1$s kaldı</string>
+    <plurals name="feed_poll_votes">
+        <item quantity="one">%1$d oy</item>
+        <item quantity="other">%1$d oy</item>
+    </plurals>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d karakter kaldı</item>
         <item quantity="other">%1$d karakter kaldı</item>
