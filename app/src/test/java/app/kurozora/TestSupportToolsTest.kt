@@ -2,12 +2,14 @@ package app.kurozora
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.kurozora.test.LeakedWorkDispatcher
 import app.kurozora.test.MainDispatcherRule
 import app.kurozora.test.awaitUntil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -89,6 +91,43 @@ class TestSupportToolsTest {
         }
         assertTrue(first.cleared)
         assertTrue(second.cleared)
+    }
+
+    @Test
+    fun liveWorkReachingMainAfterATestIsReportedWithThatTestsName() {
+        val failOnLeak = LeakedWorkDispatcher.failOnLeak
+        LeakedWorkDispatcher.failOnLeak = true
+        try {
+            val leakyScope = CoroutineScope(Job() + Dispatchers.Main)
+            MainDispatcherRule().runTest { }
+            // After the test: Main is the leaked-work dispatcher, so this is dropped and recorded.
+            var ran = false
+            leakyScope.launch { ran = true }
+            assertFalse(ran)
+
+            val error = runCatching { MainDispatcherRule().runTest { } }.exceptionOrNull()
+            assertTrue(error is AssertionError)
+            assertTrue(error!!.message!!.contains("inner(app.kurozora.TestSupportToolsTest) (1x)"))
+            leakyScope.cancel()
+        } finally {
+            LeakedWorkDispatcher.failOnLeak = failOnLeak
+            LeakedWorkDispatcher.reportLeaksQuietly()
+        }
+    }
+
+    @Test
+    fun workOfACancelledCoroutineIsNotALeak() {
+        val failOnLeak = LeakedWorkDispatcher.failOnLeak
+        LeakedWorkDispatcher.failOnLeak = true
+        try {
+            MainDispatcherRule().runTest { }
+            val cancelledScope = CoroutineScope(Job() + Dispatchers.Main).apply { cancel() }
+            cancelledScope.launch { }
+            MainDispatcherRule().runTest { } // must not fail
+        } finally {
+            LeakedWorkDispatcher.failOnLeak = failOnLeak
+            LeakedWorkDispatcher.reportLeaksQuietly()
+        }
     }
 
     @Test
