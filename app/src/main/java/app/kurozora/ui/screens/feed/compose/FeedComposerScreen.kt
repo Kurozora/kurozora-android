@@ -72,6 +72,7 @@ import app.kurozora.core.util.parseHexColor
 import app.kurozora.core.util.usableImageUrl
 import app.kurozora.di.kurozoraViewModel
 import app.kurozora.ui.R
+import app.kurozora.ui.components.LocalTopBannerState
 import app.kurozora.ui.components.KurozoraCircularPortrait
 import app.kurozora.ui.screens.feed.ComposerMode
 import app.kurozora.ui.state.KurozoraAppState
@@ -103,8 +104,12 @@ fun FeedComposerHost(
         appState.closeFeedComposer()
         viewModel.reset()
     }
+    val topBannerState = LocalTopBannerState.current
     LaunchedEffect(state.isFinished) {
-        if (state.isFinished) close()
+        if (state.isFinished) {
+            state.successMessage?.let { topBannerState?.showSuccess(it) }
+            close()
+        }
     }
     LaunchedEffect(state.timedOutErrorToken) {
         if (state.timedOutErrorToken != 0L) {

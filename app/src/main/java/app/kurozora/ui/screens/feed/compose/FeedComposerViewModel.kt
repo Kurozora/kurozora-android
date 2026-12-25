@@ -100,7 +100,15 @@ class FeedComposerViewModel(
             when (result) {
                 is Result.Success -> {
                     events.emit(result.data)
-                    _state.update { it.copy(isPosting = false, isFinished = true) }
+                    val success = strings.get(
+                        when (request.mode) {
+                            ComposerMode.EDIT -> R.string.feed_composer_updated
+                            ComposerMode.REPLY -> R.string.feed_composer_reply_posted
+                            ComposerMode.QUOTE -> R.string.feed_composer_quote_posted
+                            else -> R.string.feed_composer_posted
+                        }
+                    )
+                    _state.update { it.copy(isPosting = false, isFinished = true, successMessage = success) }
                 }
                 is Result.Error -> _state.update {
                     it.copy(

@@ -1,5 +1,6 @@
 package app.kurozora.ui.navigation
 
+import app.kurozora.core.config.FeatureFlags
 import app.kurozora.ui.R
 import androidx.compose.ui.res.stringResource
 import app.kurozora.ui.screens.profile.settings.LibraryEmbedEditorScreen
@@ -59,6 +60,7 @@ import app.kurozora.ui.screens.detail.studio.StudioDetailScreen
 import app.kurozora.ui.screens.explore.ExploreScreen
 import app.kurozora.ui.screens.favorite.FavoriteScreen
 import app.kurozora.ui.screens.feed.FeedScreen
+import app.kurozora.ui.screens.feed.FeedThreadScreen
 import app.kurozora.ui.screens.kotodama.KotodamaArchiveScreen
 import app.kurozora.ui.screens.kotodama.KotodamaGameScreen
 import app.kurozora.ui.screens.kotodama.KotodamaHubScreen
@@ -848,6 +850,8 @@ fun KurozoraRouter(
             }
 
             // 21. Feed, Notifications, Re:CAP, Settings Aliases & Leaderboards
+            segments[0] == "feed" && FeatureFlags.feedComposerV2 && !segments.getOrNull(1).isNullOrBlank() ->
+                FeedThreadScreen(appState = appState, messageId = segments[1])
             segments[0] == "feed" -> FeedScreen(
                 appState = appState,
                 initialMessageId = segments.getOrNull(1),

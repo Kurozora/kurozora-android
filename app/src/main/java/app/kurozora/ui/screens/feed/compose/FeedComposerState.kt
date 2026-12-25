@@ -61,6 +61,8 @@ data class FeedComposerUiState(
     val timedOutErrorToken: Long = 0L,
     /** True once the post went through; the host then closes the composer. */
     val isFinished: Boolean = false,
+    /** Said in a banner once the composer closes after a successful post or edit. */
+    val successMessage: String? = null,
 ) {
     val mode: ComposerMode get() = request?.mode ?: ComposerMode.NEW_MESSAGE
     val target: FeedMessage? get() = request?.target

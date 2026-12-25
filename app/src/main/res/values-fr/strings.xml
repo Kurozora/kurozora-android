@@ -2229,6 +2229,10 @@
     <string name="feed_composer_discard_message">Votre texte sera perdu.</string>
     <string name="feed_composer_discard_confirm">Abandonner</string>
     <string name="feed_composer_keep_editing">Continuer la modification</string>
+    <string name="feed_composer_posted">Publication partagée.</string>
+    <string name="feed_composer_reply_posted">Réponse envoyée.</string>
+    <string name="feed_composer_quote_posted">Citation publiée.</string>
+    <string name="feed_composer_updated">Publication mise à jour.</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d caractère restant</item>
         <item quantity="other">%1$d caractères restants</item>

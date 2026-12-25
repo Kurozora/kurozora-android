@@ -247,9 +247,11 @@ class PhaseX1TopBarRefreshExploreRepliesTest {
             "FeedRepliesThreadModal must preserve tablet/desktop widthIn(max = 680.dp) modal",
             modalSection.contains(".widthIn(max = 680.dp)")
         )
+        // The thread body is shared by the dialog and the /feed/{id} screen, which pass how to open a reply's thread.
         assertTrue(
-            "Reply cards inside FeedRepliesThreadModal must wire onOpenThread",
-            modalSection.contains("onOpenThread = { viewModel.openRepliesSheet(reply) }")
+            "Reply cards in the thread must wire onOpenThread, opening the dialog by default",
+            modalSection.contains("onOpenThread = { onOpenThread(reply) }") &&
+                modalSection.contains("onOpenThread: (FeedMessage) -> Unit = viewModel::openRepliesSheet")
         )
 
         val profileText = File(javaRoot(), "app/kurozora/ui/screens/profile/ProfileScreen.kt").readText()

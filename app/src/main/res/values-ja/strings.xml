@@ -2201,6 +2201,10 @@
     <string name="feed_composer_discard_message">入力した内容は失われます。</string>
     <string name="feed_composer_discard_confirm">破棄</string>
     <string name="feed_composer_keep_editing">編集を続ける</string>
+    <string name="feed_composer_posted">投稿しました。</string>
+    <string name="feed_composer_reply_posted">返信しました。</string>
+    <string name="feed_composer_quote_posted">引用して投稿しました。</string>
+    <string name="feed_composer_updated">投稿を更新しました。</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="other">残り %1$d 文字</item>
     </plurals>

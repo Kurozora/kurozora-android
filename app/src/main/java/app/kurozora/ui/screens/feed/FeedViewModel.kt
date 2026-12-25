@@ -42,6 +42,7 @@ class FeedViewModel(
     private val accountManager: AccountManager? = null,
     private val strings: AppStrings = AppStrings.ResourceIds,
     composerEvents: FeedComposerEvents? = null,
+    private val messageSync: FeedMessageSync? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(FeedState())
     val state: StateFlow<FeedState> = _state.asStateFlow()
@@ -50,27 +51,68 @@ class FeedViewModel(
         composerEvents?.let { events ->
             viewModelScope.launch { events.results.collect(::onComposerResult) }
         }
+        messageSync?.let { sync ->
+            viewModelScope.launch {
+                sync.changes.collect { change -> if (change.source !== this@FeedViewModel) onMessageChange(change) }
+            }
+        }
+    }
+
+    /** Applies a change another feed or thread made, so both show the same message. */
+    fun onMessageChange(change: FeedMessageChange) {
+        when (change) {
+            is FeedMessageChange.Updated -> updateMessageAcrossLists(change.message.id) { change.message }
+            is FeedMessageChange.Removed -> removeMessageAcrossLists(change.messageId)
+            is FeedMessageChange.Created -> _state.update { s ->
+                s.copy(
+                    explorePaged = if (s.explorePaged.items.isNotEmpty()) prependMessages(s.explorePaged, change.messages) else s.explorePaged,
+                    homePaged = if (s.homePaged.items.isNotEmpty()) prependMessages(s.homePaged, change.messages) else s.homePaged,
+                )
+            }
+        }
+    }
+
+    /** Tells the other feeds and threads how [messageId] looks here now. */
+    private fun publishMessage(messageId: String) {
+        val sync = messageSync ?: return
+        findMessage(messageId)?.let { sync.emit(FeedMessageChange.Updated(it, this)) }
     }
 
     /** Applies what the full-screen composer posted or edited to the lists shown here. */
     fun onComposerResult(result: FeedComposerResult) {
         when (result) {
+            // The composer shows its own banner: every open feed and thread gets this result.
             is FeedComposerResult.Posted -> applyPosted(
                 created = result.created,
                 isReply = result.mode == ComposerMode.REPLY && result.target != null,
                 isReShare = result.mode == ComposerMode.QUOTE && result.target != null,
                 target = result.target,
+                showBanner = false,
             )
-            is FeedComposerResult.Edited -> applyEdited(result.messageId, result.content, result.isNSFW, result.isSpoiler)
+            is FeedComposerResult.Edited -> applyEdited(
+                result.messageId, result.content, result.isNSFW, result.isSpoiler, showBanner = false,
+            )
         }
     }
 
-    private fun applyEdited(messageId: String, content: String, isNSFW: Boolean, isSpoiler: Boolean) {
+    private fun applyEdited(
+        messageId: String,
+        content: String,
+        isNSFW: Boolean,
+        isSpoiler: Boolean,
+        showBanner: Boolean = true,
+    ) {
         updateMessageAcrossLists(messageId) { msg -> msg.withImmutableEdit(content, isNSFW, isSpoiler) }
-        _state.update { it.copy(actionBanner = "Post updated.", actionError = null) }
+        if (showBanner) _state.update { it.copy(actionBanner = "Post updated.", actionError = null) }
     }
 
-    private fun applyPosted(created: List<FeedMessage>, isReply: Boolean, isReShare: Boolean, target: FeedMessage?) {
+    private fun applyPosted(
+        created: List<FeedMessage>,
+        isReply: Boolean,
+        isReShare: Boolean,
+        target: FeedMessage?,
+        showBanner: Boolean = true,
+    ) {
         if (isReply && target != null) {
             updateMessageAcrossLists(target.id) { it.withImmutableReplyDelta(+1) }
             if (_state.value.activeThreadMessage?.id == target.id && created.isNotEmpty()) {
@@ -93,6 +135,7 @@ class FeedViewModel(
                 }
             }
         }
+        if (!showBanner) return
         _state.update {
             it.copy(
                 actionBanner = when {
@@ -447,6 +490,7 @@ class FeedViewModel(
         val nextCount = (snapshot.attributes.metrics.heartCount + if (nextHeart) 1 else -1).coerceAtLeast(0)
 
         updateMessageAcrossLists(messageId) { it.withImmutableHeart(nextHeart, nextCount) }
+        publishMessage(messageId)
 
         viewModelScope.launch {
             when (val res = kurozoraKit.feed().heartFeedMessage(messageId)) {
@@ -460,10 +504,12 @@ class FeedViewModel(
                         updateMessageAcrossLists(messageId) {
                             it.withImmutableHeart(serverHeart, reconciledCount)
                         }
+                        publishMessage(messageId)
                     }
                 }
                 is Result.Error -> {
                     updateMessageAcrossLists(messageId) { snapshot }
+                    publishMessage(messageId)
                     val timedOut = res.error.isAccountTimedOut
                     _state.update {
                         it.copy(
@@ -482,12 +528,14 @@ class FeedViewModel(
         val nextPinned = !snapshot.attributes.isPinned
 
         updateMessageAcrossLists(messageId) { it.withImmutablePin(nextPinned) }
+        publishMessage(messageId)
 
         viewModelScope.launch {
             when (val res = kurozoraKit.feed().pinFeedMessage(messageId)) {
                 is Result.Success -> {
                     val serverPinned = res.data.data.isPinned ?: nextPinned
                     updateMessageAcrossLists(messageId) { it.withImmutablePin(serverPinned) }
+                    publishMessage(messageId)
                     _state.update {
                         it.copy(
                             actionBanner = if (serverPinned) "Post pinned." else "Post unpinned.",
@@ -497,6 +545,7 @@ class FeedViewModel(
                 }
                 is Result.Error -> {
                     updateMessageAcrossLists(messageId) { snapshot }
+                    publishMessage(messageId)
                     val timedOut = res.error.isAccountTimedOut
                     _state.update {
                         it.copy(
@@ -515,6 +564,7 @@ class FeedViewModel(
         val nextCount = snapshot.attributes.metrics.reShareCount + 1
 
         updateMessageAcrossLists(messageId) { it.withImmutableReshare(true, nextCount) }
+        publishMessage(messageId)
 
         viewModelScope.launch {
             val content = snapshot.displayContent().ifBlank { "Re-shared" }
@@ -530,6 +580,7 @@ class FeedViewModel(
                 is Result.Success -> {
                     val created = res.data.data
                     if (created.isNotEmpty()) {
+                        messageSync?.emit(FeedMessageChange.Created(created, this@FeedViewModel))
                         _state.update { s ->
                             s.copy(
                                 explorePaged = prependMessages(s.explorePaged, created),
@@ -546,6 +597,7 @@ class FeedViewModel(
                 }
                 is Result.Error -> {
                     updateMessageAcrossLists(messageId) { snapshot }
+                    publishMessage(messageId)
                     val timedOut = res.error.isAccountTimedOut
                     _state.update {
                         it.copy(
@@ -578,8 +630,10 @@ class FeedViewModel(
                     val wasReplyInOpenThread = parentInThread != null &&
                         _state.value.repliesPaged.items.any { it.id == target.id }
                     removeMessageAcrossLists(target.id)
+                    messageSync?.emit(FeedMessageChange.Removed(target.id, this@FeedViewModel))
                     if (wasReplyInOpenThread && parentInThread != null) {
                         updateMessageAcrossLists(parentInThread.id) { it.withImmutableReplyDelta(-1) }
+                        publishMessage(parentInThread.id)
                     }
                     _state.update {
                         it.copy(
@@ -691,6 +745,7 @@ class FeedViewModel(
         if (cleanId.isBlank()) return
         val existing = _state.value.explorePaged.items.firstOrNull { it.id == cleanId }
             ?: _state.value.homePaged.items.firstOrNull { it.id == cleanId }
+            ?: messageSync?.recall(cleanId)
         if (existing != null) {
             openRepliesSheet(existing)
             return
@@ -710,6 +765,11 @@ class FeedViewModel(
                 }
             }
         }
+    }
+
+    /** Hands [message] to the `/feed/{id}` screen about to open, so it shows at once. */
+    fun prepareThread(message: FeedMessage) {
+        messageSync?.remember(message)
     }
 
     fun openRepliesSheet(message: FeedMessage) {

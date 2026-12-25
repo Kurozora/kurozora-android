@@ -2225,6 +2225,10 @@
     <string name="feed_composer_discard_message">Yazdıkların kaybolacak.</string>
     <string name="feed_composer_discard_confirm">Vazgeç</string>
     <string name="feed_composer_keep_editing">Düzenlemeye devam et</string>
+    <string name="feed_composer_posted">Gönderi paylaşıldı.</string>
+    <string name="feed_composer_reply_posted">Yanıt gönderildi.</string>
+    <string name="feed_composer_quote_posted">Alıntı paylaşıldı.</string>
+    <string name="feed_composer_updated">Gönderi güncellendi.</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d karakter kaldı</item>
         <item quantity="other">%1$d karakter kaldı</item>

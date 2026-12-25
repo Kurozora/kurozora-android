@@ -2305,6 +2305,10 @@
     <string name="feed_composer_discard_message">سيُفقد ما كتبته.</string>
     <string name="feed_composer_discard_confirm">تجاهل</string>
     <string name="feed_composer_keep_editing">متابعة التعديل</string>
+    <string name="feed_composer_posted">تم نشر المنشور.</string>
+    <string name="feed_composer_reply_posted">تم إرسال الرد.</string>
+    <string name="feed_composer_quote_posted">تم نشر الاقتباس.</string>
+    <string name="feed_composer_updated">تم تحديث المنشور.</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="zero">الأحرف المتبقية: %1$d</item>
         <item quantity="one">الأحرف المتبقية: %1$d</item>

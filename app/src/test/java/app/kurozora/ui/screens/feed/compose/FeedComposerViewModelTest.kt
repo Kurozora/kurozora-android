@@ -7,6 +7,7 @@ import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
 import app.kurozora.test.awaitUntil
+import app.kurozora.ui.R
 import app.kurozora.ui.screens.feed.ComposerMode
 import app.kurozora.ui.screens.feed.FeedViewModel
 import java.util.concurrent.atomic.AtomicInteger
@@ -111,7 +112,9 @@ class FeedComposerViewModelTest {
         awaitUntil { feed.state.value.explorePaged.items.any { it.attributes.content == "Hello from the full-screen composer" } }
         val created = feed.state.value.explorePaged.items.first { it.attributes.content == "Hello from the full-screen composer" }
         assertTrue(created.attributes.isSpoiler)
-        assertEquals("Post published.", feed.state.value.actionBanner)
+        // The composer says it once; the feed, like every open thread, stays quiet.
+        assertEquals("@string/${R.string.feed_composer_posted}", vm.state.value.successMessage)
+        assertNull(feed.state.value.actionBanner)
         collector.cancel()
     }
 
@@ -131,7 +134,8 @@ class FeedComposerViewModelTest {
         vm.post()
         awaitUntil { feed.state.value.explorePaged.items.first { it.id == target.id }.attributes.content == "Edited in the new composer" }
         assertTrue(vm.state.value.isFinished)
-        assertEquals("Post updated.", feed.state.value.actionBanner)
+        assertEquals("@string/${R.string.feed_composer_updated}", vm.state.value.successMessage)
+        assertNull(feed.state.value.actionBanner)
     }
 
     @Test
@@ -148,7 +152,9 @@ class FeedComposerViewModelTest {
         vm.post()
 
         awaitUntil { feed.state.value.explorePaged.items.first { it.id == parent.id }.attributes.metrics.replyCount == before + 1 }
-        assertEquals("Reply posted.", feed.state.value.actionBanner)
+        awaitUntil { vm.state.value.isFinished }
+        assertEquals("@string/${R.string.feed_composer_reply_posted}", vm.state.value.successMessage)
+        assertNull(feed.state.value.actionBanner)
     }
 
     @Test
