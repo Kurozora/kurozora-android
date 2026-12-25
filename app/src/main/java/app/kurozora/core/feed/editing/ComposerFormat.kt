@@ -11,7 +11,10 @@ enum class ComposerFormat {
     Highlight,
     Superscript,
     Subscript,
+    Heading,
+    Quote,
     BulletList,
+    NumberedList,
     Checklist,
     Table;
 
@@ -29,7 +32,10 @@ enum class ComposerFormat {
         Highlight -> MarkdownEditOps.wrap(value, MarkdownEditOps.HIGHLIGHT)
         Superscript -> MarkdownEditOps.wrap(value, MarkdownEditOps.SUPERSCRIPT)
         Subscript -> MarkdownEditOps.wrap(value, MarkdownEditOps.SUBSCRIPT)
+        Heading -> MarkdownEditOps.cycleHeading(value)
+        Quote -> MarkdownEditOps.toggleQuote(value)
         BulletList -> MarkdownEditOps.toggleList(value, MarkdownEditOps.BULLET_LIST)
+        NumberedList -> MarkdownEditOps.toggleNumberedList(value)
         Checklist -> MarkdownEditOps.toggleList(value, MarkdownEditOps.CHECKLIST)
         Table -> MarkdownEditOps.insertTable(value, columnHeading(1), columnHeading(2))
     }

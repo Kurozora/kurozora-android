@@ -16,6 +16,9 @@ import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.FormatQuote
+import androidx.compose.material.icons.filled.Title
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatColorFill
@@ -69,7 +72,10 @@ private val formatButtons = listOf(
     FormatButton(ComposerFormat.Highlight, Icons.Filled.FormatColorFill, R.string.feed_composer_format_highlight),
     FormatButton(ComposerFormat.Superscript, Icons.Filled.Superscript, R.string.feed_composer_format_superscript),
     FormatButton(ComposerFormat.Subscript, Icons.Filled.Subscript, R.string.feed_composer_format_subscript),
+    FormatButton(ComposerFormat.Heading, Icons.Filled.Title, R.string.feed_composer_format_heading),
+    FormatButton(ComposerFormat.Quote, Icons.Filled.FormatQuote, R.string.feed_composer_format_quote),
     FormatButton(ComposerFormat.BulletList, Icons.AutoMirrored.Filled.FormatListBulleted, R.string.feed_composer_format_bullet_list),
+    FormatButton(ComposerFormat.NumberedList, Icons.Filled.FormatListNumbered, R.string.feed_composer_format_numbered_list),
     FormatButton(ComposerFormat.Checklist, Icons.Filled.Checklist, R.string.feed_composer_format_checklist),
     FormatButton(ComposerFormat.Table, Icons.Filled.TableChart, R.string.feed_composer_format_table),
 )

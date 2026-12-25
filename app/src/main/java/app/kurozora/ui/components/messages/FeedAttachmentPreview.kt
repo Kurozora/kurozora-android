@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -193,6 +194,26 @@ fun FeedRichMessageContent(
             ),
             onDismiss = { lightboxMedia = null },
         )
+    }
+}
+
+/**
+ * The cards the feed will show under a post for [urls]: link previews, videos, GIFs and
+ * pictures, as [FeedRichMessageContent] draws them. Taps do nothing, since the composer shows
+ * them only to say what the post will look like.
+ */
+@Composable
+fun FeedAttachmentCards(urls: List<String>, modifier: Modifier = Modifier) {
+    if (urls.isEmpty()) return
+    val resolver = remember {
+        runCatching { GlobalContext.getOrNull()?.get<FeedLinkPreviewResolver>() }.getOrNull()
+    }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        urls.forEach { url ->
+            key(url) {
+                FeedAttachmentPreviewItem(url = url, resolver = resolver, onOpenLink = {}, onOpenLightbox = {})
+            }
+        }
     }
 }
 

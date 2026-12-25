@@ -2244,6 +2244,9 @@
     <string name="feed_composer_format_bullet_list">Bulleted list</string>
     <string name="feed_composer_format_checklist">Checklist</string>
     <string name="feed_composer_format_table">Table</string>
+    <string name="feed_composer_format_heading">Heading</string>
+    <string name="feed_composer_format_quote">Quote</string>
+    <string name="feed_composer_format_numbered_list">Numbered list</string>
     <string name="feed_composer_format_link">Link</string>
     <string name="feed_composer_undo">Undo</string>
     <string name="feed_composer_redo">Redo</string>

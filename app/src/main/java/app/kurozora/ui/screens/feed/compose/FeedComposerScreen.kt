@@ -9,6 +9,9 @@ import app.kurozora.ui.screens.feed.compose.components.ComposerFormatBar
 import app.kurozora.ui.screens.feed.compose.components.ComposerLinkDialog
 import app.kurozora.ui.screens.feed.compose.components.ComposerTextField
 import app.kurozora.ui.screens.feed.compose.components.FeedMarkdownPreview
+import kotlinx.coroutines.delay
+import app.kurozora.ui.components.messages.parseFeedMessageContent
+import app.kurozora.ui.components.messages.FeedAttachmentCards
 import app.kurozora.ui.screens.feed.compose.components.CatalogMentionFilters
 import app.kurozora.core.feed.mentions.MentionTriggerKind
 import androidx.compose.foundation.background
@@ -403,7 +406,12 @@ private fun FeedComposerScreen(
                                 else -> R.string.feed_compose_placeholder
                             }
                         ),
-                        onValueChange = viewModel::onEditorChange,
+                        onValueChange = { proposed ->
+                            viewModel.onEditorChange(proposed)
+                            viewModel.state.value.value
+                        },
+                        // Gboard's GIFs and stickers, and pasted pictures, attach like picked ones.
+                        onImages = viewModel::addMedia,
                         actions = actions,
                         modifier = Modifier.weight(1f),
                         focusRequester = editorFocus,
@@ -411,6 +419,9 @@ private fun FeedComposerScreen(
                 }
             }
 
+            if (!state.isPreviewing) {
+                WritingLinkCard(state.text, Modifier.padding(start = 52.dp))
+            }
             if (state.media.isNotEmpty() && !state.isPreviewing) {
                 ComposerMediaRow(
                     media = state.media,
@@ -731,6 +742,21 @@ private fun QuotedMessage(target: FeedMessage, modifier: Modifier = Modifier) {
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/**
+ * The card the feed will show for the post's first link, as X shows it while a post is written.
+ * It waits for typing to pause, so a half-typed address is not fetched, and keeps the last card
+ * meanwhile, so it does not blink.
+ */
+@Composable
+private fun WritingLinkCard(text: String, modifier: Modifier = Modifier) {
+    var firstUrl by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(text) {
+        delay(600)
+        firstUrl = parseFeedMessageContent(text).attachmentUrls.firstOrNull()
+    }
+    firstUrl?.let { FeedAttachmentCards(listOf(it), modifier) }
 }
 
 @Composable

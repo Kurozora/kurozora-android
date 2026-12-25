@@ -2243,6 +2243,9 @@
     <string name="feed_composer_format_bullet_list">Madde işaretli liste</string>
     <string name="feed_composer_format_checklist">Yapılacaklar listesi</string>
     <string name="feed_composer_format_table">Tablo</string>
+    <string name="feed_composer_format_heading">Başlık</string>
+    <string name="feed_composer_format_quote">Alıntı</string>
+    <string name="feed_composer_format_numbered_list">Numaralı liste</string>
     <string name="feed_composer_format_link">Bağlantı</string>
     <string name="feed_composer_undo">Geri al</string>
     <string name="feed_composer_redo">Yinele</string>

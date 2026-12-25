@@ -12,7 +12,10 @@ import androidx.compose.ui.unit.sp
 import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.poll.PollDraft
 import app.kurozora.ui.R
+import androidx.compose.runtime.remember
+import app.kurozora.ui.components.messages.FeedAttachmentCards
 import app.kurozora.ui.components.messages.FeedMarkdownBody
+import app.kurozora.ui.components.messages.parseFeedMessageContent
 import app.kurozora.ui.components.messages.FeedMediaGrid
 import app.kurozora.ui.components.messages.FeedMediaItem
 import app.kurozora.ui.components.messages.FeedPollCard
@@ -20,7 +23,7 @@ import app.kurozora.ui.theme.LocalKurozoraColors
 
 /**
  * The post as the feed will show it: the text drawn by the same [FeedMarkdownBody] the feed
- * uses, then its pictures and its poll, as nobody has voted yet.
+ * uses, the cards its links get, then its pictures and its poll, as nobody has voted yet.
  */
 @Composable
 internal fun FeedMarkdownPreview(
@@ -31,17 +34,20 @@ internal fun FeedMarkdownPreview(
 ) {
     val colors = LocalKurozoraColors.current
     val pollOptions = poll?.cleanOptions.orEmpty()
+    // Split as the feed splits it: a picture alone on its line becomes a card under the text.
+    val parsed = remember(text) { parseFeedMessageContent(text) }
 
     Column(modifier = modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (text.isNotBlank()) {
-            FeedMarkdownBody(text = text)
-        } else if (media.isEmpty() && pollOptions.isEmpty()) {
+        if (parsed.displayText.isNotBlank()) {
+            FeedMarkdownBody(text = parsed.displayText)
+        } else if (parsed.attachmentUrls.isEmpty() && media.isEmpty() && pollOptions.isEmpty()) {
             Text(
                 text = stringResource(R.string.feed_composer_preview_empty),
                 color = colors.textSecondary,
                 fontSize = 15.sp,
             )
         }
+        FeedAttachmentCards(parsed.attachmentUrls)
         if (media.isNotEmpty()) {
             FeedMediaGrid(items = media.map { FeedMediaItem(it.uri, it.altText) })
         }

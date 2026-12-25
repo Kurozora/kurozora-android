@@ -19,6 +19,13 @@ enum class EditorStyle {
     Hashtag,
     Emoji,
     CatalogTag,
+    Heading1,
+    Heading2,
+    Heading3,
+    /** `-# small print`. */
+    Subtext,
+    /** A `> ` line. */
+    Quote,
 }
 
 /** [style] applies to `[start, end)` of the text. Spans may nest, as `**_a_**` does. */
@@ -32,6 +39,10 @@ object FeedMarkdownStyler {
 
     private val fence = Regex("^ {0,3}```.*$")
     private val listMarker = Regex("^ {0,3}(?:[-*]|\\d{1,9}\\.) +(?:\\[[ xX]] +)?")
+    private val heading = Regex("^ {0,3}(#{1,3}) +(?=\\S)")
+    private val subtext = Regex("^ {0,3}-# +(?=\\S)")
+    private val quote = Regex("^ {0,3}> ?")
+    private val rule = Regex("^ {0,3}(?:-{3,}|\\*{3,}|_{3,})\\s*$")
     private val tableSeparator = Regex("^\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$")
 
     private val styleOf = mapOf(
@@ -55,7 +66,7 @@ object FeedMarkdownStyler {
         return spans
     }
 
-    /** Adds code blocks, list markers and table rules, and returns the code blocks' ranges. */
+    /** Adds code blocks, headings, small print, quotes, rules, list markers and table rules, and returns the code blocks' ranges. */
     private fun lineSpans(text: String, spans: MutableList<EditorSpan>): List<IntRange> {
         val codeBlocks = mutableListOf<IntRange>()
         var lineStart = 0
@@ -84,6 +95,25 @@ object FeedMarkdownStyler {
                     if (char == '|' && (index == 0 || line[index - 1] != '\\')) {
                         spans += EditorSpan(EditorStyle.Marker, lineStart + index, lineStart + index + 1)
                     }
+                }
+                rule.matches(line) -> spans += EditorSpan(EditorStyle.Marker, lineStart, lineEnd)
+                heading.find(line) != null -> {
+                    val marker = heading.find(line)!!
+                    val style = when (marker.groupValues[1].length) {
+                        1 -> EditorStyle.Heading1
+                        2 -> EditorStyle.Heading2
+                        else -> EditorStyle.Heading3
+                    }
+                    spans += EditorSpan(style, lineStart, lineEnd)
+                    spans += EditorSpan(EditorStyle.Marker, lineStart, lineStart + marker.value.length)
+                }
+                subtext.find(line) != null -> {
+                    spans += EditorSpan(EditorStyle.Subtext, lineStart, lineEnd)
+                    spans += EditorSpan(EditorStyle.Marker, lineStart, lineStart + subtext.find(line)!!.value.length)
+                }
+                quote.find(line) != null -> {
+                    spans += EditorSpan(EditorStyle.Quote, lineStart, lineEnd)
+                    spans += EditorSpan(EditorStyle.Marker, lineStart, lineStart + quote.find(line)!!.value.length)
                 }
                 else -> listMarker.find(line)?.let { spans += EditorSpan(EditorStyle.Marker, lineStart, lineStart + it.value.length) }
             }

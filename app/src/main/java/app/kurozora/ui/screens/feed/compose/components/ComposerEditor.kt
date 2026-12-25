@@ -1,5 +1,19 @@
 package app.kurozora.ui.screens.feed.compose.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.content.ReceiveContentListener
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.hasMediaType
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalContext
+import app.kurozora.core.feed.media.ComposerMedia
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -9,9 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -24,19 +36,13 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -61,43 +67,90 @@ internal class ComposerEditorActions(
 
 /**
  * The composer's text field. It styles markdown while it is typed and handles the kurozora.app
- * shortcuts on a hardware keyboard; every change goes through the view model, which may answer
- * with different text, such as the next list item after Enter.
+ * shortcuts on a hardware keyboard.
+ *
+ * Every edit goes through [onValueChange] before it shows, and the field takes what it returns,
+ * so the view model can answer with different text, such as the next list item after Enter.
+ * Images the keyboard inserts (Gboard's GIFs and stickers) or that are pasted go to [onImages]:
+ * that is why the field holds a [TextFieldState], the only kind Compose lets receive content.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ComposerTextField(
     requestId: Long,
     value: ComposerText,
     placeholder: String,
-    onValueChange: (ComposerText) -> Unit,
+    onValueChange: (ComposerText) -> ComposerText,
     actions: ComposerEditorActions,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester = remember { FocusRequester() },
+    onImages: ((List<ComposerMedia>) -> Unit)? = null,
 ) {
     val colors = LocalKurozoraColors.current
-    var field by remember(requestId) { mutableStateOf(value.toFieldValue()) }
-    // Kept while the view model agrees, so the keyboard's composing word survives; replaced when
-    // the view model changed the text, as after a formatting command or undo.
-    if (field.text != value.text || field.selection != TextRange(value.selectionStart, value.selectionEnd)) {
-        field = value.toFieldValue()
+    val context = LocalContext.current
+    val state = remember(requestId) { TextFieldState(value.text, TextRange(value.selectionStart, value.selectionEnd)) }
+    val latestOnChange by rememberUpdatedState(onValueChange)
+    val latestValue by rememberUpdatedState(value)
+    val latestOnImages by rememberUpdatedState(onImages)
+
+    // The view model changed the text itself, as after a format button or undo: show it.
+    LaunchedEffect(state, value) {
+        if (state.text.toString() != value.text || state.selection != TextRange(value.selectionStart, value.selectionEnd)) {
+            state.edit {
+                if (asCharSequence().toString() != value.text) replace(0, length, value.text)
+                selection = TextRange(value.selectionStart.coerceIn(0, length), value.selectionEnd.coerceIn(0, length))
+            }
+        }
     }
-    val transformation = remember(colors) { MarkdownVisualTransformation(colors) }
+    // A moved caret changes no text, so it reaches the view model here; suggestions follow it.
+    LaunchedEffect(state) {
+        snapshotFlow { state.selection }.collect { selection ->
+            val moved = ComposerText(state.text.toString(), selection.start, selection.end)
+            // Edits already went through the input transformation; only a bare move is news.
+            if (moved != latestValue) latestOnChange(moved)
+        }
+    }
+    val input = remember(state) {
+        InputTransformation {
+            val proposed = ComposerText(asCharSequence().toString(), selection.start, selection.end)
+            val result = latestOnChange(proposed)
+            if (result.text != proposed.text) replace(0, length, result.text)
+            if (result.selectionStart != proposed.selectionStart || result.selectionEnd != proposed.selectionEnd || result.text != proposed.text) {
+                selection = TextRange(result.selectionStart.coerceIn(0, length), result.selectionEnd.coerceIn(0, length))
+            }
+        }
+    }
+    val output = remember(colors) { MarkdownOutputTransformation(colors) }
+    val receiver = remember(context) {
+        ReceiveContentListener { content ->
+            val onReceive = latestOnImages ?: return@ReceiveContentListener content
+            if (!content.hasMediaType(MediaType.Image)) return@ReceiveContentListener content
+            val images = mutableListOf<ComposerMedia>()
+            val rest = content.consume { item ->
+                val uri = item.uri ?: return@consume false
+                val type = context.contentResolver.getType(uri)
+                if (type?.startsWith("image/") != true) return@consume false
+                images += ComposerMedia(uri.toString(), type)
+                true
+            }
+            if (images.isNotEmpty()) onReceive(images)
+            rest
+        }
+    }
 
     LaunchedEffect(requestId) { focusRequester.requestFocus() }
 
     BasicTextField(
-        value = field,
-        onValueChange = {
-            field = it
-            onValueChange(ComposerText(it.text, it.selection.start, it.selection.end))
-        },
+        state = state,
+        inputTransformation = input,
+        outputTransformation = output,
         textStyle = TextStyle(color = colors.textPrimary, fontSize = 17.sp, lineHeight = 24.sp),
         cursorBrush = SolidColor(colors.tint),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        visualTransformation = transformation,
         modifier = modifier
             .heightIn(min = 120.dp)
             .padding(top = 8.dp)
+            .contentReceiver(receiver)
             .focusRequester(focusRequester)
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -121,9 +174,9 @@ internal fun ComposerTextField(
                 }
                 true
             },
-        decorationBox = { inner ->
+        decorator = { inner ->
             Box {
-                if (field.text.isEmpty()) {
+                if (state.text.isEmpty()) {
                     Text(text = placeholder, color = colors.textSecondary, fontSize = 17.sp, lineHeight = 24.sp)
                 }
                 inner()
@@ -132,24 +185,11 @@ internal fun ComposerTextField(
     )
 }
 
-private fun ComposerText.toFieldValue() = TextFieldValue(text, TextRange(selectionStart, selectionEnd))
-
 /** Draws [FeedMarkdownStyler]'s spans; the text and its offsets stay the same. */
-private class MarkdownVisualTransformation(private val colors: KurozoraColorTokens) : VisualTransformation {
-    private var lastText: String? = null
-    private var lastResult: TransformedText? = null
-
-    override fun filter(text: AnnotatedString): TransformedText {
-        lastResult?.takeIf { lastText == text.text }?.let { return it }
-        val styled = buildAnnotatedString {
-            append(text.text)
-            FeedMarkdownStyler.spans(text.text).forEach { span ->
-                if (span.end > span.start) addStyle(editorSpanStyle(span.style, colors), span.start, span.end)
-            }
-        }
-        return TransformedText(styled, OffsetMapping.Identity).also {
-            lastText = text.text
-            lastResult = it
+private class MarkdownOutputTransformation(private val colors: KurozoraColorTokens) : OutputTransformation {
+    override fun TextFieldBuffer.transformOutput() {
+        FeedMarkdownStyler.spans(asCharSequence().toString()).forEach { span ->
+            if (span.end > span.start) addStyle(editorSpanStyle(span.style, colors), span.start, span.end)
         }
     }
 }
@@ -168,4 +208,9 @@ internal fun editorSpanStyle(style: EditorStyle, colors: KurozoraColorTokens): S
     EditorStyle.Link -> SpanStyle(color = colors.tint)
     EditorStyle.Mention, EditorStyle.Hashtag, EditorStyle.CatalogTag -> SpanStyle(color = colors.tint, fontWeight = FontWeight.SemiBold)
     EditorStyle.Emoji -> SpanStyle(color = colors.tint)
+    EditorStyle.Heading1 -> SpanStyle(fontWeight = FontWeight.Bold, fontSize = 1.5.em)
+    EditorStyle.Heading2 -> SpanStyle(fontWeight = FontWeight.Bold, fontSize = 1.3.em)
+    EditorStyle.Heading3 -> SpanStyle(fontWeight = FontWeight.Bold, fontSize = 1.15.em)
+    EditorStyle.Subtext -> SpanStyle(color = colors.textSecondary, fontSize = 0.8.em)
+    EditorStyle.Quote -> SpanStyle(color = colors.textSecondary)
 }

@@ -34,6 +34,11 @@ object MarkdownEditOps {
 
     const val BULLET_LIST = "- "
     const val CHECKLIST = "- [ ] "
+    const val QUOTE = "> "
+
+    private val headingMarker = Regex("^#{1,3} ")
+    private val quoteMarker = Regex("^> ?")
+    private val numberedMarker = Regex("^\\d{1,9}\\. ")
 
     private val listMarker = Regex("^(?:[-*] (?:\\[[ xX]] )?|\\d{1,9}\\. )")
     private val continuableMarker = Regex("^(?:([-*] )(\\[[ xX]] )?|(\\d{1,9})\\. )")
@@ -111,6 +116,53 @@ object MarkdownEditOps {
         return replaceRange(value, lineStart, lineEnd, replaced)
     }
 
+    /** Numbers the selected lines 1, 2, 3…, replacing any other list marker; removes the numbers when every line has one. */
+    fun toggleNumberedList(value: ComposerText): ComposerText = rewriteLines(value) { lines ->
+        val isApplied = lines.all { numberedMarker.containsMatchIn(it) }
+        lines.mapIndexed { index, line ->
+            val rest = line.substring(listMarker.find(line)?.value?.length ?: 0)
+            if (isApplied) rest else "${index + 1}. $rest"
+        }
+    }
+
+    /**
+     * Steps the selected lines through the heading sizes, as one button does it: plain text,
+     * `# ` large, `## ` medium, `### ` small, then plain again.
+     */
+    fun cycleHeading(value: ComposerText): ComposerText = rewriteLines(value) { lines ->
+        val level = headingMarker.find(lines.first())?.value?.trimEnd()?.length ?: 0
+        val next = (level + 1) % 4
+        lines.map { line ->
+            val rest = line.substring(headingMarker.find(line)?.value?.length ?: 0)
+            if (next == 0) rest else "#".repeat(next) + " " + rest
+        }
+    }
+
+    /** Quotes the selected lines with `> `, or unquotes them when every one is quoted. */
+    fun toggleQuote(value: ComposerText): ComposerText = rewriteLines(value) { lines ->
+        val isApplied = lines.all { quoteMarker.containsMatchIn(it) }
+        lines.map { line -> if (isApplied) line.substring(quoteMarker.find(line)!!.value.length) else QUOTE + line }
+    }
+
+    /**
+     * Rewrites the lines the selection touches. A caret keeps its place in its line's text; a
+     * selection grows to cover the rewritten lines.
+     */
+    private fun rewriteLines(value: ComposerText, rewrite: (List<String>) -> List<String>): ComposerText {
+        val text = value.text
+        val lineStart = lineStartBefore(text, value.start)
+        val nextBreak = text.indexOf('\n', value.end)
+        val lineEnd = if (nextBreak == -1) text.length else nextBreak
+        val lines = text.substring(lineStart, lineEnd).split("\n")
+        val rewritten = rewrite(lines)
+        val replaced = rewritten.joinToString("\n")
+        if (value.start != value.end || lines.size > 1) {
+            return replaceRange(value, lineStart, lineEnd, replaced, lineStart, lineStart + replaced.length)
+        }
+        val caret = (value.start + rewritten.first().length - lines.first().length).coerceIn(lineStart, lineStart + replaced.length)
+        return replaceRange(value, lineStart, lineEnd, replaced, caret)
+    }
+
     /** A two-column table template with the first heading selected. */
     fun insertTable(value: ComposerText, firstHeading: String, secondHeading: String): ComposerText =
         insertBlock(value, "| $firstHeading | $secondHeading |\n| --- | --- |\n|  |  |", 2, firstHeading.length)
@@ -125,14 +177,19 @@ object MarkdownEditOps {
     fun insertGlyph(value: ComposerText, token: String): ComposerText = replaceSelection(value, ":$token:")
 
     /**
-     * Enter: continues a bullet, checklist or numbered list on the next line, and leaves the list
-     * when the current item is empty. Anywhere else it is a plain line break.
+     * Enter: continues a bullet, checklist or numbered list, or a quote, on the next line, and
+     * leaves it when the current item is empty. Anywhere else it is a plain line break.
      */
     fun smartNewline(value: ComposerText): ComposerText {
         val start = value.start
         val end = value.end
         val lineStart = lineStartBefore(value.text, start)
         val line = value.text.substring(lineStart, start)
+        // A quote goes on with "> "; Enter on an empty quote line leaves it.
+        if (start == end && line.startsWith(QUOTE)) {
+            if (line == QUOTE) return replaceRange(value, lineStart, start, "")
+            return replaceRange(value, start, end, "\n" + QUOTE)
+        }
         val marker = continuableMarker.find(line)
         if (marker == null || start != end) return replaceRange(value, start, end, "\n")
         if (line == marker.value) return replaceRange(value, lineStart, start, "")

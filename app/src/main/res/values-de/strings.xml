@@ -2244,6 +2244,9 @@
     <string name="feed_composer_format_bullet_list">Aufzählung</string>
     <string name="feed_composer_format_checklist">Checkliste</string>
     <string name="feed_composer_format_table">Tabelle</string>
+    <string name="feed_composer_format_heading">Überschrift</string>
+    <string name="feed_composer_format_quote">Zitat</string>
+    <string name="feed_composer_format_numbered_list">Nummerierte Liste</string>
     <string name="feed_composer_format_link">Link</string>
     <string name="feed_composer_undo">Rückgängig</string>
     <string name="feed_composer_redo">Wiederholen</string>

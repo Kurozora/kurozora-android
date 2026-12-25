@@ -2323,6 +2323,9 @@
     <string name="feed_composer_format_bullet_list">قائمة نقطية</string>
     <string name="feed_composer_format_checklist">قائمة مهام</string>
     <string name="feed_composer_format_table">جدول</string>
+    <string name="feed_composer_format_heading">عنوان</string>
+    <string name="feed_composer_format_quote">اقتباس</string>
+    <string name="feed_composer_format_numbered_list">قائمة مرقمة</string>
     <string name="feed_composer_format_link">رابط</string>
     <string name="feed_composer_undo">تراجع</string>
     <string name="feed_composer_redo">إعادة</string>

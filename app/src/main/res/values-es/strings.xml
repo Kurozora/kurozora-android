@@ -2247,6 +2247,9 @@
     <string name="feed_composer_format_bullet_list">Lista con viñetas</string>
     <string name="feed_composer_format_checklist">Lista de tareas</string>
     <string name="feed_composer_format_table">Tabla</string>
+    <string name="feed_composer_format_heading">Encabezado</string>
+    <string name="feed_composer_format_quote">Cita</string>
+    <string name="feed_composer_format_numbered_list">Lista numerada</string>
     <string name="feed_composer_format_link">Enlace</string>
     <string name="feed_composer_undo">Deshacer</string>
     <string name="feed_composer_redo">Rehacer</string>

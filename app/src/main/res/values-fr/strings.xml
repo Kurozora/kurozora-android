@@ -2247,6 +2247,9 @@
     <string name="feed_composer_format_bullet_list">Liste à puces</string>
     <string name="feed_composer_format_checklist">Liste de tâches</string>
     <string name="feed_composer_format_table">Tableau</string>
+    <string name="feed_composer_format_heading">Titre</string>
+    <string name="feed_composer_format_quote">Citation</string>
+    <string name="feed_composer_format_numbered_list">Liste numérotée</string>
     <string name="feed_composer_format_link">Lien</string>
     <string name="feed_composer_undo">Annuler</string>
     <string name="feed_composer_redo">Rétablir</string>
