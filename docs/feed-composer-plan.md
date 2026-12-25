@@ -263,7 +263,7 @@ Her faz kendi içinde derlenir ve test edilir. Fazlar ayrı commit'ler olacak.
 - Primal'den uyarlanmış anket kartı: 2+2 seçenek, 25 karakter, tekrar kontrolü, süre çipleri, kaldırma.
 - Gönderim engeli.
 
-**Faz 7: Etiketler**
+**Faz 7: Etiketler** ✅ *(2026-12-25: `@` kullanıcı, `[[`/`『`/`《` katalog önerileri; liste araç çubuğunun üstünde, klavyenin örtmediği yerde. Webdeki `/feed/mentions/search` mobil API'de olmadığı için `KurozoraMentionSource` uygulamanın aramasını (`KKSearchType`) kullanıyor, kimlikleri `ItemBatchFetcher` ile dolduruyor; türler webdeki gibi sırayla (Anime, Manga, Oyun, Karakter, Kişi, Stüdyo). Webdeki gibi metne başlık değil slug yazılıyor (`[[sousou-no-frieren]] `, `@kirito `), kapanış iki kez yazılmıyor. **Şarkılar yok:** API şarkıya slug vermiyor. `#` için öneri yok (API yok). Ok tuşları, Enter/Tab, Esc ve Geri; elle kapatılan öneri o etiket bitene kadar kapalı kalıyor. Katalog `{type,id}` listesi tutuluyor ama API almadığı için gönderilmiyor; etiketler düz metin gideceğinden bunu söyleyen not çıkıyor, gönderim engellenmiyor (`@` etiketlerini sunucu zaten bağlıyor). Arama 250 ms bekletiliyor (web 100 ms).)*
 - İmleç altında öneri listesi (`@` kullanıcı, `[[`/`『`/`《` katalog), klavyeyle gezinme.
 - Seçilen öğeyi metne ekleme, `mentions` listesi.
 - `#` hashtag: bugün öneri yok (API yok), sadece renklendirme.

@@ -40,6 +40,8 @@ import app.kurozora.core.settings.AndroidAppIconManager
 import app.kurozora.ui.screens.feed.compose.components.ComposerAltTextSheet
 import app.kurozora.ui.screens.feed.compose.components.ComposerBlockedNotice
 import app.kurozora.ui.screens.feed.compose.components.ComposerPollEditor
+import app.kurozora.ui.screens.feed.compose.components.ComposerMentionSuggestions
+import androidx.compose.ui.input.key.Key
 import androidx.compose.material.icons.outlined.Poll
 import app.kurozora.ui.screens.feed.compose.components.ComposerMediaRow
 import androidx.compose.foundation.layout.only
@@ -276,6 +278,7 @@ private fun FeedComposerScreen(
         }
     }
     BackHandler(enabled = state.expressionTab != null) { viewModel.showExpressionPanel(null) }
+    BackHandler(enabled = state.mentionTrigger != null) { viewModel.dismissMentions() }
 
     val context = LocalContext.current
     val photoPicker = rememberLauncherForActivityResult(
@@ -294,6 +297,15 @@ private fun FeedComposerScreen(
             onLink = viewModel::openLinkDialog,
             onUndo = viewModel::undo,
             onRedo = viewModel::redo,
+            onSuggestionKey = { key ->
+                when (key) {
+                    Key.DirectionDown -> viewModel.moveMentionSelection(1)
+                    Key.DirectionUp -> viewModel.moveMentionSelection(-1)
+                    Key.Enter, Key.NumPadEnter, Key.Tab -> viewModel.pickActiveMention()
+                    Key.Escape -> viewModel.dismissMentions()
+                    else -> false
+                }
+            },
         )
     }
     val title = stringResource(
@@ -386,6 +398,9 @@ private fun FeedComposerScreen(
             if (state.isBlockedByPoll) {
                 ComposerBlockedNotice(stringResource(R.string.feed_poll_blocked), Modifier.padding(start = 52.dp))
             }
+            if (state.hasUnlinkedMentions) {
+                ComposerBlockedNotice(stringResource(R.string.feed_mention_unlinked), Modifier.padding(start = 52.dp))
+            }
 
             if (state.mode == ComposerMode.QUOTE && target != null) {
                 QuotedMessage(target, modifier = Modifier.padding(start = 52.dp))
@@ -396,6 +411,16 @@ private fun FeedComposerScreen(
             }
         }
 
+        if (state.mentionTrigger != null && !state.isPreviewing) {
+            HorizontalDivider(color = colors.borderPrimary)
+            ComposerMentionSuggestions(
+                candidates = state.mentionCandidates,
+                activeIndex = state.mentionActiveIndex,
+                isSearching = state.isSearchingMentions,
+                error = state.mentionError,
+                onPick = viewModel::pickMention,
+            )
+        }
         HorizontalDivider(color = colors.borderPrimary)
         if (state.isFormatBarVisible && !state.isPreviewing) {
             ComposerFormatBar(canUndo = state.canUndo, canRedo = state.canRedo, actions = actions)

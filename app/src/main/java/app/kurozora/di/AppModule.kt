@@ -1,5 +1,6 @@
 package app.kurozora.di
 
+import app.kurozora.core.feed.mentions.KurozoraMentionSource
 import app.kurozora.core.billing.FakeBillingGateway
 import app.kurozora.core.billing.FakePurchaseVerifier
 import app.kurozora.core.billing.PendingPurchaseStore
@@ -472,6 +473,7 @@ val appModule = module {
             get(),
             strings = get(),
             recentGlyphStore = RecentGlyphStore(settings::getFeedRecentGlyphs, settings::setFeedRecentGlyphs),
+            mentionSource = KurozoraMentionSource(get(), get()),
         )
     }
     viewModel { NotificationViewModel(get(), get()) }

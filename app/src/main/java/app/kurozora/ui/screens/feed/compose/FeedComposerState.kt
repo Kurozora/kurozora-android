@@ -2,6 +2,10 @@ package app.kurozora.ui.screens.feed.compose
 
 import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.core.feed.media.ComposerMedia
+import app.kurozora.core.feed.mentions.MentionCandidate
+import app.kurozora.core.feed.mentions.MentionInsertion
+import app.kurozora.core.feed.mentions.MentionRef
+import app.kurozora.core.feed.mentions.MentionTrigger
 import app.kurozora.core.feed.media.ComposerMediaRules
 import app.kurozora.core.feed.poll.PollDraft
 import app.kurozora.ui.screens.feed.ComposerMode
@@ -97,6 +101,17 @@ data class FeedComposerUiState(
     val poll: PollDraft? = null,
     /** Whether the API takes polls; while it does not, a poll keeps the post from going out. */
     val pollsSupported: Boolean = false,
+    /** The `@` or `[[` being typed before the caret; suggestions show while it is set. */
+    val mentionTrigger: MentionTrigger? = null,
+    val mentionCandidates: List<MentionCandidate> = emptyList(),
+    /** The suggestion Enter or Tab would pick on a hardware keyboard. */
+    val mentionActiveIndex: Int = 0,
+    val isSearchingMentions: Boolean = false,
+    val mentionError: String? = null,
+    /** Catalog items picked from the suggestions, for the API's `mentions` list. */
+    val mentions: List<MentionRef> = emptyList(),
+    /** Whether the API takes the `mentions` list; until it does, catalog tags go out as text. */
+    val mentionsSupported: Boolean = false,
 ) {
     val text: String get() = value.text
 
@@ -105,6 +120,12 @@ data class FeedComposerUiState(
 
     val remaining: Int get() = charLimit - charCount
     val isOverLimit: Boolean get() = charCount > charLimit
+
+    /** The picked catalog tags still in the text. */
+    val activeMentions: List<MentionRef> get() = MentionInsertion.active(mentions, text)
+
+    /** Catalog tags will reach the feed as plain `[[slug]]` text, since the API does not link them yet. */
+    val hasUnlinkedMentions: Boolean get() = !mentionsSupported && activeMentions.isNotEmpty()
 
     /** Closing now would lose something the user typed or picked. */
     val hasChanges: Boolean get() = text != initialText || media.isNotEmpty() || poll != null

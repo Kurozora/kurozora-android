@@ -13,6 +13,13 @@ import app.kurozora.core.feed.ComposerCapabilities
 import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.media.ComposerMediaRules
 import app.kurozora.core.feed.poll.PollDraft
+import app.kurozora.core.feed.mentions.MentionCandidate
+import app.kurozora.core.feed.mentions.MentionInsertion
+import app.kurozora.core.feed.mentions.MentionSource
+import app.kurozora.core.feed.mentions.MentionTriggerDetector
+import app.kurozora.core.feed.mentions.MentionTriggerKind
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import app.kurozora.core.feed.glyphs.RecentGlyphStore
 import app.kurozora.core.feed.markdown.FeedCharCounter
 import app.kurozora.core.i18n.AppStrings
@@ -46,7 +53,14 @@ class FeedComposerViewModel(
     private val charLimit: () -> Int = { FeedMessage.maxCharacterLimit },
     private val recentGlyphStore: RecentGlyphStore? = null,
     private val capabilities: ComposerCapabilities = ComposerCapabilities.Current,
+    private val mentionSource: MentionSource? = null,
+    private val mentionDebounceMs: Long = 250L,
 ) : ViewModel() {
+
+    private var mentionJob: Job? = null
+
+    /** Where the suggestions were closed by hand, so they stay closed while that tag is typed. */
+    private var dismissedMentionStart: Int? = null
 
     /** The last keyboard height seen, in pixels, so the panel opens at the keyboard's size. */
     var keyboardHeightPx: Int = 0
@@ -65,6 +79,8 @@ class FeedComposerViewModel(
         val isEdit = request.mode == ComposerMode.EDIT && target != null
         val text = if (isEdit) target?.displayContent().orEmpty() else ""
         history.clear()
+        cancelMentions()
+        dismissedMentionStart = null
         _state.value = FeedComposerUiState(
             request = request,
             value = ComposerText(text),
@@ -76,7 +92,98 @@ class FeedComposerViewModel(
             recentGlyphs = recentGlyphStore?.recent().orEmpty(),
             imagesSupported = capabilities.images,
             pollsSupported = capabilities.polls,
+            mentionsSupported = capabilities.mentions,
         )
+    }
+
+    /** Puts [candidate] in place of the tag being typed, as `@slug ` or `[[slug]] `. */
+    fun pickMention(candidate: MentionCandidate) {
+        val current = _state.value
+        val trigger = current.mentionTrigger ?: return
+        cancelMentions()
+        _state.update { it.copy(mentions = MentionInsertion.remember(it.mentions, trigger, candidate)) }
+        commit(current.value, MentionInsertion.insert(current.value, trigger, candidate))
+    }
+
+    /** Enter or Tab on a hardware keyboard; false when there is nothing to pick. */
+    fun pickActiveMention(): Boolean {
+        val current = _state.value
+        if (current.mentionTrigger == null) return false
+        val candidate = current.mentionCandidates.getOrNull(current.mentionActiveIndex) ?: return false
+        pickMention(candidate)
+        return true
+    }
+
+    /** The arrow keys, wrapping around as on the web; false when no suggestions show. */
+    fun moveMentionSelection(delta: Int): Boolean {
+        val current = _state.value
+        val count = current.mentionCandidates.size
+        if (current.mentionTrigger == null || count == 0) return false
+        _state.update { it.copy(mentionActiveIndex = Math.floorMod(it.mentionActiveIndex + delta, count)) }
+        return true
+    }
+
+    /** Hides the suggestions until another tag is started; false when none show. */
+    fun dismissMentions(): Boolean {
+        val trigger = _state.value.mentionTrigger ?: return false
+        dismissedMentionStart = trigger.queryStart
+        cancelMentions()
+        return true
+    }
+
+    private fun cancelMentions() {
+        mentionJob?.cancel()
+        mentionJob = null
+        _state.update {
+            it.copy(mentionTrigger = null, mentionCandidates = emptyList(), isSearchingMentions = false, mentionError = null, mentionActiveIndex = 0)
+        }
+    }
+
+    /** Follows the caret: opens, updates or closes the suggestions for the tag being typed. */
+    private fun refreshMentions() {
+        val source = mentionSource ?: return
+        val current = _state.value
+        val value = current.value
+        val trigger = if (current.isPreviewing || value.start != value.end) {
+            null
+        } else {
+            // Hashtags have no search in the API, so they get no suggestions.
+            MentionTriggerDetector.detect(value.text, value.end)?.takeIf { it.kind != MentionTriggerKind.Hashtag }
+        }
+        if (trigger == null) {
+            dismissedMentionStart = null
+            if (current.mentionTrigger != null) cancelMentions()
+            return
+        }
+        if (trigger.queryStart == dismissedMentionStart || trigger == current.mentionTrigger) return
+        dismissedMentionStart = null
+        val sameTag = current.mentionTrigger?.let { it.kind == trigger.kind && it.queryStart == trigger.queryStart } == true
+        _state.update {
+            it.copy(
+                mentionTrigger = trigger,
+                // Keeps the last results while the next ones load, so the list does not flicker.
+                mentionCandidates = if (sameTag) it.mentionCandidates else emptyList(),
+                mentionActiveIndex = 0,
+                isSearchingMentions = true,
+                mentionError = null,
+            )
+        }
+        mentionJob?.cancel()
+        mentionJob = viewModelScope.launch {
+            delay(mentionDebounceMs)
+            val result = source.search(trigger.kind, trigger.query)
+            if (_state.value.mentionTrigger != trigger) return@launch
+            _state.update {
+                when (result) {
+                    is Result.Success -> it.copy(mentionCandidates = result.data, isSearchingMentions = false)
+                    is Result.Error -> it.copy(
+                        mentionCandidates = emptyList(),
+                        isSearchingMentions = false,
+                        mentionError = ErrorMessageProvider.getDetailedMessage(result.error),
+                    )
+                }
+            }
+        }
     }
 
     /** Adds an empty poll, as kurozora.app does, or removes the one being written. */
@@ -177,6 +284,7 @@ class FeedComposerViewModel(
 
     fun setPreviewing(previewing: Boolean) {
         _state.update { it.copy(isPreviewing = previewing, expressionTab = if (previewing) null else it.expressionTab) }
+        refreshMentions()
     }
 
     fun openLinkDialog() {
@@ -245,6 +353,7 @@ class FeedComposerViewModel(
                 canRedo = history.canRedo,
             )
         }
+        refreshMentions()
     }
 
     fun toggleNSFW() {
@@ -262,10 +371,13 @@ class FeedComposerViewModel(
     /** Forgets the closed composer, so the next request starts empty. */
     fun reset() {
         history.clear()
+        mentionJob?.cancel()
+        dismissedMentionStart = null
         _state.value = FeedComposerUiState(
             charLimit = charLimit(),
             imagesSupported = capabilities.images,
             pollsSupported = capabilities.polls,
+            mentionsSupported = capabilities.mentions,
         )
     }
 

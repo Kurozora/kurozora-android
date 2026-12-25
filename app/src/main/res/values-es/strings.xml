@@ -2297,6 +2297,17 @@
     <string name="feed_poll_3_days">3 días</string>
     <string name="feed_poll_7_days">7 días</string>
     <string name="feed_poll_blocked">Aún no se pueden publicar encuestas: la API de Kurozora no las acepta. Quita la encuesta para publicar.</string>
+    <string name="feed_mention_suggestions">Sugerencias de etiquetas</string>
+    <string name="feed_mention_searching">Buscando…</string>
+    <string name="feed_mention_no_matches">Sin coincidencias</string>
+    <string name="feed_mention_type_anime">Anime</string>
+    <string name="feed_mention_type_manga">Manga</string>
+    <string name="feed_mention_type_game">Juego</string>
+    <string name="feed_mention_type_character">Personaje</string>
+    <string name="feed_mention_type_person">Persona</string>
+    <string name="feed_mention_type_studio">Estudio</string>
+    <string name="feed_mention_type_user">Usuario</string>
+    <string name="feed_mention_unlinked">Las etiquetas del catálogo se publicarán como texto sin formato: la API de Kurozora aún no las enlaza.</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">Queda %1$d carácter</item>
         <item quantity="other">Quedan %1$d caracteres</item>

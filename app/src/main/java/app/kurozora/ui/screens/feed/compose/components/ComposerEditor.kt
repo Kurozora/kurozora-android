@@ -55,6 +55,8 @@ internal class ComposerEditorActions(
     val onLink: () -> Unit,
     val onUndo: () -> Unit,
     val onRedo: () -> Unit,
+    /** Arrows, Enter, Tab and Escape while suggestions show; true when the key was used. */
+    val onSuggestionKey: (Key) -> Boolean = { false },
 )
 
 /**
@@ -98,8 +100,9 @@ internal fun ComposerTextField(
             .padding(top = 8.dp)
             .focusRequester(focusRequester)
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || !(event.isCtrlPressed || event.isMetaPressed)) {
-                    return@onPreviewKeyEvent false
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (!(event.isCtrlPressed || event.isMetaPressed)) {
+                    return@onPreviewKeyEvent !event.isShiftPressed && actions.onSuggestionKey(event.key)
                 }
                 val shift = event.isShiftPressed
                 when (event.key) {

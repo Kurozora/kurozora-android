@@ -2294,6 +2294,17 @@
     <string name="feed_poll_3_days">3 days</string>
     <string name="feed_poll_7_days">7 days</string>
     <string name="feed_poll_blocked">Polls can\'t be posted yet: the Kurozora API doesn\'t accept them. Remove the poll to post.</string>
+    <string name="feed_mention_suggestions">Tag suggestions</string>
+    <string name="feed_mention_searching">Searching…</string>
+    <string name="feed_mention_no_matches">No matches</string>
+    <string name="feed_mention_type_anime">Anime</string>
+    <string name="feed_mention_type_manga">Manga</string>
+    <string name="feed_mention_type_game">Game</string>
+    <string name="feed_mention_type_character">Character</string>
+    <string name="feed_mention_type_person">Person</string>
+    <string name="feed_mention_type_studio">Studio</string>
+    <string name="feed_mention_type_user">User</string>
+    <string name="feed_mention_unlinked">Catalog tags will be posted as plain text: the Kurozora API doesn\'t link them yet.</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d character left</item>
         <item quantity="other">%1$d characters left</item>

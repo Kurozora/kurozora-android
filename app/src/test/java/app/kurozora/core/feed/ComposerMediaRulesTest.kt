@@ -50,5 +50,6 @@ class ComposerMediaRulesTest {
         assertFalse(ComposerMedia("content://x").isGif)
         assertFalse(ComposerCapabilities.Current.images)
         assertFalse(ComposerCapabilities.Current.polls)
+        assertFalse(ComposerCapabilities.Current.mentions)
     }
 }

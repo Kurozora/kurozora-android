@@ -8,6 +8,10 @@ import app.kurozora.core.feed.glyphs.BundledKuroChanGlyphSource
 import app.kurozora.core.feed.glyphs.RecentGlyphStore
 import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.poll.PollDraft
+import app.kurozora.core.feed.mentions.KurozoraMentionSource
+import app.kurozora.core.feed.mentions.MentionRef
+import app.kurozora.core.feed.mentions.MentionType
+import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
@@ -416,5 +420,67 @@ class FeedComposerViewModelTest {
         assertFalse(vm.state.value.canAddPoll)
         vm.togglePoll()
         assertNull(vm.state.value.poll)
+    }
+
+    private fun mentionComposer(kit: KurozoraKit) = mainDispatcherRule.track(
+        FeedComposerViewModel(
+            kit,
+            FeedComposerEvents(),
+            charLimit = { 280 },
+            mentionSource = KurozoraMentionSource(kit, ItemBatchFetcher(kit)),
+            mentionDebounceMs = 0L,
+        )
+    )
+
+    @Test
+    fun typingATagShowsSuggestionsAndPickingOneWritesItsSlug() = runBlocking {
+        val vm = mentionComposer(mockKit())
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+
+        vm.updateText("watching [[frier")
+        assertNotNull(vm.state.value.mentionTrigger)
+        awaitUntil { !vm.state.value.isSearchingMentions && vm.state.value.mentionCandidates.isNotEmpty() }
+        val anime = vm.state.value.mentionCandidates.first { it.type == MentionType.Anime }
+
+        vm.pickMention(anime)
+        assertEquals("watching [[frieren]] ", vm.state.value.text)
+        assertNull(vm.state.value.mentionTrigger)
+        assertEquals(listOf(MentionRef(MentionType.Anime, anime.id, "frieren")), vm.state.value.activeMentions)
+        // The API does not take the mentions list yet, so the tag goes out as text and the composer says so.
+        assertTrue(vm.state.value.hasUnlinkedMentions)
+        assertTrue(vm.state.value.canPost)
+
+        vm.updateText("watching ")
+        assertFalse(vm.state.value.hasUnlinkedMentions)
+    }
+
+    @Test
+    fun suggestionsFollowTheKeysAndStayClosedOnceDismissed() = runBlocking {
+        val vm = mentionComposer(mockKit())
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+
+        vm.updateText("[[frieren")
+        awaitUntil { !vm.state.value.isSearchingMentions && vm.state.value.mentionCandidates.size >= 2 }
+        val count = vm.state.value.mentionCandidates.size
+        assertTrue(vm.moveMentionSelection(-1))
+        assertEquals(count - 1, vm.state.value.mentionActiveIndex)
+        assertTrue(vm.moveMentionSelection(1))
+        assertEquals(0, vm.state.value.mentionActiveIndex)
+
+        assertTrue(vm.dismissMentions())
+        assertNull(vm.state.value.mentionTrigger)
+        vm.updateText("[[frieren ")
+        assertNull(vm.state.value.mentionTrigger)
+        assertFalse(vm.pickActiveMention())
+
+        vm.updateText("[[frieren @luf")
+        assertNotNull(vm.state.value.mentionTrigger)
+        awaitUntil { !vm.state.value.isSearchingMentions && vm.state.value.mentionCandidates.isNotEmpty() }
+        assertTrue(vm.pickActiveMention())
+        assertEquals("[[frieren @luffy ", vm.state.value.text)
+        assertTrue(vm.state.value.mentions.isEmpty())
+
+        vm.updateText("#anime")
+        assertNull(vm.state.value.mentionTrigger)
     }
 }
