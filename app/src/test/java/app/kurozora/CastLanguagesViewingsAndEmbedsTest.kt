@@ -3,6 +3,7 @@ package app.kurozora
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.util.ViewingDateSupport
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.detail.episode.EpisodeDetailViewModel
 import app.kurozora.ui.screens.list.ItemListSource
 import app.kurozora.ui.screens.list.ItemListViewModel
@@ -15,9 +16,7 @@ import app.kurozora.ui.screens.upnext.groupJournal
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -55,10 +54,6 @@ class CastLanguagesViewingsAndEmbedsTest {
         jitterMs = 0L
     }
 
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) { while (!condition()) delay(15L) }
-    }
-
     private fun viewing(id: String, episodeId: String, seconds: Long?, precision: ViewingDatePrecision) = EpisodeViewing(
         id = id,
         attributes = EpisodeViewing.Attributes(
@@ -84,7 +79,7 @@ class CastLanguagesViewingsAndEmbedsTest {
     @Test
     fun itemListLoadsCastLanguagesAndSwitchesCast() = runBlocking {
         val kit = mockKit()
-        val vm = ItemListViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(ItemListViewModel(kit, ItemBatchFetcher(kit)))
         vm.loadSource(ItemListSource.ShowSubList("1", "cast"))
 
         awaitUntil { !vm.state.value.isLoading && vm.state.value.itemIds.isNotEmpty() && vm.state.value.castLanguages.size == 2 }
@@ -116,7 +111,7 @@ class CastLanguagesViewingsAndEmbedsTest {
                 MockRouteResponse(200, castJson)
             }
         }
-        val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(EpisodeDetailViewModel(kit, ItemBatchFetcher(kit)))
 
         vm.fetchEpisodeDetails(episode.id)
         awaitUntil { vm.state.value.cast.isNotEmpty() }
@@ -144,7 +139,7 @@ class CastLanguagesViewingsAndEmbedsTest {
                 MockRouteResponse(200, castJson)
             }
         }
-        val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(EpisodeDetailViewModel(kit, ItemBatchFetcher(kit)))
 
         vm.fetchEpisodeDetails(episode.id)
         awaitUntil { vm.state.value.cast.isNotEmpty() }
@@ -171,7 +166,7 @@ class CastLanguagesViewingsAndEmbedsTest {
                 MockRouteResponse(200, castJson)
             }
         }
-        val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(EpisodeDetailViewModel(kit, ItemBatchFetcher(kit)))
 
         vm.fetchEpisodeDetails(episode.id)
         awaitUntil { vm.state.value.cast.isNotEmpty() }
@@ -208,7 +203,7 @@ class CastLanguagesViewingsAndEmbedsTest {
                     }
                 }
             }
-            val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+            val vm = mainDispatcherRule.track(EpisodeDetailViewModel(kit, ItemBatchFetcher(kit)))
 
             vm.fetchEpisodeDetails(episode.id)
             awaitUntil { vm.state.value.cast.isNotEmpty() }
@@ -225,7 +220,7 @@ class CastLanguagesViewingsAndEmbedsTest {
     @Test
     fun episodeViewingsCanBeAddedAndRemoved() = runBlocking {
         val kit = mockKit()
-        val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(EpisodeDetailViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchEpisodeDetails("100")
         awaitUntil { vm.state.value.episode?.id == "100" }
 
@@ -282,7 +277,7 @@ class CastLanguagesViewingsAndEmbedsTest {
     @Test
     fun upNextLoadsEachTab() = runBlocking {
         val kit = mockKit()
-        val vm = UpNextViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(UpNextViewModel(kit, ItemBatchFetcher(kit)))
         assertEquals(UpNextTab.JOURNAL, UpNextTab.fromRouteKey("journal"))
         assertEquals(UpNextTab.UP_NEXT, UpNextTab.fromRouteKey("nope"))
 
@@ -303,7 +298,7 @@ class CastLanguagesViewingsAndEmbedsTest {
     @Test
     fun libraryEmbedsCanBeCreatedEditedAndDeleted() = runBlocking {
         val kit = mockKit()
-        val vm = LibraryEmbedsViewModel(kit)
+        val vm = mainDispatcherRule.track(LibraryEmbedsViewModel(kit))
         vm.load()
         awaitUntil { vm.state.value.hasLoaded }
         assertTrue(vm.state.value.embeds.isEmpty())
@@ -336,7 +331,7 @@ class CastLanguagesViewingsAndEmbedsTest {
     @Test
     fun libraryEmbedCreationStopsAtTheLimit() = runBlocking {
         val kit = mockKit()
-        val vm = LibraryEmbedsViewModel(kit)
+        val vm = mainDispatcherRule.track(LibraryEmbedsViewModel(kit))
         vm.load()
         awaitUntil { vm.state.value.hasLoaded }
         repeat(LibraryEmbed.MAXIMUM_EMBEDS) { assertNotNull(vm.create()) }

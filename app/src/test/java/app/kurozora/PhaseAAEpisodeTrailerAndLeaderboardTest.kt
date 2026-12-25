@@ -3,10 +3,9 @@ package app.kurozora
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.navigation.KurozoraDeepLinkParser
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.leaderboard.LeaderboardViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kurozorakit.core.KurozoraKit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,14 +32,6 @@ class PhaseAAEpisodeTrailerAndLeaderboardTest {
 
     private fun findMainDir(): File =
         listOf(File("src/main"), File("app/src/main")).first { it.exists() }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     @Test
     fun episodeDetail_hasNoFakeVideoPlayerAndProvidesCenteredWatchTrailerButton() {
@@ -93,7 +84,7 @@ class PhaseAAEpisodeTrailerAndLeaderboardTest {
             latencyMs = 0L
             jitterMs = 0L
         }
-        val vm = LeaderboardViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(LeaderboardViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchLeaderboard()
         awaitUntil { vm.state.value.entries.size == 2 && !vm.state.value.isLoading }
 

@@ -2,11 +2,11 @@ package app.kurozora
 
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.list.ItemListSource
 import app.kurozora.ui.screens.list.ItemListViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -35,14 +35,6 @@ class PhaseV2ReviewsAndRatingsCardTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     // -------------------------------------------------------------------------
     // 1. Show Reviews See-All hydrates ReviewTargetSummary & paginates cleanly
@@ -92,7 +84,7 @@ class PhaseV2ReviewsAndRatingsCardTest {
             }
         }
 
-        val vm = ItemListViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(ItemListViewModel(kit, ItemBatchFetcher(kit)))
         vm.loadSource(ItemListSource.ShowSubList(enrichedShow.id, "reviews"))
 
         awaitUntil {
@@ -172,7 +164,7 @@ class PhaseV2ReviewsAndRatingsCardTest {
             }
         }
 
-        val epVm = ItemListViewModel(kit, ItemBatchFetcher(kit))
+        val epVm = mainDispatcherRule.track(ItemListViewModel(kit, ItemBatchFetcher(kit)))
         epVm.loadSource(ItemListSource.EpisodeReviews(enrichedEpisode.id))
         awaitUntil { !epVm.state.value.isLoading && epVm.state.value.reviewSummary != null }
 
@@ -186,7 +178,7 @@ class PhaseV2ReviewsAndRatingsCardTest {
         assertEquals("Unforgettable pilot episode.", epSummary?.givenReview)
         assertEquals(listOf("rev-ep-1"), epVm.state.value.itemIds)
 
-        val chVm = ItemListViewModel(kit, ItemBatchFetcher(kit))
+        val chVm = mainDispatcherRule.track(ItemListViewModel(kit, ItemBatchFetcher(kit)))
         chVm.loadSource(ItemListSource.CharacterReviews(enrichedCharacter.id))
         awaitUntil { !chVm.state.value.isLoading && chVm.state.value.reviewSummary != null }
 
@@ -232,7 +224,7 @@ class PhaseV2ReviewsAndRatingsCardTest {
             }
         }
 
-        val vm = ItemListViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(ItemListViewModel(kit, ItemBatchFetcher(kit)))
         vm.loadSource(ItemListSource.ShowSubList(enrichedShow.id, "reviews"))
         awaitUntil { !vm.state.value.isLoading && vm.state.value.reviewSummary != null }
 
@@ -282,7 +274,7 @@ class PhaseV2ReviewsAndRatingsCardTest {
             }
         }
 
-        val vm = ItemListViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(ItemListViewModel(kit, ItemBatchFetcher(kit)))
         vm.loadSource(ItemListSource.ShowSubList(showId, "reviews"))
 
         awaitUntil { !vm.state.value.isLoading && vm.state.value.itemIds.isNotEmpty() }

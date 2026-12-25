@@ -34,7 +34,7 @@ import kotlin.reflect.KClass
 class MainDispatcherRule(
     val dispatcher: TestDispatcher = UnconfinedTestDispatcher(),
 ) : TestWatcher() {
-    private var viewModelStore = ViewModelStore()
+    private val viewModelStore = ViewModelStore()
     private var trackedCount = 0
 
     /** Returns [viewModel], cleared when the test finishes. */
@@ -52,8 +52,6 @@ class MainDispatcherRule(
     }
 
     override fun starting(description: Description) {
-        viewModelStore = ViewModelStore()
-        trackedCount = 0
         Dispatchers.setMain(dispatcher)
     }
 

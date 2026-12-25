@@ -3,6 +3,7 @@ package app.kurozora
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.detail.character.CharacterDetailViewModel
 import app.kurozora.ui.screens.detail.episode.EpisodeDetailViewModel
 import app.kurozora.ui.screens.detail.person.PersonDetailViewModel
@@ -13,9 +14,7 @@ import app.kurozora.ui.screens.detail.studio.StudioDetailViewModel
 import app.kurozora.ui.screens.list.ItemListSource
 import app.kurozora.ui.screens.list.ItemListViewModel
 import app.kurozora.ui.state.KurozoraAppState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -56,14 +55,6 @@ class Phase5SecondaryDetailsTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     @Test
     fun seasonDetailViewModelPaginatesBeyond50EpisodesAndRequeriesOnHideFillers() = runBlocking {
@@ -141,7 +132,7 @@ class Phase5SecondaryDetailsTest {
             }
         }
 
-        val vm = SeasonDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(SeasonDetailViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchSeasonEpisodes(season.id)
 
         // Page 1: 25 episodes
@@ -194,7 +185,7 @@ class Phase5SecondaryDetailsTest {
             }
         }
 
-        val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(EpisodeDetailViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchEpisodeDetails(episode.id)
 
         awaitUntil { vm.state.value.episode != null && vm.state.value.reviews.isNotEmpty() }
@@ -277,7 +268,7 @@ class Phase5SecondaryDetailsTest {
             onRoute("songs/${song.id}/reviews") { _, _ -> MockRouteResponse(200, reviewsJson) }
         }
 
-        val vm = SongDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(SongDetailViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchSongDetails(song.id)
 
         awaitUntil {
@@ -369,7 +360,7 @@ class Phase5SecondaryDetailsTest {
         val fetcher = ItemBatchFetcher(kit)
 
         // Character
-        val charVm = CharacterDetailViewModel(kit, fetcher)
+        val charVm = mainDispatcherRule.track(CharacterDetailViewModel(kit, fetcher))
         charVm.fetchCharacterDetails(character.id)
         awaitUntil {
             val s = charVm.state.value
@@ -379,7 +370,7 @@ class Phase5SecondaryDetailsTest {
         assertEquals(person.id, charVm.state.value.people.first().id)
 
         // Person
-        val personVm = PersonDetailViewModel(kit, fetcher)
+        val personVm = mainDispatcherRule.track(PersonDetailViewModel(kit, fetcher))
         personVm.fetchPersonDetails(person.id)
         awaitUntil {
             val s = personVm.state.value
@@ -389,7 +380,7 @@ class Phase5SecondaryDetailsTest {
         assertEquals(character.id, personVm.state.value.voicedCharacters.first().id)
 
         // Studio
-        val studioVm = StudioDetailViewModel(kit, fetcher)
+        val studioVm = mainDispatcherRule.track(StudioDetailViewModel(kit, fetcher))
         studioVm.fetchStudioDetails(studio.id)
         awaitUntil {
             val s = studioVm.state.value
@@ -399,7 +390,7 @@ class Phase5SecondaryDetailsTest {
         assertEquals(show1.id, studioVm.state.value.producedWorks.first().id)
 
         // Paginated ItemListViewModel for StudioShows (Page 1 -> Page 2)
-        val listVm = ItemListViewModel(kit, fetcher)
+        val listVm = mainDispatcherRule.track(ItemListViewModel(kit, fetcher))
         listVm.loadSource(ItemListSource.StudioShows(studio.id))
         awaitUntil { listVm.state.value.itemIds == listOf(show1.id) && listVm.state.value.hasMore }
 
@@ -515,7 +506,7 @@ class Phase5SecondaryDetailsTest {
         }
 
         // 1. Middle episode hydrates both previousEpisode and upNext and excludes them from suggestions
-        val middleVm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+        val middleVm = mainDispatcherRule.track(EpisodeDetailViewModel(kit, ItemBatchFetcher(kit)))
         middleVm.fetchEpisodeDetails(currEp.id)
         awaitUntil { middleVm.state.value.previousEpisode != null && middleVm.state.value.upNext != null }
         assertEquals(prevEp.id, middleVm.state.value.previousEpisode?.id)
@@ -523,7 +514,7 @@ class Phase5SecondaryDetailsTest {
         assertEquals(listOf(unrelatedSuggestion.id), middleVm.state.value.suggestions.map { it.id })
 
         // 2. Finale with empty nextEpisodes must keep upNext == null (never fall back to unrelated suggestions)
-        val finaleVm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+        val finaleVm = mainDispatcherRule.track(EpisodeDetailViewModel(kit, ItemBatchFetcher(kit)))
         finaleVm.fetchEpisodeDetails(finaleEp.id)
         awaitUntil { finaleVm.state.value.previousEpisode != null && finaleVm.state.value.suggestions.isNotEmpty() }
         assertEquals(prevEp.id, finaleVm.state.value.previousEpisode?.id)
@@ -572,7 +563,7 @@ class Phase5SecondaryDetailsTest {
             }
         }
 
-        val vm = EpisodeDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(EpisodeDetailViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchEpisodeDetails(currEp.id)
         awaitUntil { vm.state.value.previousEpisode != null }
 

@@ -2,6 +2,7 @@ package app.kurozora
 
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.components.episodeGridColumns
 import app.kurozora.ui.components.portraitGridColumns
 import app.kurozora.ui.components.trailerGridColumns
@@ -11,9 +12,7 @@ import app.kurozora.ui.screens.detail.literature.LiteratureDetailState
 import app.kurozora.ui.screens.detail.literature.LiteratureDetailViewModel
 import app.kurozora.ui.screens.detail.show.ShowDetailState
 import app.kurozora.ui.screens.detail.show.ShowDetailViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -40,14 +39,6 @@ class PhaseP2UiCardsAndGridsTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     @Test
     fun episodeGridColumnsScalesAcrossPhoneTabletAndWideScreens() {
@@ -106,7 +97,7 @@ class PhaseP2UiCardsAndGridsTest {
             onRoute("anime/${ratedShow.id}") { _, _ -> MockRouteResponse(200, showJson) }
         }
 
-        val vm = ShowDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(ShowDetailViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchShowDetails(ratedShow.id)
 
         awaitUntil { vm.state.value is ShowDetailState.Success }
@@ -149,7 +140,7 @@ class PhaseP2UiCardsAndGridsTest {
             onRoute("manga/${ratedLit.id}") { _, _ -> MockRouteResponse(200, litJson) }
         }
 
-        val vm = LiteratureDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(LiteratureDetailViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchLiteratureDetails(ratedLit.id)
 
         awaitUntil { vm.state.value is LiteratureDetailState.Success }
@@ -186,7 +177,7 @@ class PhaseP2UiCardsAndGridsTest {
             onRoute("games/${ratedGame.id}") { _, _ -> MockRouteResponse(200, gameJson) }
         }
 
-        val vm = GameDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(GameDetailViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchGameDetails(ratedGame.id)
 
         awaitUntil { vm.state.value is GameDetailState.Success }

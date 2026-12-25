@@ -3,14 +3,13 @@ package app.kurozora
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.core.network.StaticConnectivityObserver
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.explore.ExploreState
 import app.kurozora.ui.screens.list.ItemListSource
 import app.kurozora.ui.screens.list.ItemListViewModel
 import app.kurozora.ui.screens.trailers.TrailersViewModel
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -53,14 +52,6 @@ class PhaseX1TopBarRefreshExploreRepliesTest {
     private fun javaRoot(): File = File(srcMainRoot(), "java")
 
     private fun resRoot(): File = File(srcMainRoot(), "res")
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     private fun testShow(id: String, title: String): Show = Show(
         id = id,
@@ -149,7 +140,7 @@ class PhaseX1TopBarRefreshExploreRepliesTest {
         }
 
         // 1. ItemListViewModel PTR keeps itemIds & hydrated items intact while isRefreshing == true
-        val itemListVm = ItemListViewModel(kit, ItemBatchFetcher(kit))
+        val itemListVm = mainDispatcherRule.track(ItemListViewModel(kit, ItemBatchFetcher(kit)))
         itemListVm.loadSource(ItemListSource.UpcomingAnime)
         awaitUntil { itemListVm.state.value.itemIds.size == 2 && itemListVm.state.value.items.size == 2 }
         assertFalse(itemListVm.state.value.isRefreshing)
@@ -163,7 +154,7 @@ class PhaseX1TopBarRefreshExploreRepliesTest {
         assertEquals(2, itemListVm.state.value.itemIds.size)
 
         // 2. TrailersViewModel PTR keeps trailers & selectedTrailer intact while isRefreshing == true
-        val trailersVm = TrailersViewModel(kit, ItemBatchFetcher(kit), StaticConnectivityObserver())
+        val trailersVm = mainDispatcherRule.track(TrailersViewModel(kit, ItemBatchFetcher(kit), StaticConnectivityObserver()))
         trailersVm.loadInitial()
         awaitUntil { trailersVm.state.value.trailersPage.items.size == 2 && trailersVm.state.value.selectedTrailer != null }
         assertFalse(trailersVm.state.value.isRefreshing)

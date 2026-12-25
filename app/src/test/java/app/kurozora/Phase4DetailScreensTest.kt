@@ -7,6 +7,7 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.settings.InMemoryKeyValueStore
 import app.kurozora.core.settings.SettingsManager
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.detail.game.GameDetailState
 import app.kurozora.ui.screens.detail.game.GameDetailViewModel
 import app.kurozora.ui.screens.detail.literature.LiteratureDetailState
@@ -21,7 +22,6 @@ import app.kurozora.ui.screens.list.ItemListViewModel
 import app.kurozora.ui.state.KurozoraAppState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -68,14 +68,6 @@ class Phase4DetailScreensTest {
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
-
     @Test
     fun showAndGameDetailPreferJapaneseCastWhenAvailable() = runBlocking {
         val seedKit = KurozoraKit.mock { latencyMs = 0L; jitterMs = 0L; requireAuthForMeEndpoints = false }
@@ -111,8 +103,8 @@ class Phase4DetailScreensTest {
             }
         }
         val fetcher = ItemBatchFetcher(kit)
-        val showVm = ShowDetailViewModel(kit, fetcher)
-        val gameVm = GameDetailViewModel(kit, fetcher)
+        val showVm = mainDispatcherRule.track(ShowDetailViewModel(kit, fetcher))
+        val gameVm = mainDispatcherRule.track(GameDetailViewModel(kit, fetcher))
 
         showVm.fetchShowDetails(show.id)
         gameVm.fetchGameDetails(game.id)
@@ -162,8 +154,8 @@ class Phase4DetailScreensTest {
             }
         }
         val fetcher = ItemBatchFetcher(kit)
-        val showVm = ShowDetailViewModel(kit, fetcher)
-        val gameVm = GameDetailViewModel(kit, fetcher)
+        val showVm = mainDispatcherRule.track(ShowDetailViewModel(kit, fetcher))
+        val gameVm = mainDispatcherRule.track(GameDetailViewModel(kit, fetcher))
 
         showVm.fetchShowDetails(show.id)
         gameVm.fetchGameDetails(game.id)
@@ -217,8 +209,8 @@ class Phase4DetailScreensTest {
             }
         }
         val fetcher = ItemBatchFetcher(kit)
-        val showVm = ShowDetailViewModel(kit, fetcher)
-        val gameVm = GameDetailViewModel(kit, fetcher)
+        val showVm = mainDispatcherRule.track(ShowDetailViewModel(kit, fetcher))
+        val gameVm = mainDispatcherRule.track(GameDetailViewModel(kit, fetcher))
 
         showVm.fetchShowDetails(show.id)
         gameVm.fetchGameDetails(game.id)
@@ -261,8 +253,8 @@ class Phase4DetailScreensTest {
             }
         }
         val fetcher = ItemBatchFetcher(kit)
-        val showVm = ShowDetailViewModel(kit, fetcher)
-        val gameVm = GameDetailViewModel(kit, fetcher)
+        val showVm = mainDispatcherRule.track(ShowDetailViewModel(kit, fetcher))
+        val gameVm = mainDispatcherRule.track(GameDetailViewModel(kit, fetcher))
 
         showVm.fetchShowDetails(show.id)
         gameVm.fetchGameDetails(game.id)
@@ -314,7 +306,7 @@ class Phase4DetailScreensTest {
             onRoute("anime/${show1.id}/related-games") { _, _ -> MockRouteResponse(200, relGameJson) }
         }
 
-        val vm = ShowDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(ShowDetailViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchShowDetails(show1.id)
 
         awaitUntil {
@@ -367,7 +359,7 @@ class Phase4DetailScreensTest {
         }
         val fetcher = ItemBatchFetcher(kit)
 
-        val litVm = LiteratureDetailViewModel(kit, fetcher)
+        val litVm = mainDispatcherRule.track(LiteratureDetailViewModel(kit, fetcher))
         litVm.fetchLiteratureDetails(lit1.id)
         awaitUntil {
             val s = litVm.state.value as? LiteratureDetailState.Success
@@ -382,7 +374,7 @@ class Phase4DetailScreensTest {
         assertTrue(litDetail.moreByStudioLiteratures.isNotEmpty())
         assertNotNull(litDetail.parentalGuide)
 
-        val gameVm = GameDetailViewModel(kit, fetcher)
+        val gameVm = mainDispatcherRule.track(GameDetailViewModel(kit, fetcher))
         gameVm.fetchGameDetails(game1.id)
         awaitUntil {
             val s = gameVm.state.value as? GameDetailState.Success
@@ -453,7 +445,7 @@ class Phase4DetailScreensTest {
 
         val fetcher = ItemBatchFetcher(kit)
         listOf("seasons", "cast", "reviews", "related-shows", "more-by-studio").forEach { kind ->
-            val vm = ItemListViewModel(kit, fetcher)
+            val vm = mainDispatcherRule.track(ItemListViewModel(kit, fetcher))
             vm.loadSource(ItemListSource.ShowSubList(show1.id, kind))
             awaitUntil { !vm.state.value.isLoading && vm.state.value.itemIds.isNotEmpty() }
             val page1Ids = vm.state.value.itemIds
@@ -538,7 +530,7 @@ class Phase4DetailScreensTest {
         val showId = kit.mockState!!.shows.first().id
         val accountManager = AccountManager(SettingsManager(InMemoryKeyValueStore()))
         val actionHandler = UserActionHandler(kit, OfflineActionQueue(accountManager))
-        val vm = ShowDetailViewModel(kit, ItemBatchFetcher(kit), actionHandler)
+        val vm = mainDispatcherRule.track(ShowDetailViewModel(kit, ItemBatchFetcher(kit), actionHandler))
         vm.fetchShowDetails(showId)
         awaitUntil { vm.state.value is ShowDetailState.Success }
 
@@ -618,7 +610,7 @@ class Phase4DetailScreensTest {
             }
         }
 
-        val vm = LiteratureDetailViewModel(kit, ItemBatchFetcher(kit))
+        val vm = mainDispatcherRule.track(LiteratureDetailViewModel(kit, ItemBatchFetcher(kit)))
         vm.fetchLiteratureDetails(lit1.id)
         awaitUntil {
             val s = vm.state.value as? LiteratureDetailState.Success
@@ -661,7 +653,7 @@ class Phase4DetailScreensTest {
             }
         }
 
-        val vm = ParentsGuideViewModel(kit)
+        val vm = mainDispatcherRule.track(ParentsGuideViewModel(kit))
         // Load without initialTitle/initialTvRating to verify automatic entity metadata hydration
         vm.load(kind = KKLibrary.Kind.SHOWS, entityId = show1.id)
         awaitUntil { vm.state.value is ParentsGuideUiState.Success }

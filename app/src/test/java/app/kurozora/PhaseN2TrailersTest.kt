@@ -158,7 +158,7 @@ class PhaseN2TrailersTest {
             initialStatus = ConnectivityStatus.Online,
             initialMetered = true
         )
-        val vm = TrailersViewModel(kit, ItemBatchFetcher(kit), connectivity)
+        val vm = mainDispatcherRule.track(TrailersViewModel(kit, ItemBatchFetcher(kit), connectivity))
         assertTrue(vm.isMetered.value)
 
         vm.loadInitial(
@@ -267,7 +267,7 @@ class PhaseN2TrailersTest {
             }
         }
 
-        val vm = TrailersViewModel(kit, ItemBatchFetcher(kit), StaticConnectivityObserver())
+        val vm = mainDispatcherRule.track(TrailersViewModel(kit, ItemBatchFetcher(kit), StaticConnectivityObserver()))
         vm.loadInitial()
 
         // Wait for Page 1 + Show hydration

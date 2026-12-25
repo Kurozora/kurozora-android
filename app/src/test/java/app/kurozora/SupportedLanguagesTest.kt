@@ -2,6 +2,7 @@ package app.kurozora
 
 import app.kurozora.core.items.ItemBatchFetcher
 import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
 import app.kurozora.ui.screens.detail.game.GameDetailState
 import app.kurozora.ui.screens.detail.game.GameDetailViewModel
 import app.kurozora.ui.screens.detail.groupAndSortSupportedLanguages
@@ -11,7 +12,6 @@ import app.kurozora.ui.screens.detail.show.ShowDetailState
 import app.kurozora.ui.screens.detail.show.ShowDetailViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kurozorakit.core.KurozoraKit
@@ -32,14 +32,6 @@ class SupportedLanguagesTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, condition: () -> Boolean) {
-        withTimeout(timeoutMs) {
-            while (!condition()) {
-                delay(15L)
-            }
-        }
-    }
 
     // -------------------------------------------------------------------------
     // 1. Pure Grouping & Sorting Logic
@@ -150,7 +142,7 @@ class SupportedLanguagesTest {
         }
         val fetcher = ItemBatchFetcher(kit)
 
-        val showVm = ShowDetailViewModel(kit, fetcher)
+        val showVm = mainDispatcherRule.track(ShowDetailViewModel(kit, fetcher))
         showVm.fetchShowDetails(showId)
         awaitUntil {
             val s = showVm.state.value as? ShowDetailState.Success
@@ -161,7 +153,7 @@ class SupportedLanguagesTest {
         assertTrue(showDetail.languagesLoaded)
         assertFalse(showDetail.isLoadingLanguages)
 
-        val litVm = LiteratureDetailViewModel(kit, fetcher)
+        val litVm = mainDispatcherRule.track(LiteratureDetailViewModel(kit, fetcher))
         litVm.fetchLiteratureDetails(litId)
         awaitUntil {
             val s = litVm.state.value as? LiteratureDetailState.Success
@@ -172,7 +164,7 @@ class SupportedLanguagesTest {
         assertEquals(LanguageSupportType.text, litDetail.supportedLanguages.first().type)
         assertTrue(litDetail.languagesLoaded)
 
-        val gameVm = GameDetailViewModel(kit, fetcher)
+        val gameVm = mainDispatcherRule.track(GameDetailViewModel(kit, fetcher))
         gameVm.fetchGameDetails(gameId)
         awaitUntil {
             val s = gameVm.state.value as? GameDetailState.Success
@@ -225,7 +217,7 @@ class SupportedLanguagesTest {
         val fetcher = ItemBatchFetcher(kit)
 
         // Show: initial 404 swallowed -> screen succeeds -> loadSupportedLanguages() retries and succeeds
-        val showVm = ShowDetailViewModel(kit, fetcher)
+        val showVm = mainDispatcherRule.track(ShowDetailViewModel(kit, fetcher))
         showVm.fetchShowDetails(showId)
         awaitUntil {
             val s = showVm.state.value as? ShowDetailState.Success
@@ -249,7 +241,7 @@ class SupportedLanguagesTest {
         assertEquals(2, showCalls.get())
 
         // Literature: initial 404 swallowed -> loadSupportedLanguages() retries and succeeds
-        val litVm = LiteratureDetailViewModel(kit, fetcher)
+        val litVm = mainDispatcherRule.track(LiteratureDetailViewModel(kit, fetcher))
         litVm.fetchLiteratureDetails(litId)
         awaitUntil {
             val s = litVm.state.value as? LiteratureDetailState.Success
@@ -265,7 +257,7 @@ class SupportedLanguagesTest {
         assertEquals(2, litCalls.get())
 
         // Game: initial 404 swallowed -> loadSupportedLanguages() retries and succeeds
-        val gameVm = GameDetailViewModel(kit, fetcher)
+        val gameVm = mainDispatcherRule.track(GameDetailViewModel(kit, fetcher))
         gameVm.fetchGameDetails(gameId)
         awaitUntil {
             val s = gameVm.state.value as? GameDetailState.Success
