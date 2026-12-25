@@ -2310,6 +2310,8 @@
     <string name="feed_draft_save">Taslağı kaydet</string>
     <string name="feed_draft_restored">Kaydettiğin taslak açıldı.</string>
     <string name="feed_draft_clear">Temizle</string>
+    <string name="feed_task_done">Tamamlandı</string>
+    <string name="feed_task_open">Tamamlanmadı</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d karakter kaldı</item>
         <item quantity="other">%1$d karakter kaldı</item>

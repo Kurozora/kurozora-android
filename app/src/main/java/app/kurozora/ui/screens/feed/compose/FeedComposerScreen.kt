@@ -101,6 +101,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.kurozora.core.util.displayContent
+import app.kurozora.core.util.isolateLtr
+import app.kurozora.ui.components.rememberKurozoraHaptics
 import app.kurozora.core.feed.markdown.FeedMarkdownPlainText
 import app.kurozora.core.util.parseHexColor
 import app.kurozora.core.util.usableImageUrl
@@ -269,11 +271,12 @@ private fun FeedComposerScreen(
     var lastTab by rememberSaveable { mutableStateOf(ExpressionTab.Emoji) }
     var awaitingKeyboard by remember { mutableStateOf(false) }
     var isSearching by remember { mutableStateOf(false) }
-    val panelActions = remember(viewModel) {
+    val haptics = rememberKurozoraHaptics()
+    val panelActions = remember(viewModel, haptics) {
         ExpressionPanelActions(
-            onEmoji = viewModel::insertEmoji,
-            onGlyph = viewModel::insertGlyph,
-            onRecent = viewModel::insertRecent,
+            onEmoji = { haptics.tap(); viewModel.insertEmoji(it) },
+            onGlyph = { haptics.tap(); viewModel.insertGlyph(it) },
+            onRecent = { haptics.tap(); viewModel.insertRecent(it) },
             onTabChange = { tab ->
                 lastTab = tab
                 viewModel.showExpressionPanel(tab)
@@ -338,7 +341,10 @@ private fun FeedComposerScreen(
     Column(modifier = modifier.semantics { paneTitle = title }) {
         FeedComposerTopBar(
             state = state,
-            onPost = viewModel::post,
+            onPost = {
+                if (state.canPost) haptics.confirm()
+                viewModel.post()
+            },
             onClose = onClose,
             onPreviewChange = viewModel::setPreviewing,
         )
@@ -449,7 +455,7 @@ private fun FeedComposerScreen(
                 activeIndex = state.mentionActiveIndex,
                 isSearching = state.isSearchingMentions,
                 error = state.mentionError,
-                onPick = viewModel::pickMention,
+                onPick = { haptics.tap(); viewModel.pickMention(it) },
             )
         }
         HorizontalDivider(color = colors.borderPrimary)
@@ -462,7 +468,7 @@ private fun FeedComposerScreen(
             onToggleFormatBar = viewModel::toggleFormatBar,
             onToggleExpressions = toggleExpressions,
             onPickImages = pickImages,
-            onTogglePoll = viewModel::togglePoll,
+            onTogglePoll = { haptics.tap(); viewModel.togglePoll() },
             onToggleNSFW = viewModel::toggleNSFW,
             onToggleSpoiler = viewModel::toggleSpoiler,
         )
@@ -731,7 +737,7 @@ private fun AuthorLine(displayName: String?, handle: String) {
             modifier = Modifier.weight(1f, fill = false),
         )
         if (handle.isNotEmpty()) {
-            Text(text = "@$handle", color = colors.textSecondary, fontSize = 13.sp, maxLines = 1)
+            Text(text = isolateLtr("@$handle"), color = colors.textSecondary, fontSize = 13.sp, maxLines = 1)
         }
     }
 }

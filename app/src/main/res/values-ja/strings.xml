@@ -2286,6 +2286,8 @@
     <string name="feed_draft_save">下書きを保存</string>
     <string name="feed_draft_restored">保存した下書きを開きました。</string>
     <string name="feed_draft_clear">クリア</string>
+    <string name="feed_task_done">完了</string>
+    <string name="feed_task_open">未完了</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="other">残り %1$d 文字</item>
     </plurals>

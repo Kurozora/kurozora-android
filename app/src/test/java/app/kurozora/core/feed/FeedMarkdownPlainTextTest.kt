@@ -1,5 +1,6 @@
 package app.kurozora.core.feed
 
+import app.kurozora.core.feed.markdown.FeedMarkdownParser
 import app.kurozora.core.feed.markdown.FeedMarkdownPlainText
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -28,5 +29,12 @@ class FeedMarkdownPlainTextTest {
             FeedMarkdownPlainText.of("Top picks:\n1. Frieren\n2. Bocchi\n\n- [x] done\n\nafter"),
         )
         assertEquals("Name · Score\nFrieren · 10", FeedMarkdownPlainText.of("| Name | Score |\n| --- | --- |\n| Frieren | 10 |"))
+    }
+
+    @Test
+    fun whatTalkBackHearsNeverIncludesAHiddenSpoiler() {
+        val tokens = FeedMarkdownParser.parseInline("the ending ||she leaves|| hurts")
+        assertEquals("the ending [Spoiler] hurts", FeedMarkdownPlainText.ofInline(tokens, "[Spoiler]"))
+        assertEquals("a [Spoiler]", FeedMarkdownPlainText.of("a ||b||", spoilerMask = "[Spoiler]"))
     }
 }

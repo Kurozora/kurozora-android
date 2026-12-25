@@ -2311,6 +2311,8 @@
     <string name="feed_draft_save">Entwurf speichern</string>
     <string name="feed_draft_restored">Dein gespeicherter Entwurf wurde geöffnet.</string>
     <string name="feed_draft_clear">Leeren</string>
+    <string name="feed_task_done">Erledigt</string>
+    <string name="feed_task_open">Offen</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">Noch %1$d Zeichen</item>
         <item quantity="other">Noch %1$d Zeichen</item>

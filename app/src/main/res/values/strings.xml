@@ -2311,6 +2311,8 @@
     <string name="feed_draft_save">Save draft</string>
     <string name="feed_draft_restored">Opened your saved draft.</string>
     <string name="feed_draft_clear">Clear</string>
+    <string name="feed_task_done">Done</string>
+    <string name="feed_task_open">Not done</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d character left</item>
         <item quantity="other">%1$d characters left</item>

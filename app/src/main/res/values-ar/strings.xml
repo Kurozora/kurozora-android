@@ -2390,6 +2390,8 @@
     <string name="feed_draft_save">حفظ المسودة</string>
     <string name="feed_draft_restored">تم فتح مسودتك المحفوظة.</string>
     <string name="feed_draft_clear">مسح</string>
+    <string name="feed_task_done">مكتمل</string>
+    <string name="feed_task_open">غير مكتمل</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="zero">الأحرف المتبقية: %1$d</item>
         <item quantity="one">الأحرف المتبقية: %1$d</item>

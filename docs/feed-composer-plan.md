@@ -277,7 +277,7 @@ Her faz kendi içinde derlenir ve test edilir. Fazlar ayrı commit'ler olacak.
 - `FeedMessageCard` Faz 1 parser'ını kullanacak, böylece sitede yazılmış zengin mesajlar Android'de ham görünmeyecek.
 - Spoiler'a dokununca açılıyor, sticker ve emoji satır içi görsel (`InlineTextContent`), GIF galerisi, tablo, yapılacaklar listesi.
 
-**Faz 10: Cila**
+**Faz 10: Cila** ✅ *(2026-12-25: Erişilebilirlik taraması: ikon düğmelerinin hepsinde açıklama var (süs ikonları hariç). **Spoiler sızıntısı kapatıldı:** gizli metin saydam çizildiği için TalkBack okuyordu; gizliyken "[Spoiler]" okunuyor ve "Dokunarak göster" eylemi var (tablo hücreleri dahil). Yapılacaklar maddesi durumunu söylüyor. Haptic: emoji/sticker/öneri seçimi ve anket düğmesi hafif, Paylaş onay titreşimi. RTL: composer ve önerilerdeki `@kullanıcı` `isolateLtr` ile. Temalar: composer yalnızca tema token'ları kullanıyor (fotoğraf üstündeki koyu düğme zemini hariç). `proguard-rules.pro` zaten tüm `@Serializable` sınıfları tutuyor, değişiklik gerekmedi. **Denenmeyenler:** tablet düzeni (cihaz yok) ve release/R8 derlemesi (API anahtarı gerekiyor).)*
 - Erişilebilirlik: tüm ikon düğmelerine `contentDescription`, panel için TalkBack sırası.
 - RTL (`isolateLtr`), haptic geri bildirim, 7 dilde metinler.
 - Tablet dialog'u, karanlık/OLED temalar.

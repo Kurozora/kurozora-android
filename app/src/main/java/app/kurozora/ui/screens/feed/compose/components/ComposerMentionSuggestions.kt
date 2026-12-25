@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.feed.mentions.MentionCandidate
 import app.kurozora.core.feed.mentions.MentionType
+import app.kurozora.core.util.isolateLtr
 import app.kurozora.ui.R
 import app.kurozora.ui.theme.LocalKurozoraColors
 import coil3.compose.AsyncImage
@@ -131,7 +132,7 @@ private fun MentionRow(candidate: MentionCandidate, isActive: Boolean, onClick: 
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = if (candidate.type == MentionType.User) "@${candidate.slug}" else stringResource(typeLabel(candidate.type)),
+                text = if (candidate.type == MentionType.User) isolateLtr("@${candidate.slug}") else stringResource(typeLabel(candidate.type)),
                 color = colors.textSecondary,
                 fontSize = 13.sp,
                 maxLines = 1,

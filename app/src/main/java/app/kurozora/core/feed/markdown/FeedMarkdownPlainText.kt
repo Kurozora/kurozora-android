@@ -8,14 +8,14 @@ object FeedMarkdownPlainText {
 
     const val SPOILER_MASK = "▒▒▒"
 
-    fun of(text: String): String {
+    fun of(text: String, spoilerMask: String = SPOILER_MASK): String {
         val out = StringBuilder()
         FeedMarkdownParser.parseBlocks(text).forEach { token ->
             when (token) {
-                is FeedInline -> out.appendInline(token)
+                is FeedInline -> out.appendInline(token, spoilerMask)
                 is FeedBlock -> {
                     if (out.isNotEmpty() && !out.endsWith("\n")) out.append('\n')
-                    out.appendBlock(token)
+                    out.appendBlock(token, spoilerMask)
                     out.append('\n')
                 }
             }
@@ -25,7 +25,11 @@ object FeedMarkdownPlainText {
 
     private val extraBreaks = Regex("\n{3,}")
 
-    private fun StringBuilder.appendBlock(block: FeedBlock) {
+    /** Inline tokens as text, with each spoiler as [spoilerMask], such as for what TalkBack reads. */
+    fun ofInline(tokens: List<FeedInline>, spoilerMask: String = SPOILER_MASK): String =
+        buildString { tokens.forEach { appendInline(it, spoilerMask) } }
+
+    private fun StringBuilder.appendBlock(block: FeedBlock, mask: String) {
         when (block) {
             is FeedBlock.CodeBlock -> append(block.content.trimEnd())
             is FeedBlock.ListBlock -> block.items.forEachIndexed { index, item ->
@@ -38,28 +42,28 @@ object FeedMarkdownPlainText {
                         else -> "• "
                     }
                 )
-                item.content.forEach { appendInline(it) }
+                item.content.forEach { appendInline(it, mask) }
             }
             is FeedBlock.Table -> (listOf(block.header) + block.rows).forEachIndexed { index, row ->
                 if (index > 0) append('\n')
                 row.forEachIndexed { column, cell ->
                     if (column > 0) append(" · ")
-                    cell.forEach { appendInline(it) }
+                    cell.forEach { appendInline(it, mask) }
                 }
             }
             is FeedBlock.Gallery -> Unit
         }
     }
 
-    private fun StringBuilder.appendInline(token: FeedInline) {
+    private fun StringBuilder.appendInline(token: FeedInline, mask: String) {
         when (token) {
             is FeedInline.Text -> append(token.content)
             is FeedInline.Styled ->
-                if (token.style == FeedInlineStyle.Spoiler) append(SPOILER_MASK) else token.children.forEach { appendInline(it) }
-            is FeedInline.Code -> token.children.forEach { appendInline(it) }
+                if (token.style == FeedInlineStyle.Spoiler) append(mask) else token.children.forEach { appendInline(it, mask) }
+            is FeedInline.Code -> token.children.forEach { appendInline(it, mask) }
             is FeedInline.Emoji -> append(":${token.name}:")
             is FeedInline.CandidateMention -> append(token.content)
-            is FeedInline.Link -> token.label.forEach { appendInline(it) }
+            is FeedInline.Link -> token.label.forEach { appendInline(it, mask) }
             is FeedInline.Url -> append(token.url.removePrefix(token.scheme))
             is FeedInline.Mention -> append("@${token.username}")
             is FeedInline.Hashtag -> append("#${token.tag}")

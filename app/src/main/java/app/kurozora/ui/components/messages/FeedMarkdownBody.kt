@@ -52,6 +52,12 @@ import app.kurozora.core.feed.markdown.FeedBlock
 import app.kurozora.core.feed.markdown.FeedInline
 import app.kurozora.core.feed.markdown.FeedInlineStyle
 import app.kurozora.core.feed.markdown.FeedMarkdownParser
+import app.kurozora.core.feed.markdown.FeedMarkdownPlainText
+import app.kurozora.ui.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import app.kurozora.core.feed.markdown.FeedTableAlignment
 import app.kurozora.core.stickers.KuroChanStickerCatalog
 import app.kurozora.ui.screens.feed.compose.components.editorSpanStyle
@@ -160,15 +166,33 @@ private fun InlineParagraph(tokens: List<FeedInline>, style: BodyStyle) {
         stickers.clear()
         buildAnnotatedString { appendInline(tokens, colors, style.revealSpoilers, stickers, style.links) }
     }
-    val hasSpoiler = remember(tokens) { tokens.any { it.containsSpoiler() } }
     Text(
         text = text,
         color = colors.textPrimary,
         fontSize = style.fontSize,
         lineHeight = style.lineHeight,
         inlineContent = stickerContent(stickers),
-        modifier = if (hasSpoiler) Modifier.clickable(onClick = style.onToggleSpoilers) else Modifier,
+        modifier = Modifier.spoilerToggle(tokens, style),
     )
+}
+
+/**
+ * Taps on text with a spoiler show or hide it. While hidden, TalkBack hears "[Spoiler]" in its
+ * place: the hidden words are only drawn transparent, so a screen reader would read them aloud.
+ */
+@Composable
+private fun Modifier.spoilerToggle(tokens: List<FeedInline>, style: BodyStyle): Modifier {
+    val hasSpoiler = remember(tokens) { tokens.any { it.containsSpoiler() } }
+    if (!hasSpoiler) return this
+    val mask = "[" + stringResource(R.string.feed_spoiler) + "]"
+    val label = stringResource(if (style.revealSpoilers) R.string.feed_hide else R.string.feed_tap_to_reveal)
+    val toggle = clickable(onClickLabel = label, onClick = style.onToggleSpoilers)
+    if (style.revealSpoilers) return toggle
+    val spoken = remember(tokens, mask) { FeedMarkdownPlainText.ofInline(tokens, mask) }
+    return toggle.clearAndSetSemantics {
+        contentDescription = spoken
+        onClick(label) { style.onToggleSpoilers(); true }
+    }
 }
 
 @Composable
@@ -180,7 +204,7 @@ private fun ListBody(block: FeedBlock.ListBlock, style: BodyStyle) {
                 when {
                     item.checked != null -> Icon(
                         imageVector = if (item.checked) Icons.Filled.CheckBox else Icons.Filled.CheckBoxOutlineBlank,
-                        contentDescription = null,
+                        contentDescription = stringResource(if (item.checked) R.string.feed_task_done else R.string.feed_task_open),
                         tint = if (item.checked) colors.tint else colors.textSecondary,
                         modifier = Modifier.size(20.dp).padding(top = 2.dp),
                     )
@@ -241,6 +265,7 @@ private fun TableBody(block: FeedBlock.Table, style: BodyStyle) {
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxSize()
+                            .spoilerToggle(cell, style)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                     )
                 }

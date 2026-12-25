@@ -2314,6 +2314,8 @@
     <string name="feed_draft_save">Enregistrer le brouillon</string>
     <string name="feed_draft_restored">Ton brouillon enregistré a été ouvert.</string>
     <string name="feed_draft_clear">Effacer</string>
+    <string name="feed_task_done">Fait</string>
+    <string name="feed_task_open">À faire</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">%1$d caractère restant</item>
         <item quantity="other">%1$d caractères restants</item>

@@ -2314,6 +2314,8 @@
     <string name="feed_draft_save">Guardar borrador</string>
     <string name="feed_draft_restored">Se abrió tu borrador guardado.</string>
     <string name="feed_draft_clear">Borrar</string>
+    <string name="feed_task_done">Hecho</string>
+    <string name="feed_task_open">Sin hacer</string>
     <plurals name="feed_composer_characters_left">
         <item quantity="one">Queda %1$d carácter</item>
         <item quantity="other">Quedan %1$d caracteres</item>
