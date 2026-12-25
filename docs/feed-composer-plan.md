@@ -273,7 +273,7 @@ Her faz kendi içinde derlenir ve test edilir. Fazlar ayrı commit'ler olacak.
 - Otomatik kayıt (400 ms gecikmeyle), çıkış diyaloğu, taslaklar sheet'i (heron).
 - Hesap değişince taslak sızmaması.
 
-**Faz 9: Feed'de gösterim (Karar K6)**
+**Faz 9: Feed'de gösterim (Karar K6)** ✅ *(2026-12-25: Önizlemenin çizicisi `ui/components/messages/FeedMarkdownBody` olarak paylaşıldı; feed kartı (`FeedRichMessageContent`) ve composer önizlemesi aynı çiziciyi kullanıyor. Biçim, dokununca açılan spoiler, satır içi Kuro-chan sticker, listeler, tablolar, kod. Linkler (yalnızca http/https) ve `@kullanıcı` tıklanabilir; kullanıcı `DeepLinkBus.emitUserHandle` ile çözücüden geçip id ile açılıyor (yalnızca rakamdan oluşan ad aramaya gidiyor). Katalog etiketleri renkli metin: API hangi öğeye işaret ettiğini vermiyor. Sunucudaki özel emojiler `:ad:` olarak kalıyor (API `glyphs` haritası vermiyor). Alıntı ve yanıt özetleri `FeedMarkdownPlainText` ile işaretsiz. Link önizleme kartları, GIF/resim ekleri ve çeviri aynen duruyor. Web 125 mesajda biçim yok; bugünkü düz metin mesajlar aynı görünüyor.)*
 - `FeedMessageCard` Faz 1 parser'ını kullanacak, böylece sitede yazılmış zengin mesajlar Android'de ham görünmeyecek.
 - Spoiler'a dokununca açılıyor, sticker ve emoji satır içi görsel (`InlineTextContent`), GIF galerisi, tablo, yapılacaklar listesi.
 

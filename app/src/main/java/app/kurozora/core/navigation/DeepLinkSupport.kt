@@ -32,6 +32,8 @@ sealed interface DeepLinkRequest {
  * Process-scoped Koin singleton bus connecting Activity `Intent` delivery (`onCreate` / `onNewIntent`)
  * with Compose navigation state inside `MainScreen`.
  */
+private const val WEB_PROFILE_BASE = "https://kurozora.app/profile/"
+
 class DeepLinkBus {
     private val sequence = AtomicLong(0L)
     private val _pending = MutableStateFlow<DeepLinkRequest?>(null)
@@ -44,6 +46,21 @@ class DeepLinkBus {
             url = clean,
             requestId = sequence.incrementAndGet(),
         )
+    }
+
+    /**
+     * Opens the profile of an `@handle` written in a message. The API binds profiles by numeric id,
+     * so the handle goes in as its kurozora.app address, which [DeepLinkResolver] turns into the
+     * user's id. A handle of digits alone would be read as an id, so it opens a user search instead.
+     */
+    fun emitUserHandle(handle: String) {
+        val clean = handle.trim().removePrefix("@")
+        if (clean.isEmpty()) return
+        if (KurozoraDeepLinkParser.isDirectIdentifier(clean)) {
+            emitRoute("/search?q=" + java.net.URLEncoder.encode(clean, Charsets.UTF_8))
+        } else {
+            emitUrl(WEB_PROFILE_BASE + clean)
+        }
     }
 
     fun emitRoute(route: String?) {

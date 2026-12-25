@@ -101,6 +101,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.kurozora.core.util.displayContent
+import app.kurozora.core.feed.markdown.FeedMarkdownPlainText
 import app.kurozora.core.util.parseHexColor
 import app.kurozora.core.util.usableImageUrl
 import app.kurozora.di.kurozoraViewModel
@@ -673,7 +674,7 @@ private fun ReplyContext(target: FeedMessage) {
         ) {
             AuthorLine(author?.username, handle)
             Text(
-                text = target.displayContent(),
+                text = remember(target.id) { FeedMarkdownPlainText.of(target.displayContent()) },
                 color = colors.textPrimary,
                 fontSize = 15.sp,
                 maxLines = 4,
@@ -707,7 +708,7 @@ private fun QuotedMessage(target: FeedMessage, modifier: Modifier = Modifier) {
             AuthorLine(user?.attributes?.username, user?.attributes?.slug.orEmpty())
         }
         Text(
-            text = target.displayContent(),
+            text = remember(target.id) { FeedMarkdownPlainText.of(target.displayContent()) },
             color = colors.textPrimary,
             fontSize = 14.sp,
             maxLines = 4,

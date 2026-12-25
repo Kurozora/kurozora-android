@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.core.util.displayContent
+import app.kurozora.core.feed.markdown.FeedMarkdownPlainText
 import app.kurozora.core.util.formatRelativeOrMediumDate
 import app.kurozora.core.util.isolateLtr
 import app.kurozora.core.util.parseHexColor
@@ -682,7 +683,8 @@ private fun ParentMessageEmbed(
                 )
             }
             Text(
-                text = parent.displayContent().ifBlank { stringResource(R.string.feed_original_post) },
+                text = remember(parent.id, parent.displayContent()) { FeedMarkdownPlainText.of(parent.displayContent()) }
+                    .ifBlank { stringResource(R.string.feed_original_post) },
                 color = colors.textPrimary.copy(alpha = 0.88f),
                 fontSize = 13.sp,
                 lineHeight = 18.sp,

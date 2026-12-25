@@ -59,6 +59,8 @@ import app.kurozora.ui.components.media.MediaLightboxState
 import app.kurozora.ui.components.rememberInlineTranslation
 import app.kurozora.ui.theme.LocalKurozoraColors
 import coil3.compose.AsyncImage
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.kurozora.core.navigation.DeepLinkBus
 import org.koin.core.context.GlobalContext
 
 private val YOUTUBE_ACCENT_RED = Color(0xFFFF0000)
@@ -115,6 +117,17 @@ fun FeedRichMessageContent(
         runCatching { GlobalContext.getOrNull()?.get<FeedLinkPreviewResolver>() }.getOrNull()
     }
     var lightboxMedia by remember { mutableStateOf<LightboxMedia?>(null) }
+    var revealSpoilers by rememberSaveable(bodyText) { mutableStateOf(false) }
+    val deepLinkBus = remember { runCatching { GlobalContext.getOrNull()?.get<DeepLinkBus>() }.getOrNull() }
+    val markdownLinks = remember(onOpenLink, deepLinkBus) {
+        FeedMarkdownLinks(
+            onOpenUrl = onOpenLink,
+            // Profiles open in the app, by the user's id; without the app's router, the web page.
+            onOpenMention = { handle ->
+                if (deepLinkBus != null) deepLinkBus.emitUserHandle(handle) else onOpenLink(FeedMentionWebUrl.of(handle))
+            },
+        )
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -122,47 +135,17 @@ fun FeedRichMessageContent(
     ) {
         if (parsed.displayText.isNotBlank()) {
             val displayedProse = translation.displayedText
-            val displayedLinks = remember(displayedProse, parsed) {
-                if (displayedProse == parsed.displayText) {
-                    parsed.links
-                } else {
-                    parseFeedMessageContent(displayedProse).links
-                }
-            }
-            val annotatedText = remember(displayedProse, displayedLinks, colors.tint) {
-                buildAnnotatedString {
-                    append(displayedProse)
-                    displayedLinks.forEach { span ->
-                        if (span.start in 0..displayedProse.length &&
-                            span.end in span.start..displayedProse.length
-                        ) {
-                            addLink(
-                                clickable = LinkAnnotation.Clickable(
-                                    tag = "feed_url",
-                                    styles = TextLinkStyles(
-                                        style = SpanStyle(
-                                            color = colors.tint,
-                                            textDecoration = TextDecoration.Underline,
-                                        ),
-                                    ),
-                                    linkInteractionListener = { onOpenLink(span.url) },
-                                ),
-                                start = span.start,
-                                end = span.end,
-                            )
-                        }
-                    }
-                }
-            }
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
-                    text = annotatedText,
-                    color = colors.textPrimary,
+                FeedMarkdownBody(
+                    text = displayedProse,
+                    revealSpoilers = revealSpoilers,
+                    onToggleSpoilers = { revealSpoilers = !revealSpoilers },
                     fontSize = 14.sp,
                     lineHeight = 20.sp,
+                    links = markdownLinks,
                 )
                 InlineTranslateActionRow(
                     controller = translation,
