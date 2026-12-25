@@ -60,6 +60,9 @@ import app.kurozora.ui.components.cards.MediaCardViewMode
 import app.kurozora.ui.components.media.MediaLightboxHelpers
 import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.ui.components.media.MediaLightboxState
+import app.kurozora.ui.screens.feed.ComposerMode
+import app.kurozora.ui.screens.feed.compose.FeedComposerRequest
+import kurozorakit.data.models.feed.message.FeedMessage
 import app.kurozora.ui.model.AppIconOption
 import app.kurozora.ui.model.UiCatalogData
 import app.kurozora.ui.navigation.canonicalTransitionKey
@@ -358,6 +361,7 @@ class KurozoraAppState(
 
     fun resetNavigationForSessionChange() {
         sessionEpoch += 1
+        feedComposerRequest = null
         entryStack.clear()
         entryStack.add(NavBackStackEntry(id = tabId("explore"), route = "/"))
         lastNavigationDirection = NavigationDirection.TAB_SWITCH
@@ -587,6 +591,21 @@ class KurozoraAppState(
     var isSearchTipsModalOpen by mutableStateOf(false)
     var activeShareUrl by mutableStateOf<Pair<String, String>?>(null)
     var activeMediaLightbox by mutableStateOf<MediaLightboxState?>(null)
+
+    /** The full-screen feed composer, when open. */
+    var feedComposerRequest by mutableStateOf<FeedComposerRequest?>(null)
+        private set
+    private var nextFeedComposerRequestId = 0L
+
+    /** Opens the full-screen composer; guests are sent to sign in instead. */
+    fun openFeedComposer(mode: ComposerMode, target: FeedMessage? = null) {
+        if (!requireAuth("post")) return
+        feedComposerRequest = FeedComposerRequest(mode = mode, target = target, id = ++nextFeedComposerRequestId)
+    }
+
+    fun closeFeedComposer() {
+        feedComposerRequest = null
+    }
     var activeTimeoutDetailsTarget by mutableStateOf<TimeoutDetailsTarget?>(null)
     var activeIssueTimeoutTarget by mutableStateOf<User?>(null)
     var timeoutBannerEventToken by mutableLongStateOf(0L)

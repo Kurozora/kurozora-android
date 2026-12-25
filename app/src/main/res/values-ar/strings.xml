@@ -2297,6 +2297,30 @@
     <string name="feed_no_replies">لا توجد ردود بعد. كن أول من يرد!</string>
     <string name="feed_reply_placeholder">اكتب ردًا…</string>
     <string name="feed_reply_sign_in">سجّل الدخول للانضمام إلى المحادثة</string>
+    <string name="feed_composer_new_post">منشور جديد</string>
+    <string name="feed_composer_editing">أنت تعدّل منشورك</string>
+    <string name="feed_composer_replying_to">ردًا على ⁨@%1$s⁩</string>
+    <string name="feed_composer_quote_placeholder">أضف تعليقًا…</string>
+    <string name="feed_composer_discard_title">هل تريد تجاهل هذا المنشور؟</string>
+    <string name="feed_composer_discard_message">سيُفقد ما كتبته.</string>
+    <string name="feed_composer_discard_confirm">تجاهل</string>
+    <string name="feed_composer_keep_editing">متابعة التعديل</string>
+    <plurals name="feed_composer_characters_left">
+        <item quantity="zero">الأحرف المتبقية: %1$d</item>
+        <item quantity="one">الأحرف المتبقية: %1$d</item>
+        <item quantity="two">الأحرف المتبقية: %1$d</item>
+        <item quantity="few">الأحرف المتبقية: %1$d</item>
+        <item quantity="many">الأحرف المتبقية: %1$d</item>
+        <item quantity="other">الأحرف المتبقية: %1$d</item>
+    </plurals>
+    <plurals name="feed_composer_characters_over">
+        <item quantity="zero">تجاوز الحد بمقدار %1$d</item>
+        <item quantity="one">تجاوز الحد بمقدار %1$d</item>
+        <item quantity="two">تجاوز الحد بمقدار %1$d</item>
+        <item quantity="few">تجاوز الحد بمقدار %1$d</item>
+        <item quantity="many">تجاوز الحد بمقدار %1$d</item>
+        <item quantity="other">تجاوز الحد بمقدار %1$d</item>
+    </plurals>
     <string name="explore_hero_slide_cd">الشريحة %1$d</string>
     <string name="explore_toggle_autoscroll">تبديل التمرير التلقائي</string>
     <string name="explore_recap_eyebrow">RE:CAP · حصاد العام</string>

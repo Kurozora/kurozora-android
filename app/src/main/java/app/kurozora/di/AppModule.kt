@@ -89,6 +89,8 @@ import app.kurozora.ui.screens.detail.studio.StudioDetailViewModel
 import app.kurozora.ui.screens.explore.ExploreViewModel
 import app.kurozora.ui.screens.favorite.FavoriteViewModel
 import app.kurozora.ui.screens.feed.FeedViewModel
+import app.kurozora.ui.screens.feed.compose.FeedComposerEvents
+import app.kurozora.ui.screens.feed.compose.FeedComposerViewModel
 import app.kurozora.ui.screens.kotodama.KotodamaArchiveViewModel
 import app.kurozora.ui.screens.kotodama.KotodamaGameViewModel
 import app.kurozora.ui.screens.kotodama.KotodamaGuestTokenStore
@@ -336,6 +338,7 @@ val appModule = module {
     single { DeepLinkBus() }
     single { DeepLinkResolver(get()) }
     single { FeedLinkPreviewResolver(get()) }
+    single { FeedComposerEvents() }
     single<SongPreviewHttpClient> { HttpUrlConnectionSongPreviewClient() }
     single { SongPreviewResolver(get()) }
     single { SongLinkResolver.shared }
@@ -457,7 +460,8 @@ val appModule = module {
             offlineSyncCoordinator = get(),
         )
     }
-    viewModel { FeedViewModel(get(), get(), strings = get()) }
+    viewModel { FeedViewModel(get(), get(), strings = get(), composerEvents = get()) }
+    viewModel { FeedComposerViewModel(get(), get(), get(), strings = get()) }
     viewModel { NotificationViewModel(get(), get()) }
     viewModel {
         SettingsViewModel(

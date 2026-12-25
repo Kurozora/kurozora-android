@@ -1,0 +1,520 @@
+package app.kurozora.ui.screens.feed.compose
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import app.kurozora.core.util.displayContent
+import app.kurozora.core.util.parseHexColor
+import app.kurozora.core.util.usableImageUrl
+import app.kurozora.di.kurozoraViewModel
+import app.kurozora.ui.R
+import app.kurozora.ui.components.KurozoraCircularPortrait
+import app.kurozora.ui.screens.feed.ComposerMode
+import app.kurozora.ui.state.KurozoraAppState
+import app.kurozora.ui.theme.KurozoraDimens
+import app.kurozora.ui.theme.LocalKurozoraColors
+import kurozorakit.data.models.feed.message.FeedMessage
+import kurozorakit.data.models.user.User
+import kurozorakit.shared.KurozoraError
+
+/** Width from which the composer opens as a centered card instead of filling the screen. */
+private const val WIDE_LAYOUT_MIN_WIDTH_DP = 840
+
+/**
+ * Shows the full-screen composer for [request]. It opens in a window of its own, so it also
+ * covers the replies thread, which is a dialog too.
+ */
+@Composable
+fun FeedComposerHost(
+    appState: KurozoraAppState,
+    request: FeedComposerRequest,
+    viewModel: FeedComposerViewModel = kurozoraViewModel(),
+) {
+    val state by viewModel.state.collectAsState()
+    var confirmDiscard by rememberSaveable(request.id) { mutableStateOf(false) }
+
+    LaunchedEffect(request.id) { viewModel.open(request) }
+
+    val close: () -> Unit = {
+        appState.closeFeedComposer()
+        viewModel.reset()
+    }
+    LaunchedEffect(state.isFinished) {
+        if (state.isFinished) close()
+    }
+    LaunchedEffect(state.timedOutErrorToken) {
+        if (state.timedOutErrorToken != 0L) {
+            viewModel.consumeTimedOutError()
+            appState.handleAccountTimedOutError(KurozoraError.ApiError(code = "40023", message = ""))
+        }
+    }
+
+    // Wait until the view model has taken this request, so an old draft never flashes.
+    if (state.request?.id != request.id) return
+
+    val requestClose: () -> Unit = {
+        when {
+            state.isPosting -> Unit
+            state.hasChanges -> confirmDiscard = true
+            else -> close()
+        }
+    }
+    val isWide = LocalConfiguration.current.screenWidthDp >= WIDE_LAYOUT_MIN_WIDTH_DP
+
+    Dialog(
+        onDismissRequest = requestClose,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnClickOutside = false,
+        ),
+    ) {
+        val colors = LocalKurozoraColors.current
+        if (isWide) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colors.modalScrim)
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime))
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                FeedComposerScreen(
+                    state = state,
+                    currentUser = appState.currentUser,
+                    onTextChange = viewModel::updateText,
+                    onToggleNSFW = viewModel::toggleNSFW,
+                    onToggleSpoiler = viewModel::toggleSpoiler,
+                    onPost = viewModel::post,
+                    onClose = requestClose,
+                    modifier = Modifier
+                        .widthIn(max = 600.dp)
+                        .heightIn(max = 720.dp)
+                        .background(colors.bgPrimary, RoundedCornerShape(16.dp)),
+                )
+            }
+        } else {
+            FeedComposerScreen(
+                state = state,
+                currentUser = appState.currentUser,
+                onTextChange = viewModel::updateText,
+                onToggleNSFW = viewModel::toggleNSFW,
+                onToggleSpoiler = viewModel::toggleSpoiler,
+                onPost = viewModel::post,
+                onClose = requestClose,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colors.bgPrimary)
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime)),
+            )
+        }
+
+        if (confirmDiscard) {
+            FeedComposerDiscardDialog(
+                onDiscard = {
+                    confirmDiscard = false
+                    close()
+                },
+                onKeepEditing = { confirmDiscard = false },
+            )
+        }
+    }
+}
+
+@Composable
+fun FeedComposerScreen(
+    state: FeedComposerUiState,
+    currentUser: User?,
+    onTextChange: (String) -> Unit,
+    onToggleNSFW: () -> Unit,
+    onToggleSpoiler: () -> Unit,
+    onPost: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalKurozoraColors.current
+    val title = stringResource(
+        when (state.mode) {
+            ComposerMode.NEW_MESSAGE -> R.string.feed_composer_new_post
+            ComposerMode.REPLY -> R.string.action_reply
+            ComposerMode.QUOTE -> R.string.action_quote
+            ComposerMode.EDIT -> R.string.feed_composer_editing
+        }
+    )
+
+    Column(modifier = modifier.semantics { paneTitle = title }) {
+        FeedComposerTopBar(state = state, onPost = onPost, onClose = onClose)
+        HorizontalDivider(color = colors.borderPrimary)
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val target = state.target
+            when {
+                state.mode == ComposerMode.REPLY && target != null -> ReplyContext(target)
+                state.mode == ComposerMode.EDIT -> Text(
+                    text = stringResource(R.string.feed_composer_editing),
+                    color = colors.textSecondary,
+                    fontSize = 13.sp,
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AuthorAvatar(currentUser, size = 40)
+                ComposerTextField(
+                    requestId = state.request?.id ?: 0L,
+                    text = state.text,
+                    placeholder = stringResource(
+                        when (state.mode) {
+                            ComposerMode.REPLY -> R.string.feed_reply_placeholder
+                            ComposerMode.QUOTE -> R.string.feed_composer_quote_placeholder
+                            else -> R.string.feed_compose_placeholder
+                        }
+                    ),
+                    onTextChange = onTextChange,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (state.mode == ComposerMode.QUOTE && target != null) {
+                QuotedMessage(target, modifier = Modifier.padding(start = 52.dp))
+            }
+
+            state.errorMessage?.let { error ->
+                Text(text = error, color = colors.dangerRed, fontSize = 13.sp)
+            }
+        }
+
+        HorizontalDivider(color = colors.borderPrimary)
+        FeedComposerBottomBar(state = state, onToggleNSFW = onToggleNSFW, onToggleSpoiler = onToggleSpoiler)
+    }
+}
+
+@Composable
+private fun FeedComposerTopBar(
+    state: FeedComposerUiState,
+    onPost: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClose, enabled = !state.isPosting) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close), tint = colors.textPrimary)
+        }
+        Spacer(Modifier.weight(1f))
+        Button(
+            onClick = onPost,
+            enabled = state.canPost,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.tint,
+                contentColor = colors.btnTintedText,
+                disabledContainerColor = colors.tint.copy(alpha = 0.4f),
+                disabledContentColor = colors.btnTintedText.copy(alpha = 0.7f),
+            ),
+            modifier = Modifier.padding(end = 8.dp),
+        ) {
+            if (state.isPosting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = colors.btnTintedText,
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text = stringResource(
+                    when (state.mode) {
+                        ComposerMode.NEW_MESSAGE -> R.string.action_post
+                        ComposerMode.REPLY -> R.string.action_reply
+                        ComposerMode.QUOTE -> R.string.action_quote
+                        ComposerMode.EDIT -> R.string.action_save
+                    }
+                ),
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComposerTextField(
+    requestId: Long,
+    text: String,
+    placeholder: String,
+    onTextChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalKurozoraColors.current
+    val focusRequester = remember { FocusRequester() }
+    // Starts with the caret at the end, so editing continues where the post ends.
+    var value by remember(requestId) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    if (value.text != text) value = value.copy(text = text)
+
+    LaunchedEffect(requestId) { focusRequester.requestFocus() }
+
+    BasicTextField(
+        value = value,
+        onValueChange = {
+            value = it
+            if (it.text != text) onTextChange(it.text)
+        },
+        textStyle = TextStyle(color = colors.textPrimary, fontSize = 17.sp, lineHeight = 24.sp),
+        cursorBrush = SolidColor(colors.tint),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = modifier
+            .heightIn(min = 120.dp)
+            .padding(top = 8.dp)
+            .focusRequester(focusRequester),
+        decorationBox = { inner ->
+            Box {
+                if (value.text.isEmpty()) {
+                    Text(text = placeholder, color = colors.textSecondary, fontSize = 17.sp, lineHeight = 24.sp)
+                }
+                inner()
+            }
+        },
+    )
+}
+
+@Composable
+private fun FeedComposerBottomBar(
+    state: FeedComposerUiState,
+    onToggleNSFW: () -> Unit,
+    onToggleSpoiler: () -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ComposerFlagChip(stringResource(R.string.feed_nsfw), state.isNSFW, colors.dangerRed, onToggleNSFW)
+        ComposerFlagChip(stringResource(R.string.feed_spoiler), state.isSpoiler, colors.tint, onToggleSpoiler)
+        Spacer(Modifier.weight(1f))
+        FeedComposerCounter(count = state.charCount, limit = state.charLimit)
+    }
+}
+
+@Composable
+private fun ComposerFlagChip(
+    label: String,
+    checked: Boolean,
+    activeColor: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    val shape = RoundedCornerShape(50)
+    Text(
+        text = label,
+        color = if (checked) colors.btnTintedText else colors.textSecondary,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .heightIn(min = 32.dp)
+            .background(if (checked) activeColor else colors.bgSecondary, shape)
+            .border(1.dp, if (checked) activeColor else colors.borderPrimary, shape)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = { onClick() })
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+    )
+}
+
+/** The message being replied to, joined to the composer's avatar by a line, as in a thread. */
+@Composable
+private fun ReplyContext(target: FeedMessage) {
+    val colors = LocalKurozoraColors.current
+    val author = target.relationships.users.data.firstOrNull()?.attributes
+    val handle = author?.slug?.takeIf { it.isNotBlank() }.orEmpty()
+    Row(
+        modifier = Modifier.height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            AuthorAvatar(target.relationships.users.data.firstOrNull(), size = 40)
+            Box(
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .width(2.dp)
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(colors.secondarySeparator),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            AuthorLine(author?.username, handle)
+            Text(
+                text = target.displayContent(),
+                color = colors.textPrimary,
+                fontSize = 15.sp,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (handle.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.feed_composer_replying_to, handle),
+                    color = colors.textSecondary,
+                    fontSize = 13.sp,
+                )
+            }
+        }
+    }
+}
+
+/** The message being quoted, shown under the text as it will appear in the post. */
+@Composable
+private fun QuotedMessage(target: FeedMessage, modifier: Modifier = Modifier) {
+    val colors = LocalKurozoraColors.current
+    val user = target.relationships.users.data.firstOrNull()
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.borderPrimary, RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AuthorAvatar(user, size = 20)
+            AuthorLine(user?.attributes?.username, user?.attributes?.slug.orEmpty())
+        }
+        Text(
+            text = target.displayContent(),
+            color = colors.textPrimary,
+            fontSize = 14.sp,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun AuthorLine(displayName: String?, handle: String) {
+    val colors = LocalKurozoraColors.current
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = displayName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.member_fallback_name),
+            color = colors.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (handle.isNotEmpty()) {
+            Text(text = "@$handle", color = colors.textSecondary, fontSize = 13.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun AuthorAvatar(user: User?, size: Int) {
+    val colors = LocalKurozoraColors.current
+    val attributes = user?.attributes
+    KurozoraCircularPortrait(
+        name = attributes?.username.orEmpty(),
+        imageUrl = attributes?.profile.usableImageUrl(),
+        primaryColor = parseHexColor(attributes?.profile?.backgroundColor, colors.tint),
+        size = size.dp,
+    )
+}
+
+@Composable
+private fun FeedComposerDiscardDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+    val colors = LocalKurozoraColors.current
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        containerColor = colors.bgSecondary,
+        title = { Text(stringResource(R.string.feed_composer_discard_title), color = colors.textPrimary) },
+        text = { Text(stringResource(R.string.feed_composer_discard_message), color = colors.textSecondary) },
+        confirmButton = {
+            TextButton(onClick = onDiscard) {
+                Text(stringResource(R.string.feed_composer_discard_confirm), color = colors.dangerRed)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeepEditing) {
+                Text(stringResource(R.string.feed_composer_keep_editing), color = colors.textPrimary)
+            }
+        },
+        shape = KurozoraDimens.ShapeMd,
+    )
+}

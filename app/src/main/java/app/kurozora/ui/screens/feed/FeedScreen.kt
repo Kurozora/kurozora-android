@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
@@ -58,6 +59,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.kurozora.di.kurozoraViewModel
+import app.kurozora.core.config.FeatureFlags
+import app.kurozora.ui.screens.feed.compose.FeedComposerFab
+import app.kurozora.ui.screens.feed.compose.rememberFeedComposerFabState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import app.kurozora.ui.R
 import app.kurozora.ui.components.ErrorState
 import app.kurozora.ui.components.InfiniteListScrollHandler
@@ -109,6 +114,7 @@ fun FeedScreen(
     val remainingChars = maxChars - state.composer.content.length
     var pendingBlockTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var isBlockingUser by remember { mutableStateOf(false) }
+    val fabState = rememberFeedComposerFabState()
 
     LaunchedEffect(Unit) {
         if (state.explorePaged.items.isEmpty()) {
@@ -148,7 +154,9 @@ fun FeedScreen(
     KurozoraPullToRefreshBox(
         isRefreshing = state.isRefreshing,
         onRefresh = { viewModel.refreshActiveFeed() },
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (FeatureFlags.feedComposerV2) Modifier.nestedScroll(fabState.connection) else Modifier),
     ) {
         LazyColumn(
             state = listState,
@@ -253,8 +261,8 @@ fun FeedScreen(
             HorizontalDivider(color = colors.borderPrimary)
         }
 
-        // Inline Composer (when authenticated)
-        if (appState.isAuthenticated) {
+        // Inline Composer (when authenticated); the full-screen composer replaces it behind a flag
+        if (appState.isAuthenticated && !FeatureFlags.feedComposerV2) {
             item(key = "feed_composer", contentType = "feed_composer") {
                 Column(
                     modifier = Modifier
@@ -544,14 +552,14 @@ fun FeedScreen(
                             else appState.requireAuth("re-share posts")
                         },
                         onQuoteClick = {
-                            if (appState.isAuthenticated) viewModel.openComposer(ComposerMode.QUOTE, msg)
+                            if (appState.isAuthenticated) openFeedComposer(appState, viewModel, ComposerMode.QUOTE, msg)
                             else appState.requireAuth("quote posts")
                         },
                         onReplyClick = {
                             viewModel.openRepliesSheet(msg)
                         },
                         onEditClick = if (isOwn) {
-                            { viewModel.openComposer(ComposerMode.EDIT, msg) }
+                            { openFeedComposer(appState, viewModel, ComposerMode.EDIT, msg) }
                         } else null,
                         onPinClick = if (isOwn) {
                             { viewModel.togglePin(msg.id) }
@@ -596,6 +604,16 @@ fun FeedScreen(
             )
             Spacer(modifier = Modifier.height(80.dp))
         }
+        }
+
+        if (FeatureFlags.feedComposerV2) {
+            FeedComposerFab(
+                state = fabState,
+                onClick = { appState.openFeedComposer(ComposerMode.NEW_MESSAGE) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp),
+            )
         }
     }
 
@@ -872,15 +890,13 @@ private fun FeedRepliesThreadModal(
                             else appState.requireAuth("re-share posts")
                         },
                         onQuoteClick = {
-                            viewModel.closeRepliesSheet()
-                            if (appState.isAuthenticated) viewModel.openComposer(ComposerMode.QUOTE, parent)
+                            if (appState.isAuthenticated) openFeedComposer(appState, viewModel, ComposerMode.QUOTE, parent, fromThread = true)
                             else appState.requireAuth("quote posts")
                         },
                         onReplyClick = {},
                         onEditClick = if (isOwnParent) {
                             {
-                                viewModel.closeRepliesSheet()
-                                viewModel.openComposer(ComposerMode.EDIT, parent)
+                                openFeedComposer(appState, viewModel, ComposerMode.EDIT, parent, fromThread = true)
                             }
                         } else null,
                         onPinClick = if (isOwnParent) {
@@ -967,15 +983,13 @@ private fun FeedRepliesThreadModal(
                                     else appState.requireAuth("re-share replies")
                                 },
                                 onQuoteClick = {
-                                    viewModel.closeRepliesSheet()
-                                    if (appState.isAuthenticated) viewModel.openComposer(ComposerMode.QUOTE, reply)
+                                    if (appState.isAuthenticated) openFeedComposer(appState, viewModel, ComposerMode.QUOTE, reply, fromThread = true)
                                     else appState.requireAuth("quote replies")
                                 },
                                 onReplyClick = { viewModel.openRepliesSheet(reply) },
                                 onEditClick = if (isOwnReply) {
                                     {
-                                        viewModel.closeRepliesSheet()
-                                        viewModel.openComposer(ComposerMode.EDIT, reply)
+                                        openFeedComposer(appState, viewModel, ComposerMode.EDIT, reply, fromThread = true)
                                     }
                                 } else null,
                                 onDeleteClick = if (isOwnReply || appState.isModerator) {
@@ -1014,9 +1028,11 @@ private fun FeedRepliesThreadModal(
                 }
             }
 
-            // Inline Reply Composer Bar
+            // Inline Reply Composer Bar; behind the flag it opens the full-screen composer instead
             HorizontalDivider(color = colors.borderPrimary)
-            if (appState.isAuthenticated) {
+            if (appState.isAuthenticated && FeatureFlags.feedComposerV2) {
+                FeedComposerReplyPrompt(onClick = { appState.openFeedComposer(ComposerMode.REPLY, parent) })
+            } else if (appState.isAuthenticated) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1123,5 +1139,47 @@ private fun FeedRepliesThreadModal(
                 }
             }
         }
+    }
+}
+
+/** Opens the full-screen composer behind its flag, and the inline one otherwise. */
+private fun openFeedComposer(
+    appState: KurozoraAppState,
+    viewModel: FeedViewModel,
+    mode: ComposerMode,
+    target: FeedMessage,
+    fromThread: Boolean = false,
+) {
+    if (FeatureFlags.feedComposerV2) {
+        appState.openFeedComposer(mode, target)
+    } else {
+        if (fromThread) viewModel.closeRepliesSheet()
+        viewModel.openComposer(mode, target)
+    }
+}
+
+/** The thread's reply bar when replies are written in the full-screen composer. */
+@Composable
+private fun FeedComposerReplyPrompt(onClick: () -> Unit) {
+    val colors = LocalKurozoraColors.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.bgSecondary)
+            .padding(14.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.feed_reply_placeholder),
+            color = colors.textSecondary,
+            fontSize = 13.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(KurozoraDimens.ShapeMd)
+                .background(colors.bgPrimary)
+                .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+        )
     }
 }

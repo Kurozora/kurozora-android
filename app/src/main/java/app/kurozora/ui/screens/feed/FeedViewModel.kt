@@ -14,6 +14,8 @@ import app.kurozora.core.util.withImmutablePin
 import app.kurozora.core.util.withImmutableReplyDelta
 import app.kurozora.core.util.withImmutableReshare
 import app.kurozora.ui.components.ErrorMessageProvider
+import app.kurozora.ui.screens.feed.compose.FeedComposerEvents
+import app.kurozora.ui.screens.feed.compose.FeedComposerResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,9 +41,69 @@ class FeedViewModel(
     private val kurozoraKit: KurozoraKit,
     private val accountManager: AccountManager? = null,
     private val strings: AppStrings = AppStrings.ResourceIds,
+    composerEvents: FeedComposerEvents? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(FeedState())
     val state: StateFlow<FeedState> = _state.asStateFlow()
+
+    init {
+        composerEvents?.let { events ->
+            viewModelScope.launch { events.results.collect(::onComposerResult) }
+        }
+    }
+
+    /** Applies what the full-screen composer posted or edited to the lists shown here. */
+    fun onComposerResult(result: FeedComposerResult) {
+        when (result) {
+            is FeedComposerResult.Posted -> applyPosted(
+                created = result.created,
+                isReply = result.mode == ComposerMode.REPLY && result.target != null,
+                isReShare = result.mode == ComposerMode.QUOTE && result.target != null,
+                target = result.target,
+            )
+            is FeedComposerResult.Edited -> applyEdited(result.messageId, result.content, result.isNSFW, result.isSpoiler)
+        }
+    }
+
+    private fun applyEdited(messageId: String, content: String, isNSFW: Boolean, isSpoiler: Boolean) {
+        updateMessageAcrossLists(messageId) { msg -> msg.withImmutableEdit(content, isNSFW, isSpoiler) }
+        _state.update { it.copy(actionBanner = "Post updated.", actionError = null) }
+    }
+
+    private fun applyPosted(created: List<FeedMessage>, isReply: Boolean, isReShare: Boolean, target: FeedMessage?) {
+        if (isReply && target != null) {
+            updateMessageAcrossLists(target.id) { it.withImmutableReplyDelta(+1) }
+            if (_state.value.activeThreadMessage?.id == target.id && created.isNotEmpty()) {
+                _state.update { s -> s.copy(repliesPaged = prependMessages(s.repliesPaged, created)) }
+            }
+        } else {
+            if (isReShare && target != null) {
+                updateMessageAcrossLists(target.id) {
+                    it.withImmutableReshare(true, it.attributes.metrics.reShareCount + 1)
+                }
+            }
+            if (created.isNotEmpty()) {
+                _state.update { s ->
+                    s.copy(
+                        explorePaged = prependMessages(s.explorePaged, created),
+                        homePaged = if (s.homePaged.items.isNotEmpty()) {
+                            prependMessages(s.homePaged, created)
+                        } else s.homePaged,
+                    )
+                }
+            }
+        }
+        _state.update {
+            it.copy(
+                actionBanner = when {
+                    isReply -> "Reply posted."
+                    isReShare -> "Quote posted."
+                    else -> "Post published."
+                },
+                actionError = null,
+            )
+        }
+    }
 
     private fun hasSession(): Boolean =
         kurozoraKit.mockState != null || !accountManager?.activeAccount?.value?.token.isNullOrBlank()
@@ -322,16 +384,8 @@ class FeedViewModel(
                         val updatedContent = res.data.data.content?.takeIf { it.isNotBlank() } ?: text
                         val updatedNsfw = res.data.data.isNSFW ?: comp.isNSFW
                         val updatedSpoiler = res.data.data.isSpoiler ?: comp.isSpoiler
-                        updateMessageAcrossLists(target.id) { msg ->
-                            msg.withImmutableEdit(updatedContent, updatedNsfw, updatedSpoiler)
-                        }
-                        _state.update {
-                            it.copy(
-                                composer = ComposerState(),
-                                actionBanner = "Post updated.",
-                                actionError = null,
-                            )
-                        }
+                        _state.update { it.copy(composer = ComposerState()) }
+                        applyEdited(target.id, updatedContent, updatedNsfw, updatedSpoiler)
                     }
                     is Result.Error -> {
                         val timedOut = res.error.isAccountTimedOut
@@ -363,43 +417,8 @@ class FeedViewModel(
 
             when (val res = kurozoraKit.feed().postFeedMessage(request)) {
                 is Result.Success -> {
-                    val created = res.data.data
-                    if (isReply && target != null) {
-                        updateMessageAcrossLists(target.id) { it.withImmutableReplyDelta(+1) }
-                        if (_state.value.activeThreadMessage?.id == target.id && created.isNotEmpty()) {
-                            _state.update { s ->
-                                val merged = prependMessages(s.repliesPaged, created)
-                                s.copy(repliesPaged = merged)
-                            }
-                        }
-                    } else {
-                        if (isReShare && target != null) {
-                            updateMessageAcrossLists(target.id) {
-                                it.withImmutableReshare(true, it.attributes.metrics.reShareCount + 1)
-                            }
-                        }
-                        if (created.isNotEmpty()) {
-                            _state.update { s ->
-                                s.copy(
-                                    explorePaged = prependMessages(s.explorePaged, created),
-                                    homePaged = if (s.homePaged.items.isNotEmpty()) {
-                                        prependMessages(s.homePaged, created)
-                                    } else s.homePaged,
-                                )
-                            }
-                        }
-                    }
-                    _state.update {
-                        it.copy(
-                            composer = ComposerState(),
-                            actionBanner = when {
-                                isReply -> "Reply posted."
-                                isReShare -> "Quote posted."
-                                else -> "Post published."
-                            },
-                            actionError = null,
-                        )
-                    }
+                    _state.update { it.copy(composer = ComposerState()) }
+                    applyPosted(res.data.data, isReply, isReShare, target)
                 }
                 is Result.Error -> {
                     val timedOut = res.error.isAccountTimedOut

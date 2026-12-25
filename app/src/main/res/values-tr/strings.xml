@@ -2217,6 +2217,22 @@
     <string name="feed_no_replies">Henüz yanıt yok. İlk yanıtı sen yaz!</string>
     <string name="feed_reply_placeholder">Yanıt yaz…</string>
     <string name="feed_reply_sign_in">Sohbete katılmak için giriş yap</string>
+    <string name="feed_composer_new_post">Yeni gönderi</string>
+    <string name="feed_composer_editing">Gönderini düzenliyorsun</string>
+    <string name="feed_composer_replying_to">Yanıtlanan: @%1$s</string>
+    <string name="feed_composer_quote_placeholder">Yorum ekle…</string>
+    <string name="feed_composer_discard_title">Gönderiden vazgeçilsin mi?</string>
+    <string name="feed_composer_discard_message">Yazdıkların kaybolacak.</string>
+    <string name="feed_composer_discard_confirm">Vazgeç</string>
+    <string name="feed_composer_keep_editing">Düzenlemeye devam et</string>
+    <plurals name="feed_composer_characters_left">
+        <item quantity="one">%1$d karakter kaldı</item>
+        <item quantity="other">%1$d karakter kaldı</item>
+    </plurals>
+    <plurals name="feed_composer_characters_over">
+        <item quantity="one">Sınır %1$d karakter aşıldı</item>
+        <item quantity="other">Sınır %1$d karakter aşıldı</item>
+    </plurals>
     <string name="explore_hero_slide_cd">Öne çıkan %1$d</string>
     <string name="explore_toggle_autoscroll">Otomatik Kaydırmayı Aç/Kapat</string>
     <string name="explore_recap_eyebrow">RE:CAP · YILIN ÖZETİ</string>

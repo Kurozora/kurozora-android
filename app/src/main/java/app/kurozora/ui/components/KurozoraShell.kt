@@ -138,6 +138,7 @@ import app.kurozora.core.util.parseHexColor
 import app.kurozora.core.util.usableImageUrl
 import app.kurozora.ui.R
 import app.kurozora.ui.components.media.KurozoraMediaLightbox
+import app.kurozora.ui.screens.feed.compose.FeedComposerHost
 import app.kurozora.ui.model.UiCatalogData
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
@@ -599,6 +600,11 @@ fun KurozoraAdaptiveShell(
                     appState.activeShareUrl = null
                 }
             )
+        }
+
+        // Full-screen feed composer (its own window, so it also covers dialogs such as the replies thread)
+        appState.feedComposerRequest?.let { request ->
+            FeedComposerHost(appState = appState, request = request)
         }
 
         // Fullscreen Tachiyomi-style Image Lightbox

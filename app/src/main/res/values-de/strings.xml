@@ -2218,6 +2218,22 @@
     <string name="feed_no_replies">Noch keine Antworten. Antworte als Erstes!</string>
     <string name="feed_reply_placeholder">Antwort schreiben…</string>
     <string name="feed_reply_sign_in">Melde dich an, um mitzureden</string>
+    <string name="feed_composer_new_post">Neuer Beitrag</string>
+    <string name="feed_composer_editing">Du bearbeitest deinen Beitrag</string>
+    <string name="feed_composer_replying_to">Antwort an @%1$s</string>
+    <string name="feed_composer_quote_placeholder">Kommentar hinzufügen…</string>
+    <string name="feed_composer_discard_title">Diesen Beitrag verwerfen?</string>
+    <string name="feed_composer_discard_message">Dein Text geht verloren.</string>
+    <string name="feed_composer_discard_confirm">Verwerfen</string>
+    <string name="feed_composer_keep_editing">Weiter bearbeiten</string>
+    <plurals name="feed_composer_characters_left">
+        <item quantity="one">Noch %1$d Zeichen</item>
+        <item quantity="other">Noch %1$d Zeichen</item>
+    </plurals>
+    <plurals name="feed_composer_characters_over">
+        <item quantity="one">%1$d Zeichen über dem Limit</item>
+        <item quantity="other">%1$d Zeichen über dem Limit</item>
+    </plurals>
     <string name="explore_hero_slide_cd">Slide %1$d</string>
     <string name="explore_toggle_autoscroll">Automatisches Scrollen umschalten</string>
     <string name="explore_recap_eyebrow">RE:CAP · JAHRESRÜCKBLICK</string>

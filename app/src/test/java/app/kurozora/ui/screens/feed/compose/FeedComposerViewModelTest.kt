@@ -1,0 +1,198 @@
+package app.kurozora.ui.screens.feed.compose
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import app.kurozora.core.settings.AccountManager
+import app.kurozora.core.settings.InMemoryKeyValueStore
+import app.kurozora.core.settings.SettingsManager
+import app.kurozora.test.MainDispatcherRule
+import app.kurozora.test.awaitUntil
+import app.kurozora.ui.screens.feed.ComposerMode
+import app.kurozora.ui.screens.feed.FeedViewModel
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kurozorakit.api.Platform
+import kurozorakit.core.KurozoraKit
+import kurozorakit.data.models.feed.message.FeedMessage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class FeedComposerViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private fun mockKit() = KurozoraKit.mock {
+        latencyMs = 0L
+        jitterMs = 0L
+    }
+
+    private fun composer(
+        kit: KurozoraKit,
+        events: FeedComposerEvents = FeedComposerEvents(),
+        accountManager: AccountManager? = null,
+        limit: Int = 280,
+    ) = mainDispatcherRule.track(FeedComposerViewModel(kit, events, accountManager, charLimit = { limit }))
+
+    /** A feed with its first page loaded, wired to [events] like the app does. */
+    private suspend fun loadedFeed(kit: KurozoraKit, events: FeedComposerEvents): FeedViewModel {
+        val feed = mainDispatcherRule.track(FeedViewModel(kit, composerEvents = events))
+        feed.loadExploreFeed()
+        awaitUntil { feed.state.value.explorePaged.items.isNotEmpty() && !feed.state.value.explorePaged.isLoading }
+        return feed
+    }
+
+    @Test
+    fun countsTheWebWayAndBlocksEmptyOrOverLimitPosts() {
+        val vm = composer(mockKit(), limit = 5)
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        assertFalse(vm.state.value.canPost)
+
+        vm.updateText("**hi**")
+        assertEquals(2, vm.state.value.charCount)
+        assertEquals(3, vm.state.value.remaining)
+        assertTrue(vm.state.value.canPost)
+
+        vm.updateText("abcdef")
+        assertTrue(vm.state.value.isOverLimit)
+        assertFalse(vm.state.value.canPost)
+        vm.post()
+        assertFalse(vm.state.value.isPosting)
+
+        vm.updateText("   ")
+        assertFalse(vm.state.value.canPost)
+    }
+
+    @Test
+    fun reopeningTheSameRequestKeepsTheTextAndANewOneStartsFresh() {
+        val vm = composer(mockKit())
+        val request = FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 7)
+        vm.open(request)
+        vm.updateText("half written")
+        assertTrue(vm.state.value.hasChanges)
+
+        vm.open(request)
+        assertEquals("half written", vm.state.value.text)
+
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 8))
+        assertEquals("", vm.state.value.text)
+
+        vm.reset()
+        assertNull(vm.state.value.request)
+    }
+
+    @Test
+    fun newPostReachesTheFeedThroughEvents() = runBlocking {
+        val kit = mockKit()
+        val events = FeedComposerEvents()
+        val results = mutableListOf<FeedComposerResult>()
+        val collector = launch(Dispatchers.Unconfined) { events.results.collect { results += it } }
+        val feed = loadedFeed(kit, events)
+
+        val vm = composer(kit, events)
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.updateText("Hello from the full-screen composer")
+        vm.toggleSpoiler()
+        vm.post()
+
+        awaitUntil { vm.state.value.isFinished }
+        val posted = results.single() as FeedComposerResult.Posted
+        assertEquals(ComposerMode.NEW_MESSAGE, posted.mode)
+        assertNull(posted.target)
+
+        awaitUntil { feed.state.value.explorePaged.items.any { it.attributes.content == "Hello from the full-screen composer" } }
+        val created = feed.state.value.explorePaged.items.first { it.attributes.content == "Hello from the full-screen composer" }
+        assertTrue(created.attributes.isSpoiler)
+        assertEquals("Post published.", feed.state.value.actionBanner)
+        collector.cancel()
+    }
+
+    @Test
+    fun editStartsFromThePostAndUpdatesItInPlace() = runBlocking {
+        val kit = mockKit()
+        val events = FeedComposerEvents()
+        val feed = loadedFeed(kit, events)
+        val target: FeedMessage = feed.state.value.explorePaged.items.first()
+
+        val vm = composer(kit, events)
+        vm.open(FeedComposerRequest(ComposerMode.EDIT, target, id = 1))
+        assertEquals(target.attributes.content, vm.state.value.text)
+        assertFalse(vm.state.value.hasChanges)
+
+        vm.updateText("Edited in the new composer")
+        vm.post()
+        awaitUntil { feed.state.value.explorePaged.items.first { it.id == target.id }.attributes.content == "Edited in the new composer" }
+        assertTrue(vm.state.value.isFinished)
+        assertEquals("Post updated.", feed.state.value.actionBanner)
+    }
+
+    @Test
+    fun replyCountsOnTheParent() = runBlocking {
+        val kit = mockKit()
+        val events = FeedComposerEvents()
+        val feed = loadedFeed(kit, events)
+        val parent = feed.state.value.explorePaged.items.first()
+        val before = parent.attributes.metrics.replyCount
+
+        val vm = composer(kit, events)
+        vm.open(FeedComposerRequest(ComposerMode.REPLY, parent, id = 1))
+        vm.updateText("A reply")
+        vm.post()
+
+        awaitUntil { feed.state.value.explorePaged.items.first { it.id == parent.id }.attributes.metrics.replyCount == before + 1 }
+        assertEquals("Reply posted.", feed.state.value.actionBanner)
+    }
+
+    @Test
+    fun guestsAreStoppedBeforeAnyRequest() = runBlocking {
+        val attempts = AtomicInteger(0)
+        val liveKit = KurozoraKit.Builder()
+            .apiEndpoint("http://127.0.0.1:1")
+            .apiKey("test-key")
+            .platform(object : Platform {
+                override val platform = "Android"
+                override val platformVersion = "14"
+                override val deviceVendor = "Test"
+                override val deviceModel = "UnitTest"
+            })
+            .isOnline {
+                attempts.incrementAndGet()
+                false
+            }
+            .consoleLogging(false)
+            .maxRetries(0)
+            .build()
+        val guest = AccountManager(SettingsManager(InMemoryKeyValueStore()))
+
+        val vm = composer(liveKit, accountManager = guest)
+        vm.open(FeedComposerRequest(ComposerMode.NEW_MESSAGE, id = 1))
+        vm.updateText("Should not be sent")
+        vm.post()
+        delay(50L)
+
+        assertNotNull(vm.state.value.errorMessage)
+        assertFalse(vm.state.value.isPosting)
+        assertFalse(vm.state.value.isFinished)
+        assertEquals(0, attempts.get())
+    }
+
+    @Test
+    fun fabFoldsWhileScrollingDownAndUnfoldsOnTheWayUp() {
+        val fab = FeedComposerFabState()
+        assertTrue(fab.expanded)
+        fab.connection.onPreScroll(Offset(0f, -40f), NestedScrollSource.UserInput)
+        assertFalse(fab.expanded)
+        fab.connection.onPreScroll(Offset(0f, 4f), NestedScrollSource.UserInput)
+        assertFalse(fab.expanded)
+        fab.connection.onPreScroll(Offset(0f, 40f), NestedScrollSource.UserInput)
+        assertTrue(fab.expanded)
+    }
+}

@@ -2193,6 +2193,20 @@
     <string name="feed_no_replies">まだ返信はありません。最初に返信しましょう！</string>
     <string name="feed_reply_placeholder">返信を入力…</string>
     <string name="feed_reply_sign_in">サインインして会話に参加</string>
+    <string name="feed_composer_new_post">新しい投稿</string>
+    <string name="feed_composer_editing">投稿を編集中</string>
+    <string name="feed_composer_replying_to">@%1$s さんへの返信</string>
+    <string name="feed_composer_quote_placeholder">コメントを追加…</string>
+    <string name="feed_composer_discard_title">この投稿を破棄しますか？</string>
+    <string name="feed_composer_discard_message">入力した内容は失われます。</string>
+    <string name="feed_composer_discard_confirm">破棄</string>
+    <string name="feed_composer_keep_editing">編集を続ける</string>
+    <plurals name="feed_composer_characters_left">
+        <item quantity="other">残り %1$d 文字</item>
+    </plurals>
+    <plurals name="feed_composer_characters_over">
+        <item quantity="other">上限を %1$d 文字超えています</item>
+    </plurals>
     <string name="explore_hero_slide_cd">ヒーロースライド %1$d</string>
     <string name="explore_toggle_autoscroll">自動スクロールの切り替え</string>
     <string name="explore_recap_eyebrow">RE:CAP · 年間まとめ</string>
