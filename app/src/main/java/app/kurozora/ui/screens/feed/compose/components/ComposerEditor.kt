@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -84,6 +85,8 @@ internal fun ComposerTextField(
     actions: ComposerEditorActions,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester = remember { FocusRequester() },
+    autoFocus: Boolean = true,
+    onFocusChange: (Boolean) -> Unit = {},
     onImages: ((List<ComposerMedia>) -> Unit)? = null,
 ) {
     val colors = LocalKurozoraColors.current
@@ -155,7 +158,9 @@ internal fun ComposerTextField(
         }
     }
 
-    LaunchedEffect(requestId) { focusRequester.requestFocus() }
+    LaunchedEffect(requestId) {
+        if (autoFocus) focusRequester.requestFocus()
+    }
 
     BasicTextField(
         state = state,
@@ -169,6 +174,7 @@ internal fun ComposerTextField(
             .padding(top = 8.dp)
             .contentReceiver(receiver)
             .focusRequester(focusRequester)
+            .onFocusChanged { onFocusChange(it.isFocused) }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 if (!(event.isCtrlPressed || event.isMetaPressed)) {

@@ -283,13 +283,18 @@ private fun FeedComposerScreen(
     var awaitingKeyboard by remember { mutableStateOf(false) }
     var isSearching by remember { mutableStateOf(false) }
     val haptics = rememberKurozoraHaptics()
-    val panelActions = remember(viewModel, haptics) {
+    val panelActions = remember(viewModel, haptics, focusManager, keyboard) {
         ExpressionPanelActions(
             onEmoji = { haptics.tap(); viewModel.insertEmoji(it) },
             onGlyph = { haptics.tap(); viewModel.insertGlyph(it) },
             onRecent = { haptics.tap(); viewModel.insertRecent(it) },
             onGif = { haptics.tap(); viewModel.insertGif(it) },
             onTabChange = { tab ->
+                if (isSearching) {
+                    isSearching = false
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                }
                 lastTab = tab
                 viewModel.showExpressionPanel(tab)
             },
@@ -423,6 +428,14 @@ private fun FeedComposerScreen(
                         actions = actions,
                         modifier = Modifier.weight(1f),
                         focusRequester = editorFocus,
+                        autoFocus = state.expressionTab == null,
+                        onFocusChange = { focused ->
+                            if (focused && viewModel.state.value.expressionTab != null) {
+                                isSearching = false
+                                awaitingKeyboard = managesKeyboard
+                                viewModel.showExpressionPanel(null)
+                            }
+                        },
                     )
                 }
             }
@@ -534,7 +547,6 @@ private fun FeedComposerScreen(
                 awaitingKeyboard = awaitingKeyboard,
                 onKeyboardSettled = { awaitingKeyboard = false },
                 isSearching = isSearching,
-                onKeyboardOverPanel = { viewModel.showExpressionPanel(null) },
             )
         } else {
             state.expressionTab?.let { tab ->

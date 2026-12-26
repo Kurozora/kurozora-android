@@ -32,11 +32,27 @@ private val MaxSearchingPanelHeight = 260.dp
 /** How long to hold the panel's space for a keyboard that may never come, as with a hardware one. */
 private const val KEYBOARD_WAIT_MILLIS = 800L
 
+/** Pure-JVM state rules for keyboard-to-panel transitions and height persistence. */
+internal object KeyboardOrPanelLogic {
+    /** Uses animation target only so a closing keyboard (`imeTarget == 0`) never reads as open. */
+    fun isKeyboardUp(imeTargetPx: Int, navigationBarPx: Int): Boolean =
+        imeTargetPx > navigationBarPx
+
+    /** Persist only steady/opening keyboard targets, never mid-animation or search-mode frames. */
+    fun shouldPersistKeyboardHeight(
+        imeTargetPx: Int,
+        navigationBarPx: Int,
+        isSearching: Boolean,
+    ): Boolean = isKeyboardUp(imeTargetPx, navigationBarPx) && !isSearching
+}
+
 /**
  * The space under the composer's bottom bar: the keyboard's, or the expression panel in its place.
  *
  * The panel opens at the persisted keyboard height, holds `max(panel, ime)` asymmetrically so
  * text above does not jump while transitioning, and shrinks dynamically on split-screen windows.
+ * Closing the panel to return to the keyboard is driven explicitly by editor focus changes in
+ * the caller, never by tab-search unmounting inside the panel.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -50,24 +66,21 @@ internal fun KeyboardOrPanel(
     awaitingKeyboard: Boolean,
     onKeyboardSettled: () -> Unit,
     isSearching: Boolean,
-    onKeyboardOverPanel: () -> Unit,
 ) {
     val density = LocalDensity.current
     val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
     val ime = WindowInsets.ime.getBottom(density)
     val imeTarget = WindowInsets.imeAnimationTarget.getBottom(density)
     val navigationBar = WindowInsets.navigationBars.getBottom(density)
-    val effectiveIme = if (imeTarget > 0) imeTarget else ime
-    val keyboardUp = effectiveIme > navigationBar
+    val keyboardUp = KeyboardOrPanelLogic.isKeyboardUp(imeTarget, navigationBar)
 
-    LaunchedEffect(effectiveIme) {
-        if (keyboardUp && !isSearching) onKeyboardHeight(effectiveIme)
+    LaunchedEffect(imeTarget, isSearching) {
+        if (KeyboardOrPanelLogic.shouldPersistKeyboardHeight(imeTarget, navigationBar, isSearching)) {
+            onKeyboardHeight(imeTarget)
+        }
     }
-    LaunchedEffect(keyboardUp, isSearching) {
-        if (keyboardUp && tab != null && !isSearching) onKeyboardOverPanel()
-    }
-    LaunchedEffect(awaitingKeyboard, keyboardUp, ime, effectiveIme) {
-        if (awaitingKeyboard && keyboardUp && ime >= effectiveIme) onKeyboardSettled()
+    LaunchedEffect(awaitingKeyboard, keyboardUp, ime, imeTarget) {
+        if (awaitingKeyboard && keyboardUp && ime >= imeTarget) onKeyboardSettled()
     }
     LaunchedEffect(awaitingKeyboard) {
         if (awaitingKeyboard) {
