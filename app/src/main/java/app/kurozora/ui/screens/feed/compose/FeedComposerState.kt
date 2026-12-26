@@ -23,6 +23,13 @@ data class FeedComposerRequest(
     val mode: ComposerMode,
     val target: FeedMessage? = null,
     val id: Long,
+    val prefillText: String? = null,
+    val prefillSelectionStart: Int? = null,
+    val prefillSelectionEnd: Int? = null,
+    val prefillIsNSFW: Boolean = false,
+    val prefillIsSpoiler: Boolean = false,
+    val prefillExpressionTab: ExpressionTab? = null,
+    val openPollEditor: Boolean = false,
 )
 
 /** What the composer did, for the screens that show feed messages. */

@@ -598,9 +598,30 @@ class KurozoraAppState(
     private var nextFeedComposerRequestId = 0L
 
     /** Opens the full-screen composer; guests are sent to sign in instead. */
-    fun openFeedComposer(mode: ComposerMode, target: FeedMessage? = null) {
+    fun openFeedComposer(
+        mode: ComposerMode,
+        target: FeedMessage? = null,
+        prefillText: String? = null,
+        prefillSelectionStart: Int? = null,
+        prefillSelectionEnd: Int? = null,
+        prefillIsNSFW: Boolean = false,
+        prefillIsSpoiler: Boolean = false,
+        prefillExpressionTab: app.kurozora.ui.screens.feed.compose.ExpressionTab? = null,
+        openPollEditor: Boolean = false,
+    ) {
         if (!requireAuth("post")) return
-        feedComposerRequest = FeedComposerRequest(mode = mode, target = target, id = ++nextFeedComposerRequestId)
+        feedComposerRequest = FeedComposerRequest(
+            mode = mode,
+            target = target,
+            id = ++nextFeedComposerRequestId,
+            prefillText = prefillText,
+            prefillSelectionStart = prefillSelectionStart,
+            prefillSelectionEnd = prefillSelectionEnd,
+            prefillIsNSFW = prefillIsNSFW,
+            prefillIsSpoiler = prefillIsSpoiler,
+            prefillExpressionTab = prefillExpressionTab,
+            openPollEditor = openPollEditor,
+        )
     }
 
     fun closeFeedComposer() {

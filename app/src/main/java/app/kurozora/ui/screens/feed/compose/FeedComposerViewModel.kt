@@ -111,18 +111,31 @@ class FeedComposerViewModel(
         if (draftJob?.isActive == true) saveDraftNow()
         draftSlot = draftStore?.let { slotFor(request) }
         draftScope = draftStore?.scope?.invoke()
-        val draft = draftSlot?.let { draftStore?.get(it) }
+        val draft = if (request.hasExplicitHandoff()) null else draftSlot?.let { draftStore?.get(it) }
+        val resolvedText = when {
+            request.prefillText != null -> request.prefillText
+            draft != null -> draft.text
+            else -> text
+        }
+        val selStart = (request.prefillSelectionStart ?: resolvedText.length).coerceIn(0, resolvedText.length)
+        val selEnd = (request.prefillSelectionEnd ?: selStart).coerceIn(0, resolvedText.length)
+        val resolvedPoll = when {
+            request.openPollEditor -> PollDraft()
+            draft != null -> draft.restoredPoll()
+            else -> null
+        }
         _state.value = FeedComposerUiState(
             request = request,
-            value = ComposerText(draft?.text ?: text),
+            value = ComposerText(resolvedText, selStart, selEnd),
             initialText = text,
-            isNSFW = draft?.isNSFW ?: (isEdit && target?.attributes?.isNSFW == true),
-            isSpoiler = draft?.isSpoiler ?: (isEdit && target?.attributes?.isSpoiler == true),
-            poll = draft?.restoredPoll(),
+            isNSFW = if (request.hasExplicitHandoff()) request.prefillIsNSFW else (draft?.isNSFW ?: (isEdit && target?.attributes?.isNSFW == true)),
+            isSpoiler = if (request.hasExplicitHandoff()) request.prefillIsSpoiler else (draft?.isSpoiler ?: (isEdit && target?.attributes?.isSpoiler == true)),
+            poll = resolvedPoll,
+            expressionTab = request.prefillExpressionTab,
             mentions = draft?.mentions?.map { it.toRef() }.orEmpty(),
             canSaveDraft = draftSlot != null,
             isDraftRestored = draft != null,
-            charCount = FeedCharCounter.count(draft?.text ?: text),
+            charCount = FeedCharCounter.count(resolvedText),
             charLimit = charLimit(),
             recentGlyphs = recentGlyphStore?.recent().orEmpty(),
             imagesSupported = capabilities.images,
@@ -130,6 +143,9 @@ class FeedComposerViewModel(
             mentionsSupported = capabilities.mentions,
         )
     }
+
+    private fun FeedComposerRequest.hasExplicitHandoff(): Boolean =
+        prefillText != null || prefillExpressionTab != null || openPollEditor
 
     private fun slotFor(request: FeedComposerRequest): String? {
         val targetId = request.target?.id

@@ -279,7 +279,7 @@ class FeedViewModelConcurrencyTest {
                     json.encodeToString(FeedMessageResponse(listOf(sampleMessage("m1", isReShared = true, reShares = 2))))
                 )
             }
-            onRoute("messages") { req, _ ->
+            onRoute("feed") { req, _ ->
                 if (req.method.equals("POST", ignoreCase = true)) postCalls.incrementAndGet()
                 MockRouteResponse(200, json.encodeToString(FeedMessageResponse(emptyList())))
             }

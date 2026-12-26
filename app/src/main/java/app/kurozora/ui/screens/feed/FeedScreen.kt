@@ -89,7 +89,7 @@ import kotlinx.coroutines.launch
 import kurozorakit.data.models.feed.message.FeedMessage
 import app.kurozora.ui.screens.moderation.canIssueTimeoutAgainst
 
-private val FeedReportReasons = listOf(
+internal val FeedReportReasons = listOf(
     "Spam or advertising",
     "Unmarked spoilers",
     "Hate, harassment or threats",
