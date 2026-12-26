@@ -356,6 +356,8 @@ val appModule = module {
     single<app.kurozora.core.feed.contracts.FeedMediaUploader> { app.kurozora.core.feed.contracts.UnavailableFeedMediaUploader }
     single<app.kurozora.core.feed.contracts.FeedModerationActions> { app.kurozora.core.feed.contracts.DefaultFeedModerationActions(get()) }
     single<app.kurozora.core.feed.contracts.FeedRealtimeSource> { app.kurozora.core.feed.contracts.NoOpFeedRealtimeSource }
+    single<app.kurozora.core.feed.contracts.FeedSnapshotCache> { app.kurozora.core.feed.persistence.RoomFeedSnapshotCache(get()) }
+    single { app.kurozora.core.feed.persistence.FeedLegacyPrefsMigrator(get(), get()) }
     single<SongPreviewHttpClient> { HttpUrlConnectionSongPreviewClient() }
     single { SongPreviewResolver(get()) }
     single { SongLinkResolver.shared }

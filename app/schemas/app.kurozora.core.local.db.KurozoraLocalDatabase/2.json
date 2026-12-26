@@ -1,0 +1,1085 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "e9865ea4422ce03f21de1434eb0bfbb4",
+    "entities": [
+      {
+        "tableName": "local_trackables",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`kindRaw` INTEGER NOT NULL, `trackableId` TEXT NOT NULL, `slug` TEXT NOT NULL, `title` TEXT NOT NULL, `sortTitle` TEXT NOT NULL, `tagline` TEXT, `posterUrl` TEXT, `posterBackgroundColor` TEXT, `posterFocalX` REAL, `posterFocalY` REAL, `bannerUrl` TEXT, `bannerBackgroundColor` TEXT, `mediaTypeName` TEXT, `statusName` TEXT, `tvRatingName` TEXT, `countryOfOrigin` TEXT, `isNsfw` INTEGER NOT NULL, `popularityRank` INTEGER, `publicRating` REAL, `durationCount` INTEGER, `seasonCount` INTEGER, `episodeCount` INTEGER, `airDay` TEXT, `airTime` TEXT, `airSeason` TEXT, `startedAtEpoch` INTEGER, `endedAtEpoch` INTEGER, `nextBroadcastAtEpoch` INTEGER, `studioName` TEXT, `genresJson` TEXT NOT NULL, `updatedAtEpoch` INTEGER NOT NULL, PRIMARY KEY(`kindRaw`, `trackableId`))",
+        "fields": [
+          {
+            "fieldPath": "kindRaw",
+            "columnName": "kindRaw",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackableId",
+            "columnName": "trackableId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slug",
+            "columnName": "slug",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortTitle",
+            "columnName": "sortTitle",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tagline",
+            "columnName": "tagline",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "posterUrl",
+            "columnName": "posterUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "posterBackgroundColor",
+            "columnName": "posterBackgroundColor",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "posterFocalX",
+            "columnName": "posterFocalX",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "posterFocalY",
+            "columnName": "posterFocalY",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "bannerUrl",
+            "columnName": "bannerUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bannerBackgroundColor",
+            "columnName": "bannerBackgroundColor",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "mediaTypeName",
+            "columnName": "mediaTypeName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "statusName",
+            "columnName": "statusName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tvRatingName",
+            "columnName": "tvRatingName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "countryOfOrigin",
+            "columnName": "countryOfOrigin",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isNsfw",
+            "columnName": "isNsfw",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "popularityRank",
+            "columnName": "popularityRank",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "publicRating",
+            "columnName": "publicRating",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "durationCount",
+            "columnName": "durationCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "seasonCount",
+            "columnName": "seasonCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "episodeCount",
+            "columnName": "episodeCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "airDay",
+            "columnName": "airDay",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "airTime",
+            "columnName": "airTime",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "airSeason",
+            "columnName": "airSeason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "startedAtEpoch",
+            "columnName": "startedAtEpoch",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "endedAtEpoch",
+            "columnName": "endedAtEpoch",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "nextBroadcastAtEpoch",
+            "columnName": "nextBroadcastAtEpoch",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "studioName",
+            "columnName": "studioName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "genresJson",
+            "columnName": "genresJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpoch",
+            "columnName": "updatedAtEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "kindRaw",
+            "trackableId"
+          ]
+        }
+      },
+      {
+        "tableName": "local_library_entries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `kindRaw` INTEGER NOT NULL, `remoteId` TEXT NOT NULL, `trackableId` TEXT NOT NULL, `status` INTEGER NOT NULL, `isFavorited` INTEGER NOT NULL, `favoritedAtEpoch` INTEGER, `isReminded` INTEGER NOT NULL, `remindedAtEpoch` INTEGER, `isHidden` INTEGER NOT NULL, `rewatchCount` INTEGER NOT NULL, `startedAtEpoch` INTEGER, `endedAtEpoch` INTEGER, `createdAtEpoch` INTEGER NOT NULL, `updatedAtEpoch` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `kindRaw`, `remoteId`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kindRaw",
+            "columnName": "kindRaw",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remoteId",
+            "columnName": "remoteId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackableId",
+            "columnName": "trackableId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isFavorited",
+            "columnName": "isFavorited",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "favoritedAtEpoch",
+            "columnName": "favoritedAtEpoch",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isReminded",
+            "columnName": "isReminded",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remindedAtEpoch",
+            "columnName": "remindedAtEpoch",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isHidden",
+            "columnName": "isHidden",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rewatchCount",
+            "columnName": "rewatchCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAtEpoch",
+            "columnName": "startedAtEpoch",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "endedAtEpoch",
+            "columnName": "endedAtEpoch",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "createdAtEpoch",
+            "columnName": "createdAtEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpoch",
+            "columnName": "updatedAtEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "kindRaw",
+            "remoteId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_local_library_entries_accountId_kindRaw_status",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "kindRaw",
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_library_entries_accountId_kindRaw_status` ON `${TABLE_NAME}` (`accountId`, `kindRaw`, `status`)"
+          },
+          {
+            "name": "index_local_library_entries_accountId_kindRaw_trackableId",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "kindRaw",
+              "trackableId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_library_entries_accountId_kindRaw_trackableId` ON `${TABLE_NAME}` (`accountId`, `kindRaw`, `trackableId`)"
+          },
+          {
+            "name": "index_local_library_entries_accountId_kindRaw_updatedAtEpoch",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "kindRaw",
+              "updatedAtEpoch"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_library_entries_accountId_kindRaw_updatedAtEpoch` ON `${TABLE_NAME}` (`accountId`, `kindRaw`, `updatedAtEpoch`)"
+          }
+        ]
+      },
+      {
+        "tableName": "local_reviews",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `kindRaw` INTEGER NOT NULL, `trackableId` TEXT NOT NULL, `remoteId` TEXT, `score` REAL NOT NULL, `description` TEXT, `isSpoiler` INTEGER NOT NULL, `recommendation` INTEGER, `updatedAtEpoch` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `kindRaw`, `trackableId`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kindRaw",
+            "columnName": "kindRaw",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackableId",
+            "columnName": "trackableId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remoteId",
+            "columnName": "remoteId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "score",
+            "columnName": "score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isSpoiler",
+            "columnName": "isSpoiler",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recommendation",
+            "columnName": "recommendation",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "updatedAtEpoch",
+            "columnName": "updatedAtEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "kindRaw",
+            "trackableId"
+          ]
+        }
+      },
+      {
+        "tableName": "local_watched_episodes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `episodeId` TEXT NOT NULL, `showId` TEXT, `isWatched` INTEGER NOT NULL, `watchedAtEpoch` INTEGER, `updatedAtEpoch` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `episodeId`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "episodeId",
+            "columnName": "episodeId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "showId",
+            "columnName": "showId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isWatched",
+            "columnName": "isWatched",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "watchedAtEpoch",
+            "columnName": "watchedAtEpoch",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "updatedAtEpoch",
+            "columnName": "updatedAtEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "episodeId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_local_watched_episodes_accountId_showId",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "showId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_watched_episodes_accountId_showId` ON `${TABLE_NAME}` (`accountId`, `showId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "local_episode_snapshots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `episodeId` TEXT NOT NULL, `trackableId` TEXT NOT NULL, `seasonNumber` INTEGER, `number` INTEGER, `numberTotal` INTEGER, `title` TEXT, `startedAtEpoch` INTEGER, `bannerUrl` TEXT, PRIMARY KEY(`accountId`, `episodeId`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "episodeId",
+            "columnName": "episodeId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackableId",
+            "columnName": "trackableId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seasonNumber",
+            "columnName": "seasonNumber",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "number",
+            "columnName": "number",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "numberTotal",
+            "columnName": "numberTotal",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "startedAtEpoch",
+            "columnName": "startedAtEpoch",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bannerUrl",
+            "columnName": "bannerUrl",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "episodeId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_local_episode_snapshots_accountId_trackableId_startedAtEpoch",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "trackableId",
+              "startedAtEpoch"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_episode_snapshots_accountId_trackableId_startedAtEpoch` ON `${TABLE_NAME}` (`accountId`, `trackableId`, `startedAtEpoch`)"
+          }
+        ]
+      },
+      {
+        "tableName": "local_notes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `kindRaw` INTEGER NOT NULL, `itemId` TEXT NOT NULL, `body` TEXT NOT NULL, `updatedAtEpoch` INTEGER NOT NULL, `pendingSync` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `kindRaw`, `itemId`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kindRaw",
+            "columnName": "kindRaw",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemId",
+            "columnName": "itemId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "body",
+            "columnName": "body",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpoch",
+            "columnName": "updatedAtEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pendingSync",
+            "columnName": "pendingSync",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "kindRaw",
+            "itemId"
+          ]
+        }
+      },
+      {
+        "tableName": "local_sync_cursors",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `stream` TEXT NOT NULL, `cursorUpdatedAt` TEXT, `cursorId` TEXT, `cursorSyncedAt` INTEGER, `syncedAtEpoch` INTEGER NOT NULL, `lastServerStateVersion` INTEGER, `fullSyncInProgress` INTEGER NOT NULL, `throttledUntilEpochMs` INTEGER, PRIMARY KEY(`accountId`, `stream`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stream",
+            "columnName": "stream",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cursorUpdatedAt",
+            "columnName": "cursorUpdatedAt",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cursorId",
+            "columnName": "cursorId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cursorSyncedAt",
+            "columnName": "cursorSyncedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "syncedAtEpoch",
+            "columnName": "syncedAtEpoch",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastServerStateVersion",
+            "columnName": "lastServerStateVersion",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fullSyncInProgress",
+            "columnName": "fullSyncInProgress",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "throttledUntilEpochMs",
+            "columnName": "throttledUntilEpochMs",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "stream"
+          ]
+        }
+      },
+      {
+        "tableName": "local_outbox_operations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `accountId` TEXT NOT NULL, `kindRaw` INTEGER NOT NULL, `trackableId` TEXT NOT NULL, `targetId` TEXT NOT NULL, `operationTypeRaw` INTEGER NOT NULL, `payloadJson` TEXT NOT NULL, `baseStateJson` TEXT, `seedJson` TEXT, `attemptCount` INTEGER NOT NULL, `createdAtEpochMs` INTEGER NOT NULL, `lastAttemptAtEpochMs` INTEGER, `nextRetryAtEpochMs` INTEGER, `lastError` TEXT, `status` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kindRaw",
+            "columnName": "kindRaw",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackableId",
+            "columnName": "trackableId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetId",
+            "columnName": "targetId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "operationTypeRaw",
+            "columnName": "operationTypeRaw",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payloadJson",
+            "columnName": "payloadJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baseStateJson",
+            "columnName": "baseStateJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "seedJson",
+            "columnName": "seedJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attemptCount",
+            "columnName": "attemptCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "createdAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastAttemptAtEpochMs",
+            "columnName": "lastAttemptAtEpochMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "nextRetryAtEpochMs",
+            "columnName": "nextRetryAtEpochMs",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastError",
+            "columnName": "lastError",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_local_outbox_operations_accountId_createdAtEpochMs",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "createdAtEpochMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_outbox_operations_accountId_createdAtEpochMs` ON `${TABLE_NAME}` (`accountId`, `createdAtEpochMs`)"
+          },
+          {
+            "name": "index_local_outbox_operations_accountId_kindRaw_trackableId_targetId_operationTypeRaw",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "kindRaw",
+              "trackableId",
+              "targetId",
+              "operationTypeRaw"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_outbox_operations_accountId_kindRaw_trackableId_targetId_operationTypeRaw` ON `${TABLE_NAME}` (`accountId`, `kindRaw`, `trackableId`, `targetId`, `operationTypeRaw`)"
+          }
+        ]
+      },
+      {
+        "tableName": "local_feed_snapshots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `tabKey` TEXT NOT NULL, `messageId` TEXT NOT NULL, `position` INTEGER NOT NULL, `payloadJson` TEXT NOT NULL, `cachedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `tabKey`, `messageId`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tabKey",
+            "columnName": "tabKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "messageId",
+            "columnName": "messageId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payloadJson",
+            "columnName": "payloadJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cachedAtEpochMs",
+            "columnName": "cachedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "tabKey",
+            "messageId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_local_feed_snapshots_accountId_tabKey_position",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "tabKey",
+              "position"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_feed_snapshots_accountId_tabKey_position` ON `${TABLE_NAME}` (`accountId`, `tabKey`, `position`)"
+          }
+        ]
+      },
+      {
+        "tableName": "local_feed_cursors",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `tabKey` TEXT NOT NULL, `nextCursor` TEXT, `updatedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `tabKey`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tabKey",
+            "columnName": "tabKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextCursor",
+            "columnName": "nextCursor",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "updatedAtEpochMs",
+            "columnName": "updatedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "tabKey"
+          ]
+        }
+      },
+      {
+        "tableName": "local_feed_drafts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `slot` TEXT NOT NULL, `text` TEXT NOT NULL, `isNSFW` INTEGER NOT NULL, `isSpoiler` INTEGER NOT NULL, `pollOptionsJson` TEXT, `pollDurationMinutes` INTEGER, `mentionsJson` TEXT NOT NULL, `savedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `slot`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot",
+            "columnName": "slot",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isNSFW",
+            "columnName": "isNSFW",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isSpoiler",
+            "columnName": "isSpoiler",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pollOptionsJson",
+            "columnName": "pollOptionsJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pollDurationMinutes",
+            "columnName": "pollDurationMinutes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "mentionsJson",
+            "columnName": "mentionsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "savedAtMillis",
+            "columnName": "savedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "slot"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_local_feed_drafts_accountId_savedAtMillis",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "savedAtMillis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_feed_drafts_accountId_savedAtMillis` ON `${TABLE_NAME}` (`accountId`, `savedAtMillis`)"
+          }
+        ]
+      },
+      {
+        "tableName": "local_feed_favorite_gifs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `url` TEXT NOT NULL, `previewUrl` TEXT NOT NULL, `description` TEXT NOT NULL, `savedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `url`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "url",
+            "columnName": "url",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "previewUrl",
+            "columnName": "previewUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "savedAtMillis",
+            "columnName": "savedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "url"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_local_feed_favorite_gifs_accountId_savedAtMillis",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "savedAtMillis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_feed_favorite_gifs_accountId_savedAtMillis` ON `${TABLE_NAME}` (`accountId`, `savedAtMillis`)"
+          }
+        ]
+      },
+      {
+        "tableName": "local_feed_recent_glyphs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `entry` TEXT NOT NULL, `score` REAL NOT NULL, `lastUsedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `entry`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "entry",
+            "columnName": "entry",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "score",
+            "columnName": "score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastUsedAtMillis",
+            "columnName": "lastUsedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "entry"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_local_feed_recent_glyphs_accountId_score",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "score"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_feed_recent_glyphs_accountId_score` ON `${TABLE_NAME}` (`accountId`, `score`)"
+          }
+        ]
+      },
+      {
+        "tableName": "local_feed_bookmarks",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`accountId` TEXT NOT NULL, `messageId` TEXT NOT NULL, `payloadJson` TEXT NOT NULL, `bookmarkedAtEpochMs` INTEGER NOT NULL, PRIMARY KEY(`accountId`, `messageId`))",
+        "fields": [
+          {
+            "fieldPath": "accountId",
+            "columnName": "accountId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "messageId",
+            "columnName": "messageId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payloadJson",
+            "columnName": "payloadJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bookmarkedAtEpochMs",
+            "columnName": "bookmarkedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "accountId",
+            "messageId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_local_feed_bookmarks_accountId_bookmarkedAtEpochMs",
+            "unique": false,
+            "columnNames": [
+              "accountId",
+              "bookmarkedAtEpochMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_feed_bookmarks_accountId_bookmarkedAtEpochMs` ON `${TABLE_NAME}` (`accountId`, `bookmarkedAtEpochMs`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e9865ea4422ce03f21de1434eb0bfbb4')"
+    ]
+  }
+}

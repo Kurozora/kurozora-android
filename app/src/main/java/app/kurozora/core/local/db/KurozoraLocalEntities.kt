@@ -549,3 +549,110 @@ data class LocalOutboxOperationEntity(
         const val STATUS_FAILED = "FAILED"
     }
 }
+
+/**
+ * Per-account cached timeline message (`for-you` / `following`) for instant cold start & offline read.
+ */
+@Entity(
+    tableName = "local_feed_snapshots",
+    primaryKeys = ["accountId", "tabKey", "messageId"],
+    indices = [
+        Index(value = ["accountId", "tabKey", "position"]),
+    ],
+)
+data class LocalFeedSnapshotEntity(
+    val accountId: String,
+    val tabKey: String,
+    val messageId: String,
+    val position: Int,
+    val payloadJson: String,
+    val cachedAtEpochMs: Long,
+)
+
+/**
+ * Per-account pagination cursor associated with a cached feed timeline tab.
+ */
+@Entity(
+    tableName = "local_feed_cursors",
+    primaryKeys = ["accountId", "tabKey"],
+)
+data class LocalFeedCursorEntity(
+    val accountId: String,
+    val tabKey: String,
+    val nextCursor: String? = null,
+    val updatedAtEpochMs: Long,
+)
+
+/**
+ * Per-account composer draft stored in Room (replaces legacy `PREF_FEED_DRAFTS`).
+ */
+@Entity(
+    tableName = "local_feed_drafts",
+    primaryKeys = ["accountId", "slot"],
+    indices = [
+        Index(value = ["accountId", "savedAtMillis"]),
+    ],
+)
+data class LocalFeedDraftEntity(
+    val accountId: String,
+    val slot: String,
+    val text: String,
+    val isNSFW: Boolean = false,
+    val isSpoiler: Boolean = false,
+    val pollOptionsJson: String? = null,
+    val pollDurationMinutes: Int? = null,
+    val mentionsJson: String = "[]",
+    val savedAtMillis: Long,
+)
+
+/**
+ * Per-account starred GIF entry stored in Room (replaces legacy `PREF_FEED_FAVORITE_GIFS`).
+ */
+@Entity(
+    tableName = "local_feed_favorite_gifs",
+    primaryKeys = ["accountId", "url"],
+    indices = [
+        Index(value = ["accountId", "savedAtMillis"]),
+    ],
+)
+data class LocalFeedFavoriteGifEntity(
+    val accountId: String,
+    val url: String,
+    val previewUrl: String,
+    val description: String = "",
+    val savedAtMillis: Long,
+)
+
+/**
+ * Per-account recently used emoji/sticker glyph with decayed score (replaces legacy `PREF_FEED_RECENT_GLYPHS`).
+ */
+@Entity(
+    tableName = "local_feed_recent_glyphs",
+    primaryKeys = ["accountId", "entry"],
+    indices = [
+        Index(value = ["accountId", "score"]),
+    ],
+)
+data class LocalFeedRecentGlyphEntity(
+    val accountId: String,
+    val entry: String,
+    val score: Double = 1.0,
+    val lastUsedAtMillis: Long,
+)
+
+/**
+ * Per-account feed bookmark row (backend-ready schema for `/feed/bookmarks`).
+ */
+@Entity(
+    tableName = "local_feed_bookmarks",
+    primaryKeys = ["accountId", "messageId"],
+    indices = [
+        Index(value = ["accountId", "bookmarkedAtEpochMs"]),
+    ],
+)
+data class LocalFeedBookmarkEntity(
+    val accountId: String,
+    val messageId: String,
+    val payloadJson: String,
+    val bookmarkedAtEpochMs: Long,
+)

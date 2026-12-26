@@ -58,6 +58,32 @@ interface LocalDatabaseGateway {
     suspend fun clearOutboxForAccount(accountId: String)
     suspend fun clearOutboxForKind(accountId: String, kindRaw: Int)
 
+    // ── Feed persistence (Room v2) ─────────────────────────────────────────────
+    suspend fun getFeedSnapshots(accountId: String, tabKey: String): List<LocalFeedSnapshotEntity>
+    suspend fun getFeedCursor(accountId: String, tabKey: String): LocalFeedCursorEntity?
+    suspend fun replaceFeedSnapshots(
+        accountId: String,
+        tabKey: String,
+        items: List<LocalFeedSnapshotEntity>,
+        nextCursor: String?,
+        updatedAtEpochMs: Long,
+    )
+    suspend fun getFeedDrafts(accountId: String): List<LocalFeedDraftEntity>
+    suspend fun getFeedDraft(accountId: String, slot: String): LocalFeedDraftEntity?
+    suspend fun upsertFeedDraft(draft: LocalFeedDraftEntity, limit: Int = 20)
+    suspend fun deleteFeedDraft(accountId: String, slot: String)
+    suspend fun getFeedFavoriteGifs(accountId: String): List<LocalFeedFavoriteGifEntity>
+    suspend fun upsertFeedFavoriteGif(gif: LocalFeedFavoriteGifEntity, limit: Int = 100)
+    suspend fun upsertFeedFavoriteGifs(gifs: List<LocalFeedFavoriteGifEntity>)
+    suspend fun deleteFeedFavoriteGif(accountId: String, url: String)
+    suspend fun getFeedRecentGlyphs(accountId: String): List<LocalFeedRecentGlyphEntity>
+    suspend fun upsertFeedRecentGlyph(glyph: LocalFeedRecentGlyphEntity, limit: Int = 48)
+    suspend fun upsertFeedRecentGlyphs(glyphs: List<LocalFeedRecentGlyphEntity>)
+    suspend fun getFeedBookmarks(accountId: String): List<LocalFeedBookmarkEntity>
+    suspend fun upsertFeedBookmark(bookmark: LocalFeedBookmarkEntity)
+    suspend fun deleteFeedBookmark(accountId: String, messageId: String)
+    suspend fun clearFeedDataForAccount(accountId: String)
+
     // ── Transactional sync & reconciliation ────────────────────────────────────
     suspend fun applySyncRoundTransaction(
         accountId: String,
@@ -102,6 +128,12 @@ class RoomLocalDatabaseGateway(
     private val noteDao = db.noteDao()
     private val syncCursorDao = db.syncCursorDao()
     private val outboxDao = db.outboxDao()
+    private val feedSnapshotDao = db.feedSnapshotDao()
+    private val feedCursorDao = db.feedCursorDao()
+    private val feedDraftDao = db.feedDraftDao()
+    private val feedFavoriteGifDao = db.feedFavoriteGifDao()
+    private val feedRecentGlyphDao = db.feedRecentGlyphDao()
+    private val feedBookmarkDao = db.feedBookmarkDao()
 
     override suspend fun getEntriesForAccount(accountId: String): List<LocalLibraryEntryEntity> =
         entryDao.getForAccount(accountId)
@@ -392,7 +424,111 @@ class RoomLocalDatabaseGateway(
             noteDao.deleteForAccount(accountId)
             syncCursorDao.deleteForAccount(accountId)
             outboxDao.deleteForAccount(accountId)
+            feedSnapshotDao.deleteForAccount(accountId)
+            feedCursorDao.deleteForAccount(accountId)
+            feedDraftDao.deleteForAccount(accountId)
+            feedFavoriteGifDao.deleteForAccount(accountId)
+            feedRecentGlyphDao.deleteForAccount(accountId)
+            feedBookmarkDao.deleteForAccount(accountId)
             trackableDao.deleteOrphans()
+        }
+    }
+
+    override suspend fun getFeedSnapshots(accountId: String, tabKey: String): List<LocalFeedSnapshotEntity> =
+        feedSnapshotDao.getForTab(accountId, tabKey)
+
+    override suspend fun getFeedCursor(accountId: String, tabKey: String): LocalFeedCursorEntity? =
+        feedCursorDao.getForTab(accountId, tabKey)
+
+    override suspend fun replaceFeedSnapshots(
+        accountId: String,
+        tabKey: String,
+        items: List<LocalFeedSnapshotEntity>,
+        nextCursor: String?,
+        updatedAtEpochMs: Long,
+    ) {
+        db.withTransaction {
+            feedSnapshotDao.deleteForTab(accountId, tabKey)
+            if (items.isNotEmpty()) feedSnapshotDao.upsertAll(items.map { it.copy(accountId = accountId, tabKey = tabKey) })
+            feedCursorDao.upsert(LocalFeedCursorEntity(accountId, tabKey, nextCursor, updatedAtEpochMs))
+        }
+    }
+
+    override suspend fun getFeedDrafts(accountId: String): List<LocalFeedDraftEntity> =
+        feedDraftDao.getForAccount(accountId)
+
+    override suspend fun getFeedDraft(accountId: String, slot: String): LocalFeedDraftEntity? =
+        feedDraftDao.getBySlot(accountId, slot)
+
+    override suspend fun upsertFeedDraft(draft: LocalFeedDraftEntity, limit: Int) {
+        db.withTransaction {
+            feedDraftDao.upsert(draft)
+            val overflow = feedDraftDao.getForAccount(draft.accountId).drop(limit.coerceAtLeast(1))
+            overflow.forEach { feedDraftDao.deleteBySlot(it.accountId, it.slot) }
+        }
+    }
+
+    override suspend fun deleteFeedDraft(accountId: String, slot: String) {
+        feedDraftDao.deleteBySlot(accountId, slot)
+    }
+
+    override suspend fun getFeedFavoriteGifs(accountId: String): List<LocalFeedFavoriteGifEntity> =
+        feedFavoriteGifDao.getForAccount(accountId)
+
+    override suspend fun upsertFeedFavoriteGif(gif: LocalFeedFavoriteGifEntity, limit: Int) {
+        db.withTransaction {
+            feedFavoriteGifDao.upsert(gif)
+            val overflow = feedFavoriteGifDao.getForAccount(gif.accountId).drop(limit.coerceAtLeast(1))
+            overflow.forEach { feedFavoriteGifDao.deleteByUrl(it.accountId, it.url) }
+        }
+    }
+
+    override suspend fun upsertFeedFavoriteGifs(gifs: List<LocalFeedFavoriteGifEntity>) {
+        if (gifs.isNotEmpty()) feedFavoriteGifDao.upsertAll(gifs)
+    }
+
+    override suspend fun deleteFeedFavoriteGif(accountId: String, url: String) {
+        feedFavoriteGifDao.deleteByUrl(accountId, url)
+    }
+
+    override suspend fun getFeedRecentGlyphs(accountId: String): List<LocalFeedRecentGlyphEntity> =
+        feedRecentGlyphDao.getForAccount(accountId)
+
+    override suspend fun upsertFeedRecentGlyph(glyph: LocalFeedRecentGlyphEntity, limit: Int) {
+        db.withTransaction {
+            feedRecentGlyphDao.upsert(glyph)
+            val all = feedRecentGlyphDao.getForAccount(glyph.accountId)
+            val cap = limit.coerceAtLeast(1)
+            if (all.size > cap) {
+                feedRecentGlyphDao.deleteForAccount(glyph.accountId)
+                feedRecentGlyphDao.upsertAll(all.take(cap))
+            }
+        }
+    }
+
+    override suspend fun upsertFeedRecentGlyphs(glyphs: List<LocalFeedRecentGlyphEntity>) {
+        if (glyphs.isNotEmpty()) feedRecentGlyphDao.upsertAll(glyphs)
+    }
+
+    override suspend fun getFeedBookmarks(accountId: String): List<LocalFeedBookmarkEntity> =
+        feedBookmarkDao.getForAccount(accountId)
+
+    override suspend fun upsertFeedBookmark(bookmark: LocalFeedBookmarkEntity) {
+        feedBookmarkDao.upsert(bookmark)
+    }
+
+    override suspend fun deleteFeedBookmark(accountId: String, messageId: String) {
+        feedBookmarkDao.deleteByMessageId(accountId, messageId)
+    }
+
+    override suspend fun clearFeedDataForAccount(accountId: String) {
+        db.withTransaction {
+            feedSnapshotDao.deleteForAccount(accountId)
+            feedCursorDao.deleteForAccount(accountId)
+            feedDraftDao.deleteForAccount(accountId)
+            feedFavoriteGifDao.deleteForAccount(accountId)
+            feedRecentGlyphDao.deleteForAccount(accountId)
+            feedBookmarkDao.deleteForAccount(accountId)
         }
     }
 }
@@ -408,6 +544,9 @@ class InMemoryLocalDatabaseGateway : LocalDatabaseGateway {
     private data class AccountEpisodePk(val accountId: String, val episodeId: String)
     private data class AccountNotePk(val accountId: String, val kindRaw: Int, val itemId: String)
     private data class AccountCursorPk(val accountId: String, val stream: String)
+    private data class AccountFeedTabPk(val accountId: String, val tabKey: String)
+    private data class AccountFeedMessagePk(val accountId: String, val tabKey: String, val messageId: String)
+    private data class AccountFeedKeyPk(val accountId: String, val key: String)
 
     private val mutex = Mutex()
 
@@ -418,6 +557,12 @@ class InMemoryLocalDatabaseGateway : LocalDatabaseGateway {
     private val episodeSnapshots = LinkedHashMap<AccountEpisodePk, LocalEpisodeSnapshotEntity>()
     private val notes = LinkedHashMap<AccountNotePk, LocalNoteEntity>()
     private val cursors = LinkedHashMap<AccountCursorPk, LocalSyncCursorEntity>()
+    private val feedSnapshots = LinkedHashMap<AccountFeedMessagePk, LocalFeedSnapshotEntity>()
+    private val feedCursors = LinkedHashMap<AccountFeedTabPk, LocalFeedCursorEntity>()
+    private val feedDrafts = LinkedHashMap<AccountFeedKeyPk, LocalFeedDraftEntity>()
+    private val feedFavoriteGifs = LinkedHashMap<AccountFeedKeyPk, LocalFeedFavoriteGifEntity>()
+    private val feedRecentGlyphs = LinkedHashMap<AccountFeedKeyPk, LocalFeedRecentGlyphEntity>()
+    private val feedBookmarks = LinkedHashMap<AccountFeedKeyPk, LocalFeedBookmarkEntity>()
     private val outbox = LinkedHashMap<String, LocalOutboxOperationEntity>()
 
     private fun pruneOrphansLocked(): Int {
@@ -851,7 +996,126 @@ class InMemoryLocalDatabaseGateway : LocalDatabaseGateway {
             notes.entries.removeAll { (_, n) -> n.accountId == accountId }
             cursors.entries.removeAll { (_, c) -> c.accountId == accountId }
             outbox.entries.removeAll { (_, op) -> op.accountId == accountId }
+            clearFeedDataLocked(accountId)
             pruneOrphansLocked()
         }
+    }
+
+    private fun clearFeedDataLocked(accountId: String) {
+        feedSnapshots.entries.removeAll { (_, v) -> v.accountId == accountId }
+        feedCursors.entries.removeAll { (_, v) -> v.accountId == accountId }
+        feedDrafts.entries.removeAll { (_, v) -> v.accountId == accountId }
+        feedFavoriteGifs.entries.removeAll { (_, v) -> v.accountId == accountId }
+        feedRecentGlyphs.entries.removeAll { (_, v) -> v.accountId == accountId }
+        feedBookmarks.entries.removeAll { (_, v) -> v.accountId == accountId }
+    }
+
+    override suspend fun getFeedSnapshots(accountId: String, tabKey: String): List<LocalFeedSnapshotEntity> = mutex.withLock {
+        feedSnapshots.values.filter { it.accountId == accountId && it.tabKey == tabKey }.sortedBy { it.position }
+    }
+
+    override suspend fun getFeedCursor(accountId: String, tabKey: String): LocalFeedCursorEntity? = mutex.withLock {
+        feedCursors[AccountFeedTabPk(accountId, tabKey)]
+    }
+
+    override suspend fun replaceFeedSnapshots(
+        accountId: String,
+        tabKey: String,
+        items: List<LocalFeedSnapshotEntity>,
+        nextCursor: String?,
+        updatedAtEpochMs: Long,
+    ) {
+        mutex.withLock {
+            feedSnapshots.entries.removeAll { (_, v) -> v.accountId == accountId && v.tabKey == tabKey }
+            items.forEach { item ->
+                val scoped = item.copy(accountId = accountId, tabKey = tabKey)
+                feedSnapshots[AccountFeedMessagePk(accountId, tabKey, scoped.messageId)] = scoped
+            }
+            feedCursors[AccountFeedTabPk(accountId, tabKey)] =
+                LocalFeedCursorEntity(accountId, tabKey, nextCursor, updatedAtEpochMs)
+        }
+    }
+
+    override suspend fun getFeedDrafts(accountId: String): List<LocalFeedDraftEntity> = mutex.withLock {
+        feedDrafts.values.filter { it.accountId == accountId }.sortedByDescending { it.savedAtMillis }
+    }
+
+    override suspend fun getFeedDraft(accountId: String, slot: String): LocalFeedDraftEntity? = mutex.withLock {
+        feedDrafts[AccountFeedKeyPk(accountId, slot)]
+    }
+
+    override suspend fun upsertFeedDraft(draft: LocalFeedDraftEntity, limit: Int) {
+        mutex.withLock {
+            feedDrafts[AccountFeedKeyPk(draft.accountId, draft.slot)] = draft
+            val overflow = feedDrafts.values
+                .filter { it.accountId == draft.accountId }
+                .sortedByDescending { it.savedAtMillis }
+                .drop(limit.coerceAtLeast(1))
+            overflow.forEach { feedDrafts.remove(AccountFeedKeyPk(it.accountId, it.slot)) }
+        }
+    }
+
+    override suspend fun deleteFeedDraft(accountId: String, slot: String) {
+        mutex.withLock { feedDrafts.remove(AccountFeedKeyPk(accountId, slot)) }
+    }
+
+    override suspend fun getFeedFavoriteGifs(accountId: String): List<LocalFeedFavoriteGifEntity> = mutex.withLock {
+        feedFavoriteGifs.values.filter { it.accountId == accountId }.sortedByDescending { it.savedAtMillis }
+    }
+
+    override suspend fun upsertFeedFavoriteGif(gif: LocalFeedFavoriteGifEntity, limit: Int) {
+        mutex.withLock {
+            feedFavoriteGifs[AccountFeedKeyPk(gif.accountId, gif.url)] = gif
+            val overflow = feedFavoriteGifs.values
+                .filter { it.accountId == gif.accountId }
+                .sortedByDescending { it.savedAtMillis }
+                .drop(limit.coerceAtLeast(1))
+            overflow.forEach { feedFavoriteGifs.remove(AccountFeedKeyPk(it.accountId, it.url)) }
+        }
+    }
+
+    override suspend fun upsertFeedFavoriteGifs(gifs: List<LocalFeedFavoriteGifEntity>) {
+        mutex.withLock { gifs.forEach { feedFavoriteGifs[AccountFeedKeyPk(it.accountId, it.url)] = it } }
+    }
+
+    override suspend fun deleteFeedFavoriteGif(accountId: String, url: String) {
+        mutex.withLock { feedFavoriteGifs.remove(AccountFeedKeyPk(accountId, url)) }
+    }
+
+    override suspend fun getFeedRecentGlyphs(accountId: String): List<LocalFeedRecentGlyphEntity> = mutex.withLock {
+        feedRecentGlyphs.values
+            .filter { it.accountId == accountId }
+            .sortedWith(compareByDescending<LocalFeedRecentGlyphEntity> { it.score }.thenByDescending { it.lastUsedAtMillis })
+    }
+
+    override suspend fun upsertFeedRecentGlyph(glyph: LocalFeedRecentGlyphEntity, limit: Int) {
+        mutex.withLock {
+            feedRecentGlyphs[AccountFeedKeyPk(glyph.accountId, glyph.entry)] = glyph
+            val overflow = feedRecentGlyphs.values
+                .filter { it.accountId == glyph.accountId }
+                .sortedWith(compareByDescending<LocalFeedRecentGlyphEntity> { it.score }.thenByDescending { it.lastUsedAtMillis })
+                .drop(limit.coerceAtLeast(1))
+            overflow.forEach { feedRecentGlyphs.remove(AccountFeedKeyPk(it.accountId, it.entry)) }
+        }
+    }
+
+    override suspend fun upsertFeedRecentGlyphs(glyphs: List<LocalFeedRecentGlyphEntity>) {
+        mutex.withLock { glyphs.forEach { feedRecentGlyphs[AccountFeedKeyPk(it.accountId, it.entry)] = it } }
+    }
+
+    override suspend fun getFeedBookmarks(accountId: String): List<LocalFeedBookmarkEntity> = mutex.withLock {
+        feedBookmarks.values.filter { it.accountId == accountId }.sortedByDescending { it.bookmarkedAtEpochMs }
+    }
+
+    override suspend fun upsertFeedBookmark(bookmark: LocalFeedBookmarkEntity) {
+        mutex.withLock { feedBookmarks[AccountFeedKeyPk(bookmark.accountId, bookmark.messageId)] = bookmark }
+    }
+
+    override suspend fun deleteFeedBookmark(accountId: String, messageId: String) {
+        mutex.withLock { feedBookmarks.remove(AccountFeedKeyPk(accountId, messageId)) }
+    }
+
+    override suspend fun clearFeedDataForAccount(accountId: String) {
+        mutex.withLock { clearFeedDataLocked(accountId) }
     }
 }

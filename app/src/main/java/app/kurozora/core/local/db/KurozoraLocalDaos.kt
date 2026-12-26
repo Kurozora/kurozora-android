@@ -283,3 +283,99 @@ interface LocalOutboxDao {
     @Query("DELETE FROM local_outbox_operations WHERE accountId = :accountId AND kindRaw = :kindRaw")
     suspend fun deleteForKind(accountId: String, kindRaw: Int): Int
 }
+
+@Dao
+interface LocalFeedSnapshotDao {
+    @Query("SELECT * FROM local_feed_snapshots WHERE accountId = :accountId AND tabKey = :tabKey ORDER BY position ASC")
+    suspend fun getForTab(accountId: String, tabKey: String): List<LocalFeedSnapshotEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<LocalFeedSnapshotEntity>)
+
+    @Query("DELETE FROM local_feed_snapshots WHERE accountId = :accountId AND tabKey = :tabKey")
+    suspend fun deleteForTab(accountId: String, tabKey: String): Int
+
+    @Query("DELETE FROM local_feed_snapshots WHERE accountId = :accountId")
+    suspend fun deleteForAccount(accountId: String): Int
+}
+
+@Dao
+interface LocalFeedCursorDao {
+    @Query("SELECT * FROM local_feed_cursors WHERE accountId = :accountId AND tabKey = :tabKey LIMIT 1")
+    suspend fun getForTab(accountId: String, tabKey: String): LocalFeedCursorEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: LocalFeedCursorEntity)
+
+    @Query("DELETE FROM local_feed_cursors WHERE accountId = :accountId AND tabKey = :tabKey")
+    suspend fun deleteForTab(accountId: String, tabKey: String): Int
+
+    @Query("DELETE FROM local_feed_cursors WHERE accountId = :accountId")
+    suspend fun deleteForAccount(accountId: String): Int
+}
+
+@Dao
+interface LocalFeedDraftDao {
+    @Query("SELECT * FROM local_feed_drafts WHERE accountId = :accountId ORDER BY savedAtMillis DESC")
+    suspend fun getForAccount(accountId: String): List<LocalFeedDraftEntity>
+
+    @Query("SELECT * FROM local_feed_drafts WHERE accountId = :accountId AND slot = :slot LIMIT 1")
+    suspend fun getBySlot(accountId: String, slot: String): LocalFeedDraftEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: LocalFeedDraftEntity)
+
+    @Query("DELETE FROM local_feed_drafts WHERE accountId = :accountId AND slot = :slot")
+    suspend fun deleteBySlot(accountId: String, slot: String): Int
+
+    @Query("DELETE FROM local_feed_drafts WHERE accountId = :accountId")
+    suspend fun deleteForAccount(accountId: String): Int
+}
+
+@Dao
+interface LocalFeedFavoriteGifDao {
+    @Query("SELECT * FROM local_feed_favorite_gifs WHERE accountId = :accountId ORDER BY savedAtMillis DESC")
+    suspend fun getForAccount(accountId: String): List<LocalFeedFavoriteGifEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: LocalFeedFavoriteGifEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<LocalFeedFavoriteGifEntity>)
+
+    @Query("DELETE FROM local_feed_favorite_gifs WHERE accountId = :accountId AND url = :url")
+    suspend fun deleteByUrl(accountId: String, url: String): Int
+
+    @Query("DELETE FROM local_feed_favorite_gifs WHERE accountId = :accountId")
+    suspend fun deleteForAccount(accountId: String): Int
+}
+
+@Dao
+interface LocalFeedRecentGlyphDao {
+    @Query("SELECT * FROM local_feed_recent_glyphs WHERE accountId = :accountId ORDER BY score DESC, lastUsedAtMillis DESC")
+    suspend fun getForAccount(accountId: String): List<LocalFeedRecentGlyphEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: LocalFeedRecentGlyphEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<LocalFeedRecentGlyphEntity>)
+
+    @Query("DELETE FROM local_feed_recent_glyphs WHERE accountId = :accountId")
+    suspend fun deleteForAccount(accountId: String): Int
+}
+
+@Dao
+interface LocalFeedBookmarkDao {
+    @Query("SELECT * FROM local_feed_bookmarks WHERE accountId = :accountId ORDER BY bookmarkedAtEpochMs DESC")
+    suspend fun getForAccount(accountId: String): List<LocalFeedBookmarkEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: LocalFeedBookmarkEntity)
+
+    @Query("DELETE FROM local_feed_bookmarks WHERE accountId = :accountId AND messageId = :messageId")
+    suspend fun deleteByMessageId(accountId: String, messageId: String): Int
+
+    @Query("DELETE FROM local_feed_bookmarks WHERE accountId = :accountId")
+    suspend fun deleteForAccount(accountId: String): Int
+}
