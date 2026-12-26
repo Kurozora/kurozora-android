@@ -103,3 +103,8 @@ composeApp/kurozora.db
 
 # Junie workspace state
 /.junie/
+
+# Local agent instructions and planning notes
+/.agents/
+/AGENTS.md
+/docs/*.md
