@@ -109,12 +109,33 @@ fun FeedScreen(
     val scope = rememberCoroutineScope()
     val haptics = rememberKurozoraHaptics()
     val state by viewModel.state.collectAsState()
-    val listState = rememberLazyListState()
+    val exploreListState = rememberLazyListState()
+    val homeListState = rememberLazyListState()
+    val listState = if (state.activeTab == FeedTab.HOME) homeListState else exploreListState
     val activePaged = state.activePaged
     val maxChars = FeedMessage.maxCharacterLimit
     val remainingChars = maxChars - state.composer.content.length
     var pendingBlockTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     val fabState = rememberFeedComposerFabState()
+    val blockedUserIds = appState.blockedUserIds.filterValues { it }.keys.toSet()
+    val visibleFeedItems = remember(
+        activePaged.items,
+        blockedUserIds,
+        state.mutedUserIds,
+        state.mutedConversationIds,
+    ) {
+        val seen = HashSet<String>(activePaged.items.size)
+        activePaged.items.filter { msg ->
+            val authorId = msg.relationships.users.data.firstOrNull()?.id.orEmpty()
+            val parentAuthorId = msg.relationships.parent?.data?.firstOrNull()
+                ?.relationships?.users?.data?.firstOrNull()?.id.orEmpty()
+            val blocked = (authorId.isNotBlank() && authorId in blockedUserIds) ||
+                (parentAuthorId.isNotBlank() && parentAuthorId in blockedUserIds)
+            val muted = (authorId.isNotBlank() && authorId in state.mutedUserIds) ||
+                msg.id in state.mutedConversationIds
+            !blocked && !muted && seen.add(msg.id)
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (state.explorePaged.items.isEmpty()) {
@@ -126,6 +147,15 @@ fun FeedScreen(
         if (!initialMessageId.isNullOrBlank()) {
             viewModel.openMessageById(initialMessageId)
         }
+    }
+
+    LaunchedEffect(state.actionBanner, state.actionError) {
+        val banner = state.actionBanner
+        val error = state.actionError
+        if (banner == null && error == null) return@LaunchedEffect
+        banner?.let { topBannerState?.showSuccess(it) }
+        error?.let { topBannerState?.showError(it) }
+        viewModel.clearBanners()
     }
 
     LaunchedEffect(state.timedOutErrorToken) {
@@ -189,8 +219,8 @@ fun FeedScreen(
                     FeedTab.entries.forEach { tab ->
                         val isSelected = state.activeTab == tab
                         val tabLabel = when (tab) {
-                            FeedTab.EXPLORE -> stringResource(R.string.feed_tab_explore)
-                            FeedTab.HOME -> stringResource(R.string.feed_tab_home)
+                            FeedTab.EXPLORE -> stringResource(R.string.feed_tab_for_you)
+                            FeedTab.HOME -> stringResource(R.string.feed_tab_following)
                         }
                         Box(
                             modifier = Modifier
@@ -210,53 +240,6 @@ fun FeedScreen(
                         }
                     }
                 }
-
-                // Inline feedback banners
-                state.actionBanner?.let { banner ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(KurozoraDimens.ShapeMd)
-                            .background(colors.successGreen.copy(alpha = 0.14f))
-                            .border(1.dp, colors.successGreen.copy(alpha = 0.45f), KurozoraDimens.ShapeMd)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(banner, color = colors.successGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.action_dismiss),
-                            tint = colors.successGreen,
-                            modifier = Modifier
-                                .size(16.dp)
-                                .clickable { viewModel.clearBanners() }
-                        )
-                    }
-                }
-
-                state.actionError?.let { err ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(KurozoraDimens.ShapeMd)
-                            .background(colors.dangerRed.copy(alpha = 0.14f))
-                            .border(1.dp, colors.dangerRed.copy(alpha = 0.45f), KurozoraDimens.ShapeMd)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(err, color = colors.dangerRed, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.action_dismiss),
-                            tint = colors.dangerRed,
-                            modifier = Modifier
-                                .size(16.dp)
-                                .clickable { viewModel.clearBanners() }
-                        )
-                    }
-                }
             }
             HorizontalDivider(color = colors.borderPrimary)
         }
@@ -271,7 +254,8 @@ fun FeedScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     state.composer.targetMessage?.let { target ->
-                        val targetHandle = target.relationships.users.data.firstOrNull()?.attributes?.slug ?: "user"
+                        val targetHandle = target.relationships.users.data.firstOrNull()?.attributes?.slug
+                            ?.takeIf { it.isNotBlank() } ?: stringResource(R.string.member_fallback_name)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -279,10 +263,10 @@ fun FeedScreen(
                         ) {
                             Text(
                                 text = when (state.composer.mode) {
-                                    ComposerMode.REPLY -> "Replying to @$targetHandle"
-                                    ComposerMode.QUOTE -> "Quoting @$targetHandle"
-                                    ComposerMode.EDIT -> "Editing your post"
-                                    ComposerMode.NEW_MESSAGE -> "New Post"
+                                    ComposerMode.REPLY -> stringResource(R.string.feed_compose_replying_to, targetHandle)
+                                    ComposerMode.QUOTE -> stringResource(R.string.feed_compose_quoting, targetHandle)
+                                    ComposerMode.EDIT -> stringResource(R.string.feed_compose_editing_post)
+                                    ComposerMode.NEW_MESSAGE -> stringResource(R.string.feed_compose_new_post_label)
                                 },
                                 color = colors.tint,
                                 fontSize = 12.sp,
@@ -340,9 +324,9 @@ fun FeedScreen(
                         ) {
                             if (state.composer.content.isEmpty()) {
                                 val placeholder = when (state.composer.mode) {
-                                    ComposerMode.REPLY -> "Write your reply…"
-                                    ComposerMode.QUOTE -> "Add your comment to quote…"
-                                    ComposerMode.EDIT -> "Edit your post…"
+                                    ComposerMode.REPLY -> stringResource(R.string.feed_reply_placeholder)
+                                    ComposerMode.QUOTE -> stringResource(R.string.feed_compose_quote_hint)
+                                    ComposerMode.EDIT -> stringResource(R.string.feed_compose_edit_hint)
                                     ComposerMode.NEW_MESSAGE -> stringResource(R.string.feed_compose_placeholder)
                                 }
                                 Text(placeholder, color = colors.textSecondary, fontSize = 14.sp)
@@ -393,8 +377,8 @@ fun FeedScreen(
                             val canPost = state.composer.content.isNotBlank() && !state.composer.isPosting
                             val activeLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
                             val buttonLabel = when {
-                                state.composer.isPosting && state.composer.mode == ComposerMode.EDIT -> "SAVING…"
-                                state.composer.isPosting -> "POSTING…"
+                                state.composer.isPosting && state.composer.mode == ComposerMode.EDIT -> stringResource(R.string.feed_status_saving)
+                                state.composer.isPosting -> stringResource(R.string.feed_status_posting)
                                 state.composer.mode == ComposerMode.EDIT -> stringResource(R.string.action_save).uppercase(activeLocale)
                                 state.composer.mode == ComposerMode.REPLY -> stringResource(R.string.action_reply).uppercase(activeLocale)
                                 state.composer.mode == ComposerMode.QUOTE -> stringResource(R.string.action_quote).uppercase(activeLocale)
@@ -502,17 +486,19 @@ fun FeedScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = if (state.activeTab == FeedTab.HOME) "Your Home feed is quiet" else "No feed posts yet",
+                            text = stringResource(
+                                if (state.activeTab == FeedTab.HOME) R.string.feed_home_empty_title
+                                else R.string.feed_explore_empty_title
+                            ),
                             color = colors.textPrimary,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (state.activeTab == FeedTab.HOME) {
-                                "Follow other users or switch to Explore to discover community posts."
-                            } else {
-                                "Be the first to share an update with the Kurozora community!"
-                            },
+                            text = stringResource(
+                                if (state.activeTab == FeedTab.HOME) R.string.feed_home_empty_message
+                                else R.string.feed_explore_empty_message
+                            ),
                             color = colors.textSecondary,
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center
@@ -521,17 +507,15 @@ fun FeedScreen(
                 }
             }
             else -> {
-                val visibleFeedItems = activePaged.items.filterNot { msg ->
-                    val authorId = msg.relationships.users.data.firstOrNull()?.id.orEmpty()
-                    authorId.isNotBlank() && appState.blockedUserIds[authorId] == true
-                }
                 itemsIndexed(
                     items = visibleFeedItems,
-                    key = { index, msg -> "${state.activeTab.name}_${msg.id}_$index" },
+                    // Deduplicated above so stable keys stay unique across prepends/pagination without index churn.
+                    key = { _, msg -> "${state.activeTab.name}_${msg.id}" },
                     contentType = { _, _ -> "feed_message" },
                 ) { _, msg ->
                     val author = msg.relationships.users.data.firstOrNull()
-                    val authorName = author?.attributes?.username?.takeIf { it.isNotBlank() } ?: "Kurozora Member"
+                    val authorName = author?.attributes?.username?.takeIf { it.isNotBlank() }
+                        ?: stringResource(R.string.member_fallback_name)
                     val isOwn = appState.isAuthenticated &&
                         appState.currentUserId.isNotBlank() &&
                         author?.id == appState.currentUserId
@@ -569,7 +553,7 @@ fun FeedScreen(
                             { viewModel.requestDeleteMessage(msg) }
                         } else null,
                         onShareClick = {
-                            appState.activeShareUrl = "$authorName’s Post" to "https://kurozora.app/feed/${msg.id}"
+                            appState.activeShareUrl = resources.getString(R.string.feed_share_post_title, authorName) to "https://kurozora.app/feed/${msg.id}"
                         },
                         onReportClick = {
                             if (appState.isAuthenticated) viewModel.openReportDialog(msg)
@@ -703,50 +687,68 @@ internal fun FeedMessageActionDialogs(
 
     // Delete Confirmation Dialog
     state.deletingMessage?.let {
-        Dialog(onDismissRequest = { if (!state.isDeleting) viewModel.dismissDeleteMessage() }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(KurozoraDimens.ShapeXl)
-                    .background(colors.bgPrimary)
-                    .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(stringResource(R.string.feed_delete_title), color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    text = stringResource(R.string.feed_delete_message),
-                    color = colors.textSecondary,
-                    fontSize = 13.sp
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Box(
-                        modifier = Modifier
-                            .clip(KurozoraDimens.ShapeMd)
-                            .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
-                            .clickable(enabled = !state.isDeleting) { viewModel.dismissDeleteMessage() }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Text(stringResource(R.string.action_cancel).uppercase(currentAppLocale()), color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(KurozoraDimens.ShapeMd)
-                            .background(if (state.isDeleting) colors.dangerRed.copy(alpha = 0.55f) else colors.dangerRed)
-                            .clickable(enabled = !state.isDeleting) {
-                                haptics.reject()
-                                viewModel.confirmDeleteMessage()
-                            }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = if (state.isDeleting) "DELETING…" else "DELETE",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+        FeedDeleteConfirmationDialog(
+            isDeleting = state.isDeleting,
+            onDismiss = { viewModel.dismissDeleteMessage() },
+            onConfirm = {
+                haptics.reject()
+                viewModel.confirmDeleteMessage()
+            },
+        )
+    }
+}
+
+@Composable
+internal fun FeedDeleteConfirmationDialog(
+    isDeleting: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    Dialog(onDismissRequest = { if (!isDeleting) onDismiss() }) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(KurozoraDimens.ShapeXl)
+                .background(colors.bgPrimary)
+                .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(stringResource(R.string.feed_delete_title), color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = stringResource(R.string.feed_delete_message),
+                color = colors.textSecondary,
+                fontSize = 13.sp
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Box(
+                    modifier = Modifier
+                        .clip(KurozoraDimens.ShapeMd)
+                        .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
+                        .clickable(enabled = !isDeleting) { onDismiss() }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(stringResource(R.string.action_cancel).uppercase(currentAppLocale()), color = colors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(KurozoraDimens.ShapeMd)
+                        .background(if (isDeleting) colors.dangerRed.copy(alpha = 0.55f) else colors.dangerRed)
+                        .clickable(enabled = !isDeleting) { onConfirm() }
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = if (isDeleting) {
+                            stringResource(R.string.feed_status_deleting)
+                        } else {
+                            stringResource(R.string.action_delete).uppercase(currentAppLocale())
+                        },
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -849,8 +851,17 @@ internal fun ColumnScope.FeedThreadBody(
     onDismissForNavigation: () -> Unit = viewModel::closeRepliesSheet,
 ) {
     val colors = LocalKurozoraColors.current
+    val resources = LocalResources.current
     val repliesListState = rememberLazyListState()
     val repliesPaged = state.repliesPaged
+    val uniqueReplies = remember(repliesPaged.items, state.mutedUserIds) {
+        val seen = HashSet<String>(repliesPaged.items.size)
+        repliesPaged.items.filter { reply ->
+            val uid = reply.relationships.users.data.firstOrNull()?.id.orEmpty()
+            val muted = uid.isNotBlank() && uid in state.mutedUserIds
+            !muted && seen.add(reply.id)
+        }
+    }
     val maxChars = FeedMessage.maxCharacterLimit
     val remaining = maxChars - state.replyDraft.length
 
@@ -967,8 +978,9 @@ internal fun ColumnScope.FeedThreadBody(
                     { viewModel.requestDeleteMessage(parent) }
                 } else null,
                 onShareClick = {
-                    val name = parentAuthor?.attributes?.username ?: "User"
-                    appState.activeShareUrl = "$name’s Post" to "https://kurozora.app/feed/${parent.id}"
+                    val name = parentAuthor?.attributes?.username?.takeIf { it.isNotBlank() }
+                        ?: resources.getString(R.string.member_fallback_name)
+                    appState.activeShareUrl = resources.getString(R.string.feed_share_post_title, name) to "https://kurozora.app/feed/${parent.id}"
                 },
                 onReportClick = {
                     if (appState.isAuthenticated) viewModel.openReportDialog(parent)
@@ -1015,8 +1027,8 @@ internal fun ColumnScope.FeedThreadBody(
             }
             else -> {
                 itemsIndexed(
-                    items = repliesPaged.items,
-                    key = { idx, reply -> "reply_${reply.id}_$idx" },
+                    items = uniqueReplies,
+                    key = { _, reply -> "reply_${reply.id}" },
                     contentType = { _, _ -> "feed_reply" },
                 ) { _, reply ->
                     val replyAuthor = reply.relationships.users.data.firstOrNull()
@@ -1058,8 +1070,9 @@ internal fun ColumnScope.FeedThreadBody(
                             { viewModel.requestDeleteMessage(reply) }
                         } else null,
                         onShareClick = {
-                            val name = replyAuthor?.attributes?.username ?: "User"
-                            appState.activeShareUrl = "$name’s Reply" to "https://kurozora.app/feed/${reply.id}"
+                            val name = replyAuthor?.attributes?.username?.takeIf { it.isNotBlank() }
+                                ?: resources.getString(R.string.member_fallback_name)
+                            appState.activeShareUrl = resources.getString(R.string.feed_share_reply_title, name) to "https://kurozora.app/feed/${reply.id}"
                         },
                         onReportClick = {
                             if (appState.isAuthenticated) viewModel.openReportDialog(reply)
@@ -1167,7 +1180,11 @@ internal fun ColumnScope.FeedThreadBody(
                     ) {
                         val replyActiveLocale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
                         Text(
-                            text = if (state.isPostingReply) "REPLYING…" else stringResource(R.string.action_reply).uppercase(replyActiveLocale),
+                            text = if (state.isPostingReply) {
+                                stringResource(R.string.feed_status_replying)
+                            } else {
+                                stringResource(R.string.action_reply).uppercase(replyActiveLocale)
+                            },
                             color = if (canReply) colors.btnTintedText else colors.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold

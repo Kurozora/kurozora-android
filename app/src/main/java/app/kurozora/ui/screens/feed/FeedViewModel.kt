@@ -1,6 +1,14 @@
 package app.kurozora.ui.screens.feed
 
 import app.kurozora.ui.R
+import app.kurozora.core.feed.contracts.DefaultFeedModerationActions
+import app.kurozora.core.feed.contracts.FeedBookmarkRepository
+import app.kurozora.core.feed.contracts.FeedCapabilities
+import app.kurozora.core.feed.contracts.FeedModerationActions
+import app.kurozora.core.feed.contracts.FeedRealtimeEvent
+import app.kurozora.core.feed.contracts.FeedRealtimeSource
+import app.kurozora.core.feed.contracts.FeedSnapshotCache
+import app.kurozora.core.feed.persistence.RoomFeedSnapshotCache
 import app.kurozora.core.i18n.AppStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,19 +16,25 @@ import app.kurozora.core.settings.AccountManager
 import app.kurozora.core.util.PagedState
 import app.kurozora.core.util.displayContent
 import app.kurozora.core.util.toKitReportReason
+import app.kurozora.core.util.withFollowState
 import app.kurozora.core.util.withImmutableEdit
 import app.kurozora.core.util.withImmutableHeart
 import app.kurozora.core.util.withImmutablePin
 import app.kurozora.core.util.withImmutableReplyDelta
 import app.kurozora.core.util.withImmutableReshare
+import kurozorakit.data.enums.FollowStatus
 import app.kurozora.ui.components.ErrorMessageProvider
 import app.kurozora.ui.screens.feed.compose.FeedComposerEvents
 import app.kurozora.ui.screens.feed.compose.FeedComposerResult
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kurozorakit.core.KurozoraKit
 import kurozorakit.data.models.feed.message.FeedMessage
 import kurozorakit.data.models.feed.message.FeedMessageRequest
@@ -43,11 +57,21 @@ class FeedViewModel(
     private val strings: AppStrings = AppStrings.ResourceIds,
     composerEvents: FeedComposerEvents? = null,
     private val messageSync: FeedMessageSync? = null,
+    private val snapshotCache: FeedSnapshotCache? = null,
+    private val bookmarkRepository: FeedBookmarkRepository? = null,
+    private val capabilities: FeedCapabilities = FeedCapabilities.Current,
+    private val realtimeSource: FeedRealtimeSource? = null,
+    private val moderationActions: FeedModerationActions? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _state = MutableStateFlow(FeedState())
     val state: StateFlow<FeedState> = _state.asStateFlow()
 
     private var lastObservedAccountId: String? = accountManager?.activeAccount?.value?.id
+    private var exploreLoadJob: Job? = null
+    private var homeLoadJob: Job? = null
+    private var exploreLoadMoreJob: Job? = null
+    private var homeLoadMoreJob: Job? = null
 
     init {
         composerEvents?.let { events ->
@@ -58,12 +82,19 @@ class FeedViewModel(
                 sync.changes.collect { change -> if (change.source !== this@FeedViewModel) onMessageChange(change) }
             }
         }
+        realtimeSource?.let { source ->
+            viewModelScope.launch { source.events.collect(::onRealtimeEvent) }
+        }
         accountManager?.let { manager ->
             viewModelScope.launch {
                 manager.activeAccount.collect { account ->
                     val nextId = account?.id
                     if (nextId != lastObservedAccountId) {
                         lastObservedAccountId = nextId
+                        exploreLoadJob?.cancel()
+                        homeLoadJob?.cancel()
+                        exploreLoadMoreJob?.cancel()
+                        homeLoadMoreJob?.cancel()
                         _state.value = FeedState(
                             activeTab = _state.value.activeTab,
                             explorePaged = PagedState(),
@@ -74,6 +105,54 @@ class FeedViewModel(
                 }
             }
         }
+    }
+
+    private fun activeAccountId(): String =
+        accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
+            ?: RoomFeedSnapshotCache.GUEST_ACCOUNT_ID
+
+    private fun onRealtimeEvent(event: FeedRealtimeEvent) {
+        when (event) {
+            is FeedRealtimeEvent.NewPostHint -> {
+                if (event.count <= 0) return
+                val hint = FeedNewPostsHint(event.count, event.avatarUrls)
+                _state.update { s ->
+                    when (event.tabKey) {
+                        FeedTab.HOME.tabKey -> s.copy(newPostsHintHome = hint)
+                        else -> s.copy(newPostsHintExplore = hint)
+                    }
+                }
+            }
+            is FeedRealtimeEvent.MessageUpdated -> updateMessageAcrossLists(event.message.id) { event.message }
+            is FeedRealtimeEvent.MessagePinned -> updateMessageAcrossLists(event.messageId) { it.withImmutablePin(event.isPinned) }
+            is FeedRealtimeEvent.MessageDeleted -> removeMessageAcrossLists(event.messageId)
+            is FeedRealtimeEvent.MetricsChanged -> updateMessageAcrossLists(event.messageId) { msg ->
+                val m = msg.attributes.metrics
+                msg.copy(
+                    attributes = msg.attributes.copy(
+                        metrics = m.copy(
+                            heartCount = event.heartCount ?: m.heartCount,
+                            replyCount = event.replyCount ?: m.replyCount,
+                            reShareCount = event.reShareCount ?: m.reShareCount,
+                        )
+                    )
+                )
+            }
+        }
+    }
+
+    fun dismissNewPostsHint(tab: FeedTab = _state.value.activeTab) {
+        _state.update { s ->
+            when (tab) {
+                FeedTab.EXPLORE -> s.copy(newPostsHintExplore = null)
+                FeedTab.HOME -> s.copy(newPostsHintHome = null)
+            }
+        }
+    }
+
+    fun applyNewPostsRefresh() {
+        dismissNewPostsHint(_state.value.activeTab)
+        refreshActiveFeed()
     }
 
     /** Applies a change another feed or thread made, so both show the same message. */
@@ -89,10 +168,18 @@ class FeedViewModel(
             }
             is FeedMessageChange.Pinned -> updateMessageAcrossLists(change.messageId) { it.withImmutablePin(change.isPinned) }
             is FeedMessageChange.UserBlocked -> filterBlockedUser(change.userId)
-            is FeedMessageChange.Bookmarked,
-            is FeedMessageChange.PollVoted,
-            is FeedMessageChange.UserMuted,
-            is FeedMessageChange.ConversationMuted -> Unit
+            is FeedMessageChange.Bookmarked -> _state.update { s ->
+                s.copy(bookmarkedIds = s.bookmarkedIds + (change.messageId to change.isBookmarked))
+            }
+            is FeedMessageChange.UserMuted -> _state.update { s ->
+                val next = if (change.isMuted) s.mutedUserIds + change.userId else s.mutedUserIds - change.userId
+                s.copy(mutedUserIds = next)
+            }
+            is FeedMessageChange.ConversationMuted -> _state.update { s ->
+                val next = if (change.isMuted) s.mutedConversationIds + change.messageId else s.mutedConversationIds - change.messageId
+                s.copy(mutedConversationIds = next)
+            }
+            is FeedMessageChange.PollVoted -> Unit
         }
     }
 
@@ -148,7 +235,7 @@ class FeedViewModel(
         showBanner: Boolean = true,
     ) {
         updateMessageAcrossLists(messageId) { msg -> msg.withImmutableEdit(content, isNSFW, isSpoiler) }
-        if (showBanner) _state.update { it.copy(actionBanner = "Post updated.", actionError = null) }
+        if (showBanner) _state.update { it.copy(actionBanner = strings.get(R.string.feed_banner_post_updated), actionError = null) }
     }
 
     private fun applyPosted(
@@ -186,9 +273,9 @@ class FeedViewModel(
         _state.update {
             it.copy(
                 actionBanner = when {
-                    isReply -> "Reply posted."
-                    isReShare -> "Quote posted."
-                    else -> "Post published."
+                    isReply -> strings.get(R.string.feed_banner_reply_posted)
+                    isReShare -> strings.get(R.string.feed_banner_quote_posted)
+                    else -> strings.get(R.string.feed_banner_post_published)
                 },
                 actionError = null,
             )
@@ -234,16 +321,37 @@ class FeedViewModel(
     }
 
     fun loadExploreFeed(forceRefresh: Boolean = false) {
-        viewModelScope.launch {
+        exploreLoadJob?.cancel()
+        exploreLoadMoreJob?.cancel()
+        val requestAccount = activeAccountId()
+        exploreLoadJob = viewModelScope.launch {
+            if (!forceRefresh && _state.value.explorePaged.items.isEmpty() && snapshotCache != null) {
+                val cached = withContext(ioDispatcher) { snapshotCache.load(requestAccount, FeedTab.EXPLORE.tabKey) }
+                if (requestAccount != activeAccountId()) return@launch
+                if (cached != null && _state.value.explorePaged.items.isEmpty()) {
+                    _state.update {
+                        it.copy(
+                            explorePaged = it.explorePaged.replaceItems(
+                                newItems = cached.items,
+                                newNext = cached.nextCursor,
+                                keySelector = { msg -> msg.id },
+                            ),
+                            isExploreShowingSnapshot = true,
+                        )
+                    }
+                }
+            }
             _state.update {
                 it.copy(
-                    isRefreshing = forceRefresh || it.explorePaged.items.isNotEmpty(),
+                    isRefreshingExplore = forceRefresh || it.explorePaged.items.isNotEmpty(),
                     explorePaged = it.explorePaged.startInitialLoad(clearExisting = false),
                     actionError = null,
+                    newPostsHintExplore = null,
                 )
             }
             when (val result = kurozoraKit.feed().getExploreFeed(next = null, limit = 25)) {
                 is Result.Success -> {
+                    if (requestAccount != activeAccountId()) return@launch
                     _state.update {
                         it.copy(
                             explorePaged = it.explorePaged.replaceItems(
@@ -251,18 +359,25 @@ class FeedViewModel(
                                 newNext = result.data.next,
                                 keySelector = { msg -> msg.id },
                             ),
-                            isRefreshing = false,
+                            isRefreshingExplore = false,
+                            isExploreShowingSnapshot = false,
                         )
+                    }
+                    snapshotCache?.let { cache ->
+                        withContext(ioDispatcher) {
+                            cache.save(requestAccount, FeedTab.EXPLORE.tabKey, result.data.data, result.data.next)
+                        }
                     }
                 }
                 is Result.Error -> {
+                    if (requestAccount != activeAccountId()) return@launch
                     _state.update {
                         it.copy(
                             explorePaged = it.explorePaged.withInitialError(
                                 message = ErrorMessageProvider.getMessage(result.error),
                                 offline = result.error is KurozoraError.OfflineError,
                             ),
-                            isRefreshing = false,
+                            isRefreshingExplore = false,
                         )
                     }
                 }
@@ -272,26 +387,50 @@ class FeedViewModel(
 
     fun loadHomeFeed(forceRefresh: Boolean = false) {
         if (!hasSession()) {
+            homeLoadJob?.cancel()
+            homeLoadMoreJob?.cancel()
             _state.update {
                 it.copy(
                     isHomeRequiresAuth = true,
                     homePaged = PagedState(),
-                    isRefreshing = false,
+                    isRefreshingHome = false,
+                    isHomeShowingSnapshot = false,
                 )
             }
             return
         }
-        viewModelScope.launch {
+        homeLoadJob?.cancel()
+        homeLoadMoreJob?.cancel()
+        val requestAccount = activeAccountId()
+        homeLoadJob = viewModelScope.launch {
+            if (!forceRefresh && _state.value.homePaged.items.isEmpty() && snapshotCache != null) {
+                val cached = withContext(ioDispatcher) { snapshotCache.load(requestAccount, FeedTab.HOME.tabKey) }
+                if (requestAccount != activeAccountId()) return@launch
+                if (cached != null && _state.value.homePaged.items.isEmpty()) {
+                    _state.update {
+                        it.copy(
+                            homePaged = it.homePaged.replaceItems(
+                                newItems = cached.items,
+                                newNext = cached.nextCursor,
+                                keySelector = { msg -> msg.id },
+                            ),
+                            isHomeShowingSnapshot = true,
+                        )
+                    }
+                }
+            }
             _state.update {
                 it.copy(
                     isHomeRequiresAuth = false,
-                    isRefreshing = forceRefresh || it.homePaged.items.isNotEmpty(),
+                    isRefreshingHome = forceRefresh || it.homePaged.items.isNotEmpty(),
                     homePaged = it.homePaged.startInitialLoad(clearExisting = false),
                     actionError = null,
+                    newPostsHintHome = null,
                 )
             }
             when (val result = kurozoraKit.feed().getHomeFeed(next = null, limit = 25)) {
                 is Result.Success -> {
+                    if (requestAccount != activeAccountId()) return@launch
                     _state.update {
                         it.copy(
                             homePaged = it.homePaged.replaceItems(
@@ -299,18 +438,25 @@ class FeedViewModel(
                                 newNext = result.data.next,
                                 keySelector = { msg -> msg.id },
                             ),
-                            isRefreshing = false,
+                            isRefreshingHome = false,
+                            isHomeShowingSnapshot = false,
                         )
+                    }
+                    snapshotCache?.let { cache ->
+                        withContext(ioDispatcher) {
+                            cache.save(requestAccount, FeedTab.HOME.tabKey, result.data.data, result.data.next)
+                        }
                     }
                 }
                 is Result.Error -> {
+                    if (requestAccount != activeAccountId()) return@launch
                     _state.update {
                         it.copy(
                             homePaged = it.homePaged.withInitialError(
                                 message = ErrorMessageProvider.getMessage(result.error),
                                 offline = result.error is KurozoraError.OfflineError,
                             ),
-                            isRefreshing = false,
+                            isRefreshingHome = false,
                         )
                     }
                 }
@@ -329,11 +475,14 @@ class FeedViewModel(
         val current = _state.value.explorePaged
         if (!current.canLoadMore) return
         val cursor = current.nextUrl ?: return
+        val requestAccount = activeAccountId()
 
-        viewModelScope.launch {
+        exploreLoadMoreJob?.cancel()
+        exploreLoadMoreJob = viewModelScope.launch {
             _state.update { it.copy(explorePaged = it.explorePaged.startLoadMore()) }
             when (val result = kurozoraKit.feed().getExploreFeed(next = cursor, limit = 25)) {
                 is Result.Success -> {
+                    if (requestAccount != activeAccountId()) return@launch
                     _state.update {
                         it.copy(
                             explorePaged = it.explorePaged.appendItems(
@@ -345,6 +494,7 @@ class FeedViewModel(
                     }
                 }
                 is Result.Error -> {
+                    if (requestAccount != activeAccountId()) return@launch
                     _state.update {
                         it.copy(
                             explorePaged = it.explorePaged.withLoadMoreError(
@@ -363,11 +513,14 @@ class FeedViewModel(
         val current = _state.value.homePaged
         if (!current.canLoadMore) return
         val cursor = current.nextUrl ?: return
+        val requestAccount = activeAccountId()
 
-        viewModelScope.launch {
+        homeLoadMoreJob?.cancel()
+        homeLoadMoreJob = viewModelScope.launch {
             _state.update { it.copy(homePaged = it.homePaged.startLoadMore()) }
             when (val result = kurozoraKit.feed().getHomeFeed(next = cursor, limit = 25)) {
                 is Result.Success -> {
+                    if (requestAccount != activeAccountId()) return@launch
                     _state.update {
                         it.copy(
                             homePaged = it.homePaged.appendItems(
@@ -379,6 +532,7 @@ class FeedViewModel(
                     }
                 }
                 is Result.Error -> {
+                    if (requestAccount != activeAccountId()) return@launch
                     _state.update {
                         it.copy(
                             homePaged = it.homePaged.withLoadMoreError(
@@ -532,38 +686,51 @@ class FeedViewModel(
 
     fun toggleHeart(messageId: String) {
         if (!hasSession()) return
+        if (messageId in _state.value.pendingHeartIds) return
         val snapshot = findMessage(messageId) ?: return
-        val nextHeart = !(snapshot.attributes.isHearted == true)
-        val nextCount = (snapshot.attributes.metrics.heartCount + if (nextHeart) 1 else -1).coerceAtLeast(0)
+        val requestAccount = activeAccountId()
+        val prevHeart = snapshot.attributes.isHearted == true
+        val prevCount = snapshot.attributes.metrics.heartCount
+        val nextHeart = !prevHeart
+        val nextCount = (prevCount + if (nextHeart) 1 else -1).coerceAtLeast(0)
 
+        _state.update { it.copy(pendingHeartIds = it.pendingHeartIds + messageId) }
         updateMessageAcrossLists(messageId) { it.withImmutableHeart(nextHeart, nextCount) }
         publishMessage(messageId)
 
         viewModelScope.launch {
-            when (val res = kurozoraKit.feed().heartFeedMessage(messageId)) {
-                is Result.Success -> {
-                    val serverHeart = res.data.data.isHearted
-                    if (serverHeart != null && serverHeart != nextHeart) {
-                        val reconciledCount = (snapshot.attributes.metrics.heartCount +
-                            if (serverHeart && snapshot.attributes.isHearted != true) 1
-                            else if (!serverHeart && snapshot.attributes.isHearted == true) -1
-                            else 0).coerceAtLeast(0)
-                        updateMessageAcrossLists(messageId) {
-                            it.withImmutableHeart(serverHeart, reconciledCount)
+            try {
+                when (val res = kurozoraKit.feed().heartFeedMessage(messageId)) {
+                    is Result.Success -> {
+                        if (requestAccount != activeAccountId()) return@launch
+                        val serverHeart = res.data.data.isHearted
+                        if (serverHeart != null && serverHeart != nextHeart) {
+                            val reconciledCount = (prevCount +
+                                if (serverHeart && !prevHeart) 1
+                                else if (!serverHeart && prevHeart) -1
+                                else 0).coerceAtLeast(0)
+                            updateMessageAcrossLists(messageId) {
+                                it.withImmutableHeart(serverHeart, reconciledCount)
+                            }
+                            publishMessage(messageId)
                         }
+                    }
+                    is Result.Error -> {
+                        if (requestAccount != activeAccountId()) return@launch
+                        updateMessageAcrossLists(messageId) { it.withImmutableHeart(prevHeart, prevCount) }
                         publishMessage(messageId)
+                        val timedOut = res.error.isAccountTimedOut
+                        _state.update {
+                            it.copy(
+                                actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                                timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
+                            )
+                        }
                     }
                 }
-                is Result.Error -> {
-                    updateMessageAcrossLists(messageId) { snapshot }
-                    publishMessage(messageId)
-                    val timedOut = res.error.isAccountTimedOut
-                    _state.update {
-                        it.copy(
-                            actionError = ErrorMessageProvider.getDetailedMessage(res.error),
-                            timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
-                        )
-                    }
+            } finally {
+                if (requestAccount == activeAccountId()) {
+                    _state.update { it.copy(pendingHeartIds = it.pendingHeartIds - messageId) }
                 }
             }
         }
@@ -571,35 +738,50 @@ class FeedViewModel(
 
     fun togglePin(messageId: String) {
         if (!hasSession()) return
+        if (messageId in _state.value.pendingPinIds) return
         val snapshot = findMessage(messageId) ?: return
-        val nextPinned = !snapshot.attributes.isPinned
+        val requestAccount = activeAccountId()
+        val prevPinned = snapshot.attributes.isPinned
+        val nextPinned = !prevPinned
 
+        _state.update { it.copy(pendingPinIds = it.pendingPinIds + messageId) }
         updateMessageAcrossLists(messageId) { it.withImmutablePin(nextPinned) }
         publishMessage(messageId)
 
         viewModelScope.launch {
-            when (val res = kurozoraKit.feed().pinFeedMessage(messageId)) {
-                is Result.Success -> {
-                    val serverPinned = res.data.data.isPinned ?: nextPinned
-                    updateMessageAcrossLists(messageId) { it.withImmutablePin(serverPinned) }
-                    publishMessage(messageId)
-                    _state.update {
-                        it.copy(
-                            actionBanner = if (serverPinned) "Post pinned." else "Post unpinned.",
-                            actionError = null,
-                        )
+            try {
+                when (val res = kurozoraKit.feed().pinFeedMessage(messageId)) {
+                    is Result.Success -> {
+                        if (requestAccount != activeAccountId()) return@launch
+                        val serverPinned = res.data.data.isPinned ?: nextPinned
+                        updateMessageAcrossLists(messageId) { it.withImmutablePin(serverPinned) }
+                        publishMessage(messageId)
+                        messageSync?.emit(FeedMessageChange.Pinned(messageId, serverPinned, this@FeedViewModel))
+                        _state.update {
+                            it.copy(
+                                actionBanner = strings.get(
+                                    if (serverPinned) R.string.feed_banner_post_pinned else R.string.feed_banner_post_unpinned
+                                ),
+                                actionError = null,
+                            )
+                        }
+                    }
+                    is Result.Error -> {
+                        if (requestAccount != activeAccountId()) return@launch
+                        updateMessageAcrossLists(messageId) { it.withImmutablePin(prevPinned) }
+                        publishMessage(messageId)
+                        val timedOut = res.error.isAccountTimedOut
+                        _state.update {
+                            it.copy(
+                                actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                                timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
+                            )
+                        }
                     }
                 }
-                is Result.Error -> {
-                    updateMessageAcrossLists(messageId) { snapshot }
-                    publishMessage(messageId)
-                    val timedOut = res.error.isAccountTimedOut
-                    _state.update {
-                        it.copy(
-                            actionError = ErrorMessageProvider.getDetailedMessage(res.error),
-                            timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
-                        )
-                    }
+            } finally {
+                if (requestAccount == activeAccountId()) {
+                    _state.update { it.copy(pendingPinIds = it.pendingPinIds - messageId) }
                 }
             }
         }
@@ -607,55 +789,242 @@ class FeedViewModel(
 
     fun reshareMessage(messageId: String) {
         if (!hasSession()) return
+        if (messageId in _state.value.pendingReshareIds) return
         val snapshot = findMessage(messageId) ?: return
-        val nextCount = snapshot.attributes.metrics.reShareCount + 1
+        if (snapshot.attributes.isReShared && !capabilities.unReshare) return
+        val requestAccount = activeAccountId()
+        val prevReshared = snapshot.attributes.isReShared
+        val prevCount = snapshot.attributes.metrics.reShareCount
+        val nextCount = prevCount + 1
 
+        _state.update { it.copy(pendingReshareIds = it.pendingReshareIds + messageId) }
         updateMessageAcrossLists(messageId) { it.withImmutableReshare(true, nextCount) }
         publishMessage(messageId)
 
         viewModelScope.launch {
-            val content = snapshot.displayContent().ifBlank { "Re-shared" }
-            val res = kurozoraKit.feed().postFeedMessage(
-                FeedMessageRequest(
-                    content = content,
-                    parentIdentity = messageId,
-                    isReply = false,
-                    isReShare = true,
+            try {
+                val content = snapshot.displayContent()
+                    .ifBlank { "Re-shared" }
+                    .take(FeedMessage.maxCharacterLimit)
+                val res = kurozoraKit.feed().postFeedMessage(
+                    FeedMessageRequest(
+                        content = content,
+                        parentIdentity = messageId,
+                        isReply = false,
+                        isReShare = true,
+                    )
                 )
-            )
-            when (res) {
-                is Result.Success -> {
-                    val created = res.data.data
-                    if (created.isNotEmpty()) {
-                        messageSync?.emit(FeedMessageChange.Created(created, this@FeedViewModel))
+                if (requestAccount != activeAccountId()) return@launch
+                when (res) {
+                    is Result.Success -> {
+                        val created = res.data.data
+                        if (created.isNotEmpty()) {
+                            messageSync?.emit(FeedMessageChange.Created(created, this@FeedViewModel))
+                        }
                         _state.update { s ->
                             s.copy(
-                                explorePaged = if (s.explorePaged.items.isNotEmpty()) {
+                                explorePaged = if (created.isNotEmpty() && s.explorePaged.items.isNotEmpty()) {
                                     prependMessages(s.explorePaged, created)
                                 } else s.explorePaged,
-                                homePaged = if (s.homePaged.items.isNotEmpty()) {
+                                homePaged = if (created.isNotEmpty() && s.homePaged.items.isNotEmpty()) {
                                     prependMessages(s.homePaged, created)
                                 } else s.homePaged,
-                                actionBanner = "Re-shared to feed.",
+                                actionBanner = strings.get(R.string.feed_banner_reshared),
                                 actionError = null,
                             )
                         }
-                    } else {
-                        _state.update { it.copy(actionBanner = "Re-shared to feed.", actionError = null) }
+                    }
+                    is Result.Error -> {
+                        updateMessageAcrossLists(messageId) { it.withImmutableReshare(prevReshared, prevCount) }
+                        publishMessage(messageId)
+                        val timedOut = res.error.isAccountTimedOut
+                        _state.update {
+                            it.copy(
+                                actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                                timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
+                            )
+                        }
                     }
                 }
+            } finally {
+                if (requestAccount == activeAccountId()) {
+                    _state.update { it.copy(pendingReshareIds = it.pendingReshareIds - messageId) }
+                }
+            }
+        }
+    }
+
+    fun toggleBookmark(messageId: String) {
+        if (!hasSession()) return
+        if (messageId in _state.value.pendingBookmarkIds) return
+        val repo = bookmarkRepository
+        if (repo == null || !repo.isAvailable) {
+            _state.update {
+                it.copy(actionError = strings.get(R.string.feed_bookmarks_unavailable))
+            }
+            return
+        }
+        val requestAccount = activeAccountId()
+        val prevBookmarked = _state.value.bookmarkedIds[messageId]
+        val nextBookmarked = !(prevBookmarked == true)
+
+        _state.update {
+            it.copy(
+                pendingBookmarkIds = it.pendingBookmarkIds + messageId,
+                bookmarkedIds = it.bookmarkedIds + (messageId to nextBookmarked),
+            )
+        }
+        messageSync?.emit(FeedMessageChange.Bookmarked(messageId, nextBookmarked, this))
+
+        viewModelScope.launch {
+            try {
+                when (val res = repo.toggle(messageId)) {
+                    is Result.Success -> {
+                        if (requestAccount != activeAccountId()) return@launch
+                        val serverBookmarked = res.data
+                        _state.update {
+                            it.copy(
+                                bookmarkedIds = it.bookmarkedIds + (messageId to serverBookmarked),
+                                actionBanner = strings.get(
+                                    if (serverBookmarked) R.string.feed_banner_bookmarked else R.string.feed_banner_bookmark_removed
+                                ),
+                                actionError = null,
+                            )
+                        }
+                        if (serverBookmarked != nextBookmarked) {
+                            messageSync?.emit(FeedMessageChange.Bookmarked(messageId, serverBookmarked, this@FeedViewModel))
+                        }
+                    }
+                    is Result.Error -> {
+                        if (requestAccount != activeAccountId()) return@launch
+                        val restored = if (prevBookmarked != null) {
+                            _state.value.bookmarkedIds + (messageId to prevBookmarked)
+                        } else {
+                            _state.value.bookmarkedIds - messageId
+                        }
+                        _state.update {
+                            it.copy(
+                                bookmarkedIds = restored,
+                                actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                                timedOutErrorToken = if (res.error.isAccountTimedOut) System.nanoTime() else it.timedOutErrorToken,
+                            )
+                        }
+                        messageSync?.emit(FeedMessageChange.Bookmarked(messageId, prevBookmarked == true, this@FeedViewModel))
+                    }
+                }
+            } finally {
+                if (requestAccount == activeAccountId()) {
+                    _state.update { it.copy(pendingBookmarkIds = it.pendingBookmarkIds - messageId) }
+                }
+            }
+        }
+    }
+
+    fun toggleFollowUser(userId: String) {
+        val cleanId = userId.trim()
+        if (cleanId.isEmpty() || !hasSession()) return
+        val actions = moderationActions ?: DefaultFeedModerationActions(kurozoraKit)
+        val requestAccount = activeAccountId()
+        viewModelScope.launch {
+            when (val res = actions.toggleFollow(cleanId)) {
+                is Result.Success -> {
+                    if (requestAccount != activeAccountId()) return@launch
+                    val followed = res.data == FollowStatus.followed
+                    updateAuthorFollowStatusAcrossLists(cleanId, followed)
+                }
                 is Result.Error -> {
-                    updateMessageAcrossLists(messageId) { snapshot }
-                    publishMessage(messageId)
-                    val timedOut = res.error.isAccountTimedOut
+                    if (requestAccount != activeAccountId()) return@launch
                     _state.update {
                         it.copy(
                             actionError = ErrorMessageProvider.getDetailedMessage(res.error),
-                            timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
+                            timedOutErrorToken = if (res.error.isAccountTimedOut) System.nanoTime() else it.timedOutErrorToken,
                         )
                     }
                 }
             }
+        }
+    }
+
+    fun toggleMuteUser(userId: String) {
+        val cleanId = userId.trim()
+        if (cleanId.isEmpty() || !hasSession()) return
+        val actions = moderationActions ?: DefaultFeedModerationActions(kurozoraKit)
+        val requestAccount = activeAccountId()
+        viewModelScope.launch {
+            when (val res = actions.toggleMuteUser(cleanId)) {
+                is Result.Success -> {
+                    if (requestAccount != activeAccountId()) return@launch
+                    val muted = res.data
+                    _state.update { s ->
+                        val next = if (muted) s.mutedUserIds + cleanId else s.mutedUserIds - cleanId
+                        s.copy(mutedUserIds = next, actionError = null)
+                    }
+                    messageSync?.emit(FeedMessageChange.UserMuted(cleanId, muted, this@FeedViewModel))
+                }
+                is Result.Error -> {
+                    if (requestAccount != activeAccountId()) return@launch
+                    _state.update {
+                        it.copy(
+                            actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                            timedOutErrorToken = if (res.error.isAccountTimedOut) System.nanoTime() else it.timedOutErrorToken,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun toggleMuteConversation(messageId: String) {
+        val cleanId = messageId.trim()
+        if (cleanId.isEmpty() || !hasSession()) return
+        val actions = moderationActions ?: DefaultFeedModerationActions(kurozoraKit)
+        val requestAccount = activeAccountId()
+        viewModelScope.launch {
+            when (val res = actions.toggleMuteConversation(cleanId)) {
+                is Result.Success -> {
+                    if (requestAccount != activeAccountId()) return@launch
+                    val muted = res.data
+                    _state.update { s ->
+                        val next = if (muted) s.mutedConversationIds + cleanId else s.mutedConversationIds - cleanId
+                        s.copy(mutedConversationIds = next, actionError = null)
+                    }
+                    messageSync?.emit(FeedMessageChange.ConversationMuted(cleanId, muted, this@FeedViewModel))
+                }
+                is Result.Error -> {
+                    if (requestAccount != activeAccountId()) return@launch
+                    _state.update {
+                        it.copy(
+                            actionError = ErrorMessageProvider.getDetailedMessage(res.error),
+                            timedOutErrorToken = if (res.error.isAccountTimedOut) System.nanoTime() else it.timedOutErrorToken,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun updateAuthorFollowStatusAcrossLists(userId: String, followed: Boolean) {
+        val transform: (FeedMessage) -> FeedMessage = { msg ->
+            val users = msg.relationships.users.data
+            if (users.any { it.id == userId }) {
+                msg.copy(
+                    relationships = msg.relationships.copy(
+                        users = msg.relationships.users.copy(
+                            data = users.map { user ->
+                                if (user.id == userId) user.withFollowState(followed) else user
+                            }
+                        )
+                    )
+                )
+            } else msg
+        }
+        _state.update { s ->
+            s.copy(
+                explorePaged = s.explorePaged.copy(items = s.explorePaged.items.map(transform)),
+                homePaged = s.homePaged.copy(items = s.homePaged.items.map(transform)),
+                repliesPaged = s.repliesPaged.copy(items = s.repliesPaged.items.map(transform)),
+                activeThreadMessage = s.activeThreadMessage?.let(transform),
+            )
         }
     }
 
@@ -678,17 +1047,24 @@ class FeedViewModel(
                     val parentInThread = _state.value.activeThreadMessage
                     val wasReplyInOpenThread = parentInThread != null &&
                         _state.value.repliesPaged.items.any { it.id == target.id }
+                    val embeddedParentId = target.relationships.parent?.data?.firstOrNull()?.id
+                        ?.takeIf { it.isNotBlank() }
                     removeMessageAcrossLists(target.id)
                     messageSync?.emit(FeedMessageChange.Removed(target.id, this@FeedViewModel))
-                    if (wasReplyInOpenThread) {
-                        updateMessageAcrossLists(parentInThread.id) { it.withImmutableReplyDelta(-1) }
-                        publishMessage(parentInThread.id)
+                    val replyParentId = when {
+                        wasReplyInOpenThread -> parentInThread.id
+                        target.attributes.isReply && embeddedParentId != null -> embeddedParentId
+                        else -> null
+                    }
+                    if (replyParentId != null && findMessage(replyParentId) != null) {
+                        updateMessageAcrossLists(replyParentId) { it.withImmutableReplyDelta(-1) }
+                        publishMessage(replyParentId)
                     }
                     _state.update {
                         it.copy(
                             deletingMessage = null,
                             isDeleting = false,
-                            actionBanner = "Post deleted.",
+                            actionBanner = strings.get(R.string.feed_banner_post_deleted),
                             actionError = null,
                         )
                     }
@@ -728,7 +1104,7 @@ class FeedViewModel(
                 _state.update {
                     it.copy(
                         reportingMessage = null,
-                        actionBanner = "Report submitted. Thank you for helping keep Kurozora safe.",
+                        actionBanner = strings.get(R.string.feed_banner_report_submitted),
                         actionError = null,
                     )
                 }
@@ -753,7 +1129,7 @@ class FeedViewModel(
                 messageSync?.emit(FeedMessageChange.UserBlocked(cleanId, this@FeedViewModel))
                 _state.update { cur ->
                     cur.copy(
-                        actionBanner = "Blocked $username. Their posts have been hidden.",
+                        actionBanner = strings.get(R.string.feed_banner_user_blocked, username),
                         actionError = null,
                     )
                 }
@@ -935,6 +1311,7 @@ class FeedViewModel(
                 is Result.Success -> {
                     val created = res.data.data
                     updateMessageAcrossLists(parent.id) { it.withImmutableReplyDelta(+1) }
+                    publishMessage(parent.id)
                     _state.update { s ->
                         s.copy(
                             repliesPaged = if (created.isNotEmpty()) {

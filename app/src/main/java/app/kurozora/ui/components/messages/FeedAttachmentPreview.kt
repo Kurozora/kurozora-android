@@ -385,7 +385,7 @@ private fun FeedMediaAttachmentCard(
         } else {
             AsyncImage(
                 model = mediaUrl,
-                contentDescription = badgeLabel ?: "Attached media",
+                contentDescription = badgeLabel ?: stringResource(R.string.feed_attached_media),
                 contentScale = ContentScale.Crop,
                 onError = { loadFailed = true },
                 onSuccess = { loadFailed = false },
@@ -468,7 +468,7 @@ private fun FeedYouTubeEmbedCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = embed.title?.takeIf { it.isNotBlank() } ?: "Watch on YouTube",
+                    text = embed.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.feed_watch_on_youtube),
                     color = colors.tint,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -486,7 +486,7 @@ private fun FeedYouTubeEmbedCard(
                     if (!thumbFailed) {
                         AsyncImage(
                             model = embed.thumbnailUrl,
-                            contentDescription = embed.title ?: "YouTube video thumbnail",
+                            contentDescription = embed.title ?: stringResource(R.string.feed_youtube_thumbnail),
                             contentScale = ContentScale.Crop,
                             onError = { thumbFailed = true },
                             modifier = Modifier.fillMaxSize(),

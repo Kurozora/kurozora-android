@@ -441,6 +441,9 @@ val appModule = module {
             localSnapshotCache = get(),
             offlineSyncCoordinator = get(),
             strings = get(),
+            messageSync = get(),
+            composerEvents = get(),
+            capabilities = get(),
         )
     }
     viewModel { ProfileAchievementsViewModel(get(), get()) }
@@ -479,7 +482,20 @@ val appModule = module {
             offlineSyncCoordinator = get(),
         )
     }
-    viewModel { FeedViewModel(get(), get(), strings = get(), composerEvents = get(), messageSync = get()) }
+    viewModel {
+        FeedViewModel(
+            kurozoraKit = get(),
+            accountManager = get(),
+            strings = get(),
+            composerEvents = get(),
+            messageSync = get(),
+            snapshotCache = get(),
+            bookmarkRepository = get(),
+            capabilities = get(),
+            realtimeSource = get(),
+            moderationActions = get(),
+        )
+    }
     viewModel {
         val settings: SettingsManager = get()
         FeedComposerViewModel(

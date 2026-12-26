@@ -305,7 +305,10 @@ class Phase7SocialFeedNotificationsTest {
 
         // 2. Heart success
         vm.toggleHeart(created.id)
-        awaitUntil { vm.state.value.explorePaged.items.first { it.id == created.id }.attributes.isHearted == true }
+        awaitUntil {
+            vm.state.value.explorePaged.items.first { it.id == created.id }.attributes.isHearted == true &&
+                created.id !in vm.state.value.pendingHeartIds
+        }
         val heartedCount = vm.state.value.explorePaged.items.first { it.id == created.id }.attributes.metrics.heartCount
         assertEquals(1, heartedCount)
 

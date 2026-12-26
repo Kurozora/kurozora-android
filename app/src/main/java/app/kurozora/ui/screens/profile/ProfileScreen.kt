@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.util.ExternalLinkUtils
 import app.kurozora.core.util.currentAppLocale
+import app.kurozora.core.config.FeatureFlags
 import app.kurozora.core.util.displayName
 import app.kurozora.core.util.formatNumber
 import app.kurozora.core.util.isolateLtr
@@ -108,6 +109,8 @@ import app.kurozora.ui.components.cards.MediaCardViewMode
 import app.kurozora.ui.components.media.MediaLightboxItem
 import app.kurozora.ui.screens.detail.BlockUserConfirmationDialog
 import app.kurozora.ui.screens.detail.ReportReviewModal
+import app.kurozora.ui.screens.feed.ComposerMode
+import app.kurozora.ui.screens.feed.FeedDeleteConfirmationDialog
 import app.kurozora.ui.screens.detail.UserReportReasons
 import app.kurozora.ui.screens.moderation.TimeoutBanner
 import app.kurozora.ui.screens.moderation.TimeoutDetailsTarget
@@ -158,10 +161,23 @@ fun ProfileScreen(
     val resources = LocalResources.current
     val topBannerState = LocalTopBannerState.current
     val scope = rememberCoroutineScope()
+    val haptics = rememberKurozoraHaptics()
     val state by viewModel.state.collectAsState()
     var reportingFeedMessage by remember { mutableStateOf<FeedMessage?>(null) }
     var pendingBlockTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var isBlockingUser by remember { mutableStateOf(false) }
+    val blockedUserIds = appState.blockedUserIds.filterValues { it }.keys.toSet()
+    val visibleFeedMessages = remember(state.feedMessages, blockedUserIds) {
+        val seen = HashSet<String>(state.feedMessages.size)
+        state.feedMessages.filter { msg ->
+            val authorId = msg.relationships.users.data.firstOrNull()?.id.orEmpty()
+            val parentAuthorId = msg.relationships.parent?.data?.firstOrNull()
+                ?.relationships?.users?.data?.firstOrNull()?.id.orEmpty()
+            val blocked = (authorId.isNotBlank() && authorId in blockedUserIds) ||
+                (parentAuthorId.isNotBlank() && parentAuthorId in blockedUserIds)
+            !blocked && seen.add(msg.id)
+        }
+    }
 
     LaunchedEffect(appState.timeoutRevision) {
         if (appState.timeoutRevision > 0) {
@@ -174,6 +190,12 @@ fun ProfileScreen(
             appState.handleAccountTimedOutError(
                 kurozorakit.shared.KurozoraError.ApiError(code = "40023", message = "")
             )
+        }
+    }
+    LaunchedEffect(state.feedActionBanner) {
+        state.feedActionBanner?.let { banner ->
+            topBannerState?.showSuccess(banner)
+            viewModel.clearFeedActionBanner()
         }
     }
 
@@ -1001,10 +1023,6 @@ fun ProfileScreen(
                 }
 
                 // 7. Feed
-                val visibleFeedMessages = state.feedMessages.filterNot { msg ->
-                    val authorId = msg.relationships.users.data.firstOrNull()?.id.orEmpty()
-                    authorId.isNotBlank() && appState.blockedUserIds[authorId] == true
-                }
                 if (visibleFeedMessages.isNotEmpty()) {
                     item(key = "ov_feed_header", contentType = "section_header") {
                         SectionHeaderRow(
@@ -1015,7 +1033,7 @@ fun ProfileScreen(
                     }
                     itemsIndexed(
                         items = visibleFeedMessages,
-                        key = { idx, msg -> "ov_feed_${msg.id}_$idx" },
+                        key = { _, msg -> "ov_feed_${msg.id}" },
                         contentType = { _, _ -> "feed_message" },
                     ) { _, msg ->
                         val msgAuthorId = msg.relationships.users.data.firstOrNull()?.id.orEmpty()
@@ -1023,15 +1041,40 @@ fun ProfileScreen(
                         FeedMessageCard(
                             message = msg,
                             isOwnMessage = isOwnMsg,
+                            canModerateDelete = !isOwnMsg && appState.isModerator,
                             showSpoilersByDefault = appState.showSpoilersByDefault,
                             onOpenThread = { appState.navigate("/feed/${msg.id}") },
                             onOpenQuotedPost = { quoted -> appState.navigate("/feed/${quoted.id}") },
                             onAuthorClick = { authorId -> appState.navigate("/profile/$authorId") },
                             onReplyClick = { appState.navigate("/feed/${msg.id}") },
-                            onReshareClick = { appState.navigate("/feed/${msg.id}") },
-                            onQuoteClick = { appState.navigate("/feed/${msg.id}") },
-                            onHeartClick = { appState.navigate("/feed/${msg.id}") },
-                            onShareClick = { appState.activeShareUrl = "$displayName’s Post" to "https://kurozora.app/feed/${msg.id}" },
+                            onReshareClick = {
+                                if (appState.isAuthenticated) viewModel.reshareFeedMessage(msg.id)
+                                else appState.requireAuth("re-share posts")
+                            },
+                            onQuoteClick = {
+                                if (appState.isAuthenticated) {
+                                    if (FeatureFlags.feedComposerV2) appState.openFeedComposer(ComposerMode.QUOTE, msg)
+                                    else appState.navigate("/feed/${msg.id}")
+                                } else {
+                                    appState.requireAuth("quote posts")
+                                }
+                            },
+                            onHeartClick = {
+                                if (appState.isAuthenticated) viewModel.toggleFeedHeart(msg.id)
+                                else appState.requireAuth("heart posts")
+                            },
+                            onEditClick = if (isOwnMsg && FeatureFlags.feedComposerV2) {
+                                { appState.openFeedComposer(ComposerMode.EDIT, msg) }
+                            } else null,
+                            onPinClick = if (isOwnMsg) {
+                                { viewModel.toggleFeedPin(msg.id) }
+                            } else null,
+                            onDeleteClick = if (isOwnMsg || appState.isModerator) {
+                                { viewModel.requestDeleteFeedMessage(msg) }
+                            } else null,
+                            onShareClick = {
+                                appState.activeShareUrl = resources.getString(R.string.feed_share_post_title, displayName) to "https://kurozora.app/feed/${msg.id}"
+                            },
                             onReportClick = {
                                 if (appState.requireAuth("report feed messages")) {
                                     reportingFeedMessage = msg
@@ -1105,6 +1148,17 @@ fun ProfileScreen(
                         topBannerState?.showError(err)
                     }
                 }
+            },
+        )
+    }
+
+    state.deletingFeedMessage?.let {
+        FeedDeleteConfirmationDialog(
+            isDeleting = state.isDeletingFeedMessage,
+            onDismiss = { viewModel.dismissDeleteFeedMessage() },
+            onConfirm = {
+                haptics.reject()
+                viewModel.confirmDeleteFeedMessage()
             },
         )
     }
