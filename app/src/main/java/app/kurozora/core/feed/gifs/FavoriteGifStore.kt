@@ -22,18 +22,31 @@ class FavoriteGifStore(
 
     private val serializer = ListSerializer(Stored.serializer())
     private val json = Json { ignoreUnknownKeys = true }
+    private val lock = Any()
+    private var cachedRaw: String? = null
+    private var cachedList: List<FeedGif>? = null
     private val _version = MutableStateFlow(0)
 
     /** Changes whenever a GIF is starred or unstarred, so a screen showing a star can redraw. */
     val version: StateFlow<Int> = _version.asStateFlow()
 
     fun favorites(): List<FeedGif> {
-        val raw = read() ?: return emptyList()
-        return runCatching { json.decodeFromString(serializer, raw) }
-            .getOrDefault(emptyList())
-            .filter { it.url.isNotBlank() }
-            .distinctBy { it.url }
-            .map { FeedGif(it.url, it.previewUrl.ifBlank { it.url }, it.description) }
+        val raw = read()
+        synchronized(lock) {
+            if (raw == cachedRaw && cachedList != null) return cachedList.orEmpty()
+            val parsed = if (raw == null) {
+                emptyList()
+            } else {
+                runCatching { json.decodeFromString(serializer, raw) }
+                    .getOrDefault(emptyList())
+                    .filter { it.url.isNotBlank() }
+                    .distinctBy { it.url }
+                    .map { FeedGif(it.url, it.previewUrl.ifBlank { it.url }, it.description) }
+            }
+            cachedRaw = raw
+            cachedList = parsed
+            return parsed
+        }
     }
 
     fun isFavorite(url: String): Boolean = favorites().any { it.url == url }
@@ -46,7 +59,12 @@ class FavoriteGifStore(
         } else {
             (listOf(gif) + current).take(limit)
         }
-        write(json.encodeToString(serializer, updated.map { Stored(it.url, it.previewUrl, it.description) }))
+        val encoded = json.encodeToString(serializer, updated.map { Stored(it.url, it.previewUrl, it.description) })
+        synchronized(lock) {
+            cachedRaw = encoded
+            cachedList = updated
+        }
+        write(encoded)
         _version.value++
         return updated
     }

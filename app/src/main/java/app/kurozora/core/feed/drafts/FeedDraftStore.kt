@@ -58,6 +58,9 @@ class FeedDraftStore(
 ) {
     private val serializer = MapSerializer(String.serializer(), FeedDraft.serializer())
     private val json = Json { ignoreUnknownKeys = true }
+    private val lock = Any()
+    private var cachedRaw: String? = null
+    private var cachedMap: Map<String, FeedDraft>? = null
 
     fun get(slot: String): FeedDraft? = all()[slot]?.takeUnless { it.isEmpty }
 
@@ -78,12 +81,27 @@ class FeedDraftStore(
     }
 
     private fun all(): Map<String, FeedDraft> {
-        val raw = read() ?: return emptyMap()
-        return runCatching { json.decodeFromString(serializer, raw) }.getOrDefault(emptyMap())
+        val raw = read()
+        synchronized(lock) {
+            if (raw == cachedRaw && cachedMap != null) return cachedMap.orEmpty()
+            val parsed = if (raw == null) {
+                emptyMap()
+            } else {
+                runCatching { json.decodeFromString(serializer, raw) }.getOrDefault(emptyMap())
+            }
+            cachedRaw = raw
+            cachedMap = parsed
+            return parsed
+        }
     }
 
     private fun store(drafts: Map<String, FeedDraft>) {
-        write(if (drafts.isEmpty()) null else json.encodeToString(serializer, drafts))
+        val encoded = if (drafts.isEmpty()) null else json.encodeToString(serializer, drafts)
+        synchronized(lock) {
+            cachedRaw = encoded
+            cachedMap = drafts
+        }
+        write(encoded)
     }
 
     companion object {

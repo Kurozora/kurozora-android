@@ -101,6 +101,7 @@ fun FeedMessageCard(
     isOwnMessage: Boolean = false,
     canModerateDelete: Boolean = false,
     onOpenThread: (() -> Unit)? = null,
+    onOpenQuotedPost: ((FeedMessage) -> Unit)? = null,
     onEditClick: (() -> Unit)? = null,
     onPinClick: (() -> Unit)? = null,
     onDeleteClick: (() -> Unit)? = null,
@@ -507,6 +508,8 @@ fun FeedMessageCard(
         if (showParentEmbed && parentMessage != null) {
             ParentMessageEmbed(
                 parent = parentMessage,
+                showSpoilersByDefault = showSpoilersByDefault,
+                onOpenPost = onOpenQuotedPost,
                 onAuthorClick = onAuthorClick,
             )
         }
@@ -623,6 +626,8 @@ fun FeedMessageCard(
 @Composable
 private fun ParentMessageEmbed(
     parent: FeedMessage,
+    showSpoilersByDefault: Boolean,
+    onOpenPost: ((FeedMessage) -> Unit)?,
     onAuthorClick: (String) -> Unit,
 ) {
     val colors = LocalKurozoraColors.current
@@ -633,6 +638,8 @@ private fun ParentMessageEmbed(
     val parentId = parentAuthor?.id.orEmpty()
     val parentAvatarColor = parseHexColor(parentAttrs?.profile?.backgroundColor, colors.tint)
     val parentAvatarUrl = parentAttrs?.profile.usableImageUrl()
+    val parentTimestamp = formatRelativeOrMediumDate(parent.attributes.createdAtTimestamp)
+    val parentIsMasked = parent.attributes.isNSFW || (parent.attributes.isSpoiler && !showSpoilersByDefault)
     val shape = RoundedCornerShape(10.dp)
 
     Surface(
@@ -642,7 +649,9 @@ private fun ParentMessageEmbed(
             .fillMaxWidth()
             .clip(shape)
             .border(0.5.dp, colors.borderPrimary, shape)
-            .clickable(enabled = parentId.isNotBlank()) { onAuthorClick(parentId) },
+            .clickable(enabled = onOpenPost != null || parentId.isNotBlank()) {
+                if (onOpenPost != null) onOpenPost(parent) else onAuthorClick(parentId)
+            },
     ) {
         Column(
             modifier = Modifier.padding(10.dp),
@@ -651,6 +660,7 @@ private fun ParentMessageEmbed(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.clickable(enabled = parentId.isNotBlank()) { onAuthorClick(parentId) },
             ) {
                 KurozoraCircularPortrait(
                     name = parentName,
@@ -681,16 +691,55 @@ private fun ParentMessageEmbed(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (parentTimestamp.isNotEmpty()) {
+                    Text(
+                        text = "· $parentTimestamp",
+                        color = colors.textSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
-            Text(
-                text = remember(parent.id, parent.displayContent()) { FeedMarkdownPlainText.of(parent.displayContent()) }
-                    .ifBlank { stringResource(R.string.feed_original_post) },
-                color = colors.textPrimary.copy(alpha = 0.88f),
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (parentIsMasked) {
+                val maskLabel = when {
+                    parent.attributes.isNSFW && parent.attributes.isSpoiler -> stringResource(R.string.feed_mask_nsfw_spoiler)
+                    parent.attributes.isNSFW -> stringResource(R.string.feed_mask_nsfw)
+                    else -> stringResource(R.string.feed_mask_spoiler)
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.bgTertiary.copy(alpha = 0.55f))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.VisibilityOff,
+                        contentDescription = null,
+                        tint = colors.tint,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = maskLabel,
+                        color = colors.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            } else {
+                Text(
+                    text = remember(parent.id, parent.displayContent()) { FeedMarkdownPlainText.of(parent.displayContent()) }
+                        .ifBlank { stringResource(R.string.feed_original_post) },
+                    color = colors.textPrimary.copy(alpha = 0.88f),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

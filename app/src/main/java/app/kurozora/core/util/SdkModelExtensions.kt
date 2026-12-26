@@ -573,7 +573,7 @@ fun FeedMessage.withImmutableReshare(reshared: Boolean, reshareCount: Int): Feed
     )
 
 fun FeedMessage.displayContent(): String =
-    attributes.content.ifBlank { attributes.body.orEmpty() }
+    attributes.content.ifBlank { attributes.body.orEmpty() }.replace("\uFFFC", "")
 
 fun extractSdkEntityId(item: Any): String = when (item) {
     is Show -> item.id

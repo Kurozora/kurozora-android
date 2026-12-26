@@ -465,10 +465,20 @@ class FeedComposerViewModel(
      * panel so the post shows; a post holds at most [GifSource.MAX_PER_POST] GIFs.
      */
     fun insertGif(gif: FeedGif) {
-        val before = _state.value.value
-        val gifCount = parseFeedMessageContent(before.text).attachmentUrls.count { isAnimatedMediaUrl(it) || isGifSharePageUrl(it) }
-        if (gifCount >= GifSource.MAX_PER_POST) {
-            _state.update { it.copy(mediaNotice = strings.get(R.string.feed_composer_gif_limit, GifSource.MAX_PER_POST)) }
+        val current = _state.value
+        if (current.isPreviewing) return
+        val before = current.value
+        // Scan all URLs without the preview cap so 4 non-GIF links never bypass the GIF/media limit.
+        val existingUrls = parseFeedMessageContent(before.text, maxAttachments = Int.MAX_VALUE).attachmentUrls
+        val existingGifUrls = existingUrls.filter { isAnimatedMediaUrl(it) || isGifSharePageUrl(it) }
+        val normalizedNew = gif.url.trim().lowercase()
+        if (existingGifUrls.any { it.lowercase() == normalizedNew }) {
+            _state.update { it.copy(expressionTab = null) }
+            return
+        }
+        val maxTotal = minOf(GifSource.MAX_PER_POST, ComposerMediaRules.MAX_ATTACHMENTS)
+        if (current.media.size + existingGifUrls.size >= maxTotal) {
+            _state.update { it.copy(mediaNotice = strings.get(R.string.feed_composer_gif_limit, maxTotal)) }
             return
         }
         commit(before, MarkdownEditOps.insertBlock(before, gif.url))

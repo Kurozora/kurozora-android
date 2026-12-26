@@ -87,6 +87,7 @@ fun FeedThreadScreen(
                 onClose = { appState.navigateBack() },
                 isMobileFullScreen = true,
                 onOpenThread = { message -> openFeedThread(appState, viewModel, message) },
+                onDismissForNavigation = {},
             )
         } else {
             FeedThreadPlaceholder(

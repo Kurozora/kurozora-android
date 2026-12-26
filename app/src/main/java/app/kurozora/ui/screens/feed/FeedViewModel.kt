@@ -47,6 +47,8 @@ class FeedViewModel(
     private val _state = MutableStateFlow(FeedState())
     val state: StateFlow<FeedState> = _state.asStateFlow()
 
+    private var lastObservedAccountId: String? = accountManager?.activeAccount?.value?.id
+
     init {
         composerEvents?.let { events ->
             viewModelScope.launch { events.results.collect(::onComposerResult) }
@@ -54,6 +56,22 @@ class FeedViewModel(
         messageSync?.let { sync ->
             viewModelScope.launch {
                 sync.changes.collect { change -> if (change.source !== this@FeedViewModel) onMessageChange(change) }
+            }
+        }
+        accountManager?.let { manager ->
+            viewModelScope.launch {
+                manager.activeAccount.collect { account ->
+                    val nextId = account?.id
+                    if (nextId != lastObservedAccountId) {
+                        lastObservedAccountId = nextId
+                        _state.value = FeedState(
+                            activeTab = _state.value.activeTab,
+                            explorePaged = PagedState(),
+                            homePaged = PagedState(),
+                            isHomeRequiresAuth = !hasSession(),
+                        )
+                    }
+                }
             }
         }
     }
@@ -154,7 +172,9 @@ class FeedViewModel(
             if (created.isNotEmpty()) {
                 _state.update { s ->
                     s.copy(
-                        explorePaged = prependMessages(s.explorePaged, created),
+                        explorePaged = if (s.explorePaged.items.isNotEmpty()) {
+                            prependMessages(s.explorePaged, created)
+                        } else s.explorePaged,
                         homePaged = if (s.homePaged.items.isNotEmpty()) {
                             prependMessages(s.homePaged, created)
                         } else s.homePaged,
@@ -610,7 +630,9 @@ class FeedViewModel(
                         messageSync?.emit(FeedMessageChange.Created(created, this@FeedViewModel))
                         _state.update { s ->
                             s.copy(
-                                explorePaged = prependMessages(s.explorePaged, created),
+                                explorePaged = if (s.explorePaged.items.isNotEmpty()) {
+                                    prependMessages(s.explorePaged, created)
+                                } else s.explorePaged,
                                 homePaged = if (s.homePaged.items.isNotEmpty()) {
                                     prependMessages(s.homePaged, created)
                                 } else s.homePaged,
@@ -658,7 +680,7 @@ class FeedViewModel(
                         _state.value.repliesPaged.items.any { it.id == target.id }
                     removeMessageAcrossLists(target.id)
                     messageSync?.emit(FeedMessageChange.Removed(target.id, this@FeedViewModel))
-                    if (wasReplyInOpenThread && parentInThread != null) {
+                    if (wasReplyInOpenThread) {
                         updateMessageAcrossLists(parentInThread.id) { it.withImmutableReplyDelta(-1) }
                         publishMessage(parentInThread.id)
                     }
@@ -675,7 +697,6 @@ class FeedViewModel(
                     val timedOut = res.error.isAccountTimedOut
                     _state.update {
                         it.copy(
-                            deletingMessage = null,
                             isDeleting = false,
                             actionError = ErrorMessageProvider.getDetailedMessage(res.error),
                             timedOutErrorToken = if (timedOut) System.nanoTime() else it.timedOutErrorToken,
@@ -728,18 +749,10 @@ class FeedViewModel(
         if (!hasSession()) return strings.get(R.string.error_sign_in_to_block)
         return when (val res = kurozoraKit.auth().updateBlockStatus(cleanId)) {
             is Result.Success -> {
+                filterBlockedUser(cleanId)
+                messageSync?.emit(FeedMessageChange.UserBlocked(cleanId, this@FeedViewModel))
                 _state.update { cur ->
-                    val filterOut: (FeedMessage) -> Boolean = { msg ->
-                        msg.relationships.users.data.firstOrNull()?.id == cleanId
-                    }
-                    val closeThread = cur.activeThreadMessage?.relationships?.users?.data?.firstOrNull()?.id == cleanId
                     cur.copy(
-                        explorePaged = cur.explorePaged.copy(items = cur.explorePaged.items.filterNot(filterOut)),
-                        homePaged = cur.homePaged.copy(items = cur.homePaged.items.filterNot(filterOut)),
-                        repliesPaged = if (closeThread) PagedState() else cur.repliesPaged.copy(
-                            items = cur.repliesPaged.items.filterNot(filterOut)
-                        ),
-                        activeThreadMessage = if (closeThread) null else cur.activeThreadMessage,
                         actionBanner = "Blocked $username. Their posts have been hidden.",
                         actionError = null,
                     )

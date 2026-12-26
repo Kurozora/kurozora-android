@@ -1025,6 +1025,7 @@ fun ProfileScreen(
                             isOwnMessage = isOwnMsg,
                             showSpoilersByDefault = appState.showSpoilersByDefault,
                             onOpenThread = { appState.navigate("/feed/${msg.id}") },
+                            onOpenQuotedPost = { quoted -> appState.navigate("/feed/${quoted.id}") },
                             onAuthorClick = { authorId -> appState.navigate("/profile/$authorId") },
                             onReplyClick = { appState.navigate("/feed/${msg.id}") },
                             onReshareClick = { appState.navigate("/feed/${msg.id}") },

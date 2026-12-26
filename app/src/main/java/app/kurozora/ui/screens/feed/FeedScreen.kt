@@ -542,6 +542,7 @@ fun FeedScreen(
                         canModerateDelete = !isOwn && appState.isModerator,
                         showSpoilersByDefault = appState.showSpoilersByDefault,
                         onOpenThread = { openFeedThread(appState, viewModel, msg) },
+                        onOpenQuotedPost = { quoted -> openFeedThread(appState, viewModel, quoted) },
                         onAuthorClick = { userId -> appState.navigate("/profile/$userId") },
                         onHeartClick = {
                             if (appState.isAuthenticated) viewModel.toggleHeart(msg.id)
@@ -845,6 +846,7 @@ internal fun ColumnScope.FeedThreadBody(
     onClose: () -> Unit,
     isMobileFullScreen: Boolean,
     onOpenThread: (FeedMessage) -> Unit = viewModel::openRepliesSheet,
+    onDismissForNavigation: () -> Unit = viewModel::closeRepliesSheet,
 ) {
     val colors = LocalKurozoraColors.current
     val repliesListState = rememberLazyListState()
@@ -934,8 +936,10 @@ internal fun ColumnScope.FeedThreadBody(
                 isOwnMessage = isOwnParent,
                 canModerateDelete = !isOwnParent && appState.isModerator,
                 showSpoilersByDefault = appState.showSpoilersByDefault,
+                showParentEmbed = true,
+                onOpenQuotedPost = { quoted -> onOpenThread(quoted) },
                 onAuthorClick = { uid ->
-                    viewModel.closeRepliesSheet()
+                    onDismissForNavigation()
                     appState.navigate("/profile/$uid")
                 },
                 onHeartClick = {
@@ -1027,8 +1031,9 @@ internal fun ColumnScope.FeedThreadBody(
                         showParentEmbed = false,
                         modifier = Modifier.padding(start = 12.dp),
                         onOpenThread = { onOpenThread(reply) },
+                        onOpenQuotedPost = { quoted -> onOpenThread(quoted) },
                         onAuthorClick = { uid ->
-                            viewModel.closeRepliesSheet()
+                            onDismissForNavigation()
                             appState.navigate("/profile/$uid")
                         },
                         onHeartClick = {
@@ -1186,7 +1191,7 @@ internal fun ColumnScope.FeedThreadBody(
                     .clip(KurozoraDimens.ShapeMd)
                     .background(colors.tint)
                     .clickable {
-                        viewModel.closeRepliesSheet()
+                        onDismissForNavigation()
                         appState.navigate("/sign-in")
                     }
                     .padding(horizontal = 14.dp, vertical = 7.dp)

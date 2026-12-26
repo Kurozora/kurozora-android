@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -254,10 +256,16 @@ private fun InlineParagraph(
 ) {
     val colors = LocalKurozoraColors.current
     val stickers = remember { mutableSetOf<String>() }
+    val hiddenRanges = remember { mutableListOf<IntRange>() }
     val text = remember(tokens, style.revealed, colors, style.links, scope) {
         stickers.clear()
-        buildAnnotatedString { appendInline(tokens, colors, InlineContext(scope, style, stickers), style.links) }
+        hiddenRanges.clear()
+        buildAnnotatedString {
+            appendInline(tokens, colors, InlineContext(scope, style, stickers, hiddenRanges = hiddenRanges), style.links)
+        }
     }
+    var textLayout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
+    val maskColor = colors.bgTertiary
     Text(
         text = text,
         color = color,
@@ -265,8 +273,34 @@ private fun InlineParagraph(
         lineHeight = lineHeight,
         fontWeight = fontWeight,
         inlineContent = stickerContent(stickers, stickerEm),
-        modifier = modifier.spoilerSemantics(tokens, style, scope),
+        onTextLayout = { textLayout = it },
+        modifier = modifier
+            .opaqueSpoilerMask(hiddenRanges, textLayout, maskColor)
+            .spoilerSemantics(tokens, style, scope),
     )
+}
+
+/**
+ * Draws an opaque cover over every closed spoiler range after text layout so colored emojis,
+ * underlines, strikethroughs and code backgrounds can never bleed through `Color.Transparent`.
+ */
+private fun Modifier.opaqueSpoilerMask(
+    hiddenRanges: List<IntRange>,
+    layout: TextLayoutResult?,
+    maskColor: Color,
+): Modifier {
+    if (hiddenRanges.isEmpty() || layout == null) return this
+    return drawWithContent {
+        drawContent()
+        val maxLen = layout.layoutInput.text.length
+        hiddenRanges.forEach { range ->
+            val start = range.first.coerceIn(0, maxLen)
+            val end = range.last.coerceIn(0, maxLen)
+            if (start < end) {
+                drawPath(layout.getPathForRange(start, end), color = maskColor)
+            }
+        }
+    }
 }
 
 /**
@@ -278,8 +312,9 @@ private class InlineContext(
     val style: BodyStyle,
     val stickers: MutableSet<String>,
     val hidden: Boolean = false,
+    val hiddenRanges: MutableList<IntRange>? = null,
 ) {
-    fun hiding() = InlineContext(scope, style, stickers, hidden = true)
+    fun hiding() = InlineContext(scope, style, stickers, hidden = true, hiddenRanges = null)
 }
 
 /**
@@ -478,7 +513,7 @@ private fun AnnotatedString.Builder.appendInline(
                         appendInline(token.children, colors, context, links)
                     }
                 } else {
-                    val hidden = SpanStyle(color = Color.Transparent, background = colors.textSecondary)
+                    val hidden = SpanStyle(color = Color.Transparent, background = colors.bgTertiary)
                     withLink(
                         LinkAnnotation.Clickable(
                             tag = "feed_spoiler",
@@ -488,8 +523,10 @@ private fun AnnotatedString.Builder.appendInline(
                     ) {
                         val start = length
                         appendInline(token.children, colors, context.hiding(), links = null)
+                        val end = length
                         // Added last, so it wins over every color and background the words inside set.
-                        addStyle(hidden, start, length)
+                        addStyle(hidden, start, end)
+                        if (end > start) context.hiddenRanges?.add(start..end)
                     }
                 }
             } else {
