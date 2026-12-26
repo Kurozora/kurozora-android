@@ -20,13 +20,14 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class GifPickerTest {
 
-    private class FakeGifs(var failing: Boolean = false) : GifSource {
+    private class FakeGifs(var failing: Boolean = false, var failPageOne: Boolean = false) : GifSource {
         val searches = mutableListOf<Pair<String, Int>>()
         override val isAvailable = true
-        override suspend fun trending(page: Int) = GifPage(emptyList(), hasMore = false)
+        override val providerName: String = "TestGif"
+        override suspend fun trending(page: Int) = GifPage(listOf(gif("trend-$page")), hasMore = page == 0)
         override suspend fun search(query: String, page: Int): GifPage {
             searches += query to page
-            if (failing) error("offline")
+            if (failing || (failPageOne && page > 0)) error("offline")
             // Page 1 repeats the last GIF of page 0, as a live provider sometimes does.
             val gifs = (0..2).map { gif("$query-${page * 2 + it}") }
             return GifPage(gifs, hasMore = page == 0)
@@ -121,6 +122,34 @@ class GifPickerTest {
 
         picker.refreshFavorites()
         assertEquals("https://media.tenor.com/wave.gif", picker.state.value.favorites.single().previewUrl)
+    }
+
+    @Test
+    fun trendingLoadsAndPaginationFailurePreservesResultsWithRetry() = runTest {
+        val source = FakeGifs(failPageOne = true)
+        val picker = GifPicker(source, null, backgroundScope)
+        assertEquals("TestGif", picker.state.value.providerName)
+
+        picker.openTrending()
+        runCurrent()
+        assertTrue(picker.state.value.isShowingTrending)
+        assertEquals(listOf("trend-0"), picker.state.value.results.map { it.url })
+
+        picker.openCategory("dance")
+        runCurrent()
+        assertFalse(picker.state.value.isShowingTrending)
+        assertEquals(3, picker.state.value.results.size)
+
+        picker.loadMore()
+        runCurrent()
+        assertTrue(picker.state.value.hasLoadMoreError)
+        assertEquals(3, picker.state.value.results.size)
+
+        source.failPageOne = false
+        picker.retryLoadMore()
+        runCurrent()
+        assertFalse(picker.state.value.hasLoadMoreError)
+        assertEquals(5, picker.state.value.results.size)
     }
 
     private companion object {

@@ -36,6 +36,15 @@ object ComposerMediaRules {
 
     fun remove(current: List<ComposerMedia>, uri: String): List<ComposerMedia> = current.filterNot { it.uri == uri }
 
+    /** Reorders an attached item within bounds so users can control gallery order. */
+    fun move(current: List<ComposerMedia>, fromIndex: Int, toIndex: Int): List<ComposerMedia> {
+        if (fromIndex !in current.indices || toIndex !in current.indices || fromIndex == toIndex) return current
+        return current.toMutableList().apply {
+            val item = removeAt(fromIndex)
+            add(toIndex, item)
+        }
+    }
+
     /** Sets the description of [uri], trimmed and cut to [MAX_ALT_TEXT_LENGTH]. */
     fun withAltText(current: List<ComposerMedia>, uri: String, altText: String): List<ComposerMedia> {
         val clean = altText.trim().take(MAX_ALT_TEXT_LENGTH)

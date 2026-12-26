@@ -1,5 +1,6 @@
 package app.kurozora.ui.screens.feed.compose
 
+import app.kurozora.core.feed.contracts.FeedMediaUploadState
 import app.kurozora.core.feed.editing.ComposerText
 import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.mentions.MentionCandidate
@@ -74,8 +75,13 @@ data class FeedComposerUiState(
     /** The text with its selection, so formatting commands know what they apply to. */
     val value: ComposerText = ComposerText(""),
     val initialText: String = "",
+    val initialIsNSFW: Boolean = false,
+    val initialIsSpoiler: Boolean = false,
+    val initialPoll: PollDraft? = null,
     val isNSFW: Boolean = false,
     val isSpoiler: Boolean = false,
+    val isContentFlagsExpanded: Boolean = false,
+    val mediaUploadStates: Map<String, FeedMediaUploadState> = emptyMap(),
     val charCount: Int = 0,
     val charLimit: Int = FeedMessage.maxCharacterLimit,
     val isPosting: Boolean = false,
@@ -141,8 +147,23 @@ data class FeedComposerUiState(
     /** Catalog tags will reach the feed as plain `[[slug]]` text, since the API does not link them yet. */
     val hasUnlinkedMentions: Boolean get() = !mentionsSupported && activeMentions.isNotEmpty()
 
-    /** Closing now would lose something the user typed or picked. */
-    val hasChanges: Boolean get() = text != initialText || media.isNotEmpty() || poll != null
+    /** Closing now would lose something the user typed or picked since opening (or restoring a draft). */
+    val hasChanges: Boolean
+        get() = text != initialText ||
+            isNSFW != initialIsNSFW ||
+            isSpoiler != initialIsSpoiler ||
+            media.isNotEmpty() ||
+            poll != initialPoll
+
+    val hasPendingOrFailedUploads: Boolean
+        get() = media.any { item ->
+            when (mediaUploadStates[item.uri]) {
+                is FeedMediaUploadState.Queued,
+                is FeedMediaUploadState.Uploading,
+                is FeedMediaUploadState.Failed -> true
+                else -> false
+            }
+        }
 
     /** An edit changes only the text, so images can be added to new posts, replies and quotes. */
     val canAttachMedia: Boolean
@@ -160,5 +181,6 @@ data class FeedComposerUiState(
     // Sending images is not written yet; when the API takes them, post() and this rule change together.
     val canPost: Boolean
         get() = request != null && text.isNotBlank() && !isBlockedByMedia && !isBlockedByPoll &&
+            !hasPendingOrFailedUploads &&
             (poll?.isValid ?: true) && !isOverLimit && !isPosting && !isFinished
 }

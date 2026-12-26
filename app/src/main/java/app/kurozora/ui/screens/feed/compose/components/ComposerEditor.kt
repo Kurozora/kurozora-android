@@ -112,10 +112,27 @@ internal fun ComposerTextField(
     }
     val input = remember(state) {
         InputTransformation {
-            val proposed = ComposerText(asCharSequence().toString(), selection.start, selection.end)
+            val proposedText = asCharSequence().toString()
+            val proposed = ComposerText(proposedText, selection.start, selection.end)
             val result = latestOnChange(proposed)
-            if (result.text != proposed.text) replace(0, length, result.text)
-            if (result.selectionStart != proposed.selectionStart || result.selectionEnd != proposed.selectionEnd || result.text != proposed.text) {
+            if (result.text != proposedText) {
+                // Apply minimal prefix/suffix delta to preserve IME composing regions wherever possible.
+                var prefix = 0
+                val minLen = minOf(proposedText.length, result.text.length)
+                while (prefix < minLen && proposedText[prefix] == result.text[prefix]) prefix++
+                var suffix = 0
+                val maxSuffix = minLen - prefix
+                while (
+                    suffix < maxSuffix &&
+                    proposedText[proposedText.lastIndex - suffix] == result.text[result.text.lastIndex - suffix]
+                ) suffix++
+                replace(
+                    prefix,
+                    length - suffix,
+                    result.text.substring(prefix, result.text.length - suffix),
+                )
+            }
+            if (result.selectionStart != proposed.selectionStart || result.selectionEnd != proposed.selectionEnd || result.text != proposedText) {
                 selection = TextRange(result.selectionStart.coerceIn(0, length), result.selectionEnd.coerceIn(0, length))
             }
         }
@@ -185,11 +202,25 @@ internal fun ComposerTextField(
     )
 }
 
-/** Draws [FeedMarkdownStyler]'s spans; the text and its offsets stay the same. */
+/** Draws [FeedMarkdownStyler]'s spans with text-keyed caching so caret blinks never re-parse. */
 private class MarkdownOutputTransformation(private val colors: KurozoraColorTokens) : OutputTransformation {
+    private var cachedText: String? = null
+    private var cachedSpans: List<app.kurozora.core.feed.markdown.EditorSpan> = emptyList()
+
     override fun TextFieldBuffer.transformOutput() {
-        FeedMarkdownStyler.spans(asCharSequence().toString()).forEach { span ->
-            if (span.end > span.start) addStyle(editorSpanStyle(span.style, colors), span.start, span.end)
+        val currentText = asCharSequence().toString()
+        val spans = if (currentText == cachedText) {
+            cachedSpans
+        } else {
+            FeedMarkdownStyler.spans(currentText).also {
+                cachedText = currentText
+                cachedSpans = it
+            }
+        }
+        spans.forEach { span ->
+            if (span.end > span.start && span.end <= length) {
+                addStyle(editorSpanStyle(span.style, colors), span.start, span.end)
+            }
         }
     }
 }

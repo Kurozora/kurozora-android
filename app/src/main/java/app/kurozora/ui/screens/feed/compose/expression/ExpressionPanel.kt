@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
@@ -105,7 +106,7 @@ fun ExpressionPanel(
         when (tab) {
             ExpressionTab.Gifs -> gifs?.let { GifTab(it, actions.onGif, actions.onSearchFocusChange, Modifier.weight(1f)) }
             ExpressionTab.Stickers -> StickerTab(glyphs.stickers, actions.onGlyph, actions.onSearchFocusChange, Modifier.weight(1f))
-            ExpressionTab.Emoji -> EmojiTab(recent, actions, Modifier.weight(1f))
+            ExpressionTab.Emoji -> EmojiTab(recent, glyphs.customEmoji, actions, Modifier.weight(1f))
         }
     }
 }
@@ -179,6 +180,16 @@ internal fun PanelSearchField(
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) Text(placeholder, color = colors.textSecondary, fontSize = 14.sp)
                     field()
+                }
+                if (query.isNotEmpty()) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.feed_composer_clear_search),
+                        tint = colors.textSecondary,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable(role = Role.Button) { onQueryChange("") },
+                    )
                 }
             }
         },
@@ -258,36 +269,56 @@ private fun GlyphPreviewStrip(glyph: FeedGlyph, onDismiss: () -> Unit) {
     }
 }
 
-/** One cell of the emoji grid: a section title, an emoji, or something used recently. */
+/** One cell of the emoji grid: a section title, an emoji, a custom server glyph, or a recent entry. */
 private sealed interface EmojiCell {
     data class Header(val section: EmojiSection) : EmojiCell
     data class Character(val emoji: UnicodeEmoji) : EmojiCell
+    data class Custom(val glyph: FeedGlyph) : EmojiCell
     data class Recent(val entry: String, val glyph: FeedGlyph?) : EmojiCell
 }
 
-/** Recently used, then the catalog's categories. */
+/** Recently used, optional custom server emoji, then the catalog's categories. */
 private sealed interface EmojiSection {
     data object Recent : EmojiSection
+    data object Custom : EmojiSection
     data class Category(val id: EmojiCategoryId, val icon: String) : EmojiSection
 }
 
+private val FITZPATRICK_MODIFIERS = listOf("", "\uD83C\uDFFB", "\uD83C\uDFFC", "\uD83C\uDFFD", "\uD83C\uDFFE", "\uD83C\uDFFF")
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EmojiTab(recent: List<String>, actions: ExpressionPanelActions, modifier: Modifier = Modifier) {
+private fun EmojiTab(
+    recent: List<String>,
+    customEmoji: List<FeedGlyph>,
+    actions: ExpressionPanelActions,
+    modifier: Modifier = Modifier,
+) {
     val colors = LocalKurozoraColors.current
     var query by rememberSaveable { mutableStateOf("") }
-    val cells = remember(recent, query) {
+    // Snapshot recents when the tab opens so tapping emojis never reshuffles tiles under the thumb.
+    val snapshotRecent = remember { recent }
+    var previewedGlyph by remember { mutableStateOf<FeedGlyph?>(null) }
+    var toneTargetEmoji by remember { mutableStateOf<UnicodeEmoji?>(null) }
+
+    val cells = remember(snapshotRecent, customEmoji, query) {
         buildList {
-            if (query.isBlank() && recent.isNotEmpty()) {
+            if (query.isBlank() && snapshotRecent.isNotEmpty()) {
                 add(EmojiCell.Header(EmojiSection.Recent))
-                recent.forEach { entry ->
+                snapshotRecent.forEach { entry ->
                     val glyph = if (RecentGlyphStore.isGlyphToken(entry)) {
                         BundledKuroChanGlyphSource.find(entry.trim(':'))
+                            ?: customEmoji.firstOrNull { it.token == entry.trim(':') }
                     } else {
                         null
                     }
-                    // A token whose image the app does not have would show as nothing; leave it out.
                     if (glyph != null || !RecentGlyphStore.isGlyphToken(entry)) add(EmojiCell.Recent(entry, glyph))
                 }
+            }
+            val matchingCustom = GlyphSearch.filter(customEmoji, query)
+            if (matchingCustom.isNotEmpty()) {
+                add(EmojiCell.Header(EmojiSection.Custom))
+                matchingCustom.forEach { add(EmojiCell.Custom(it)) }
             }
             UnicodeEmojiCatalog.search(query).forEach { category ->
                 add(EmojiCell.Header(EmojiSection.Category(category.id, category.emoji.first().character)))
@@ -346,6 +377,7 @@ private fun EmojiTab(recent: List<String>, actions: ExpressionPanelActions, modi
                                 tint = colors.textSecondary,
                                 modifier = Modifier.size(20.dp),
                             )
+                            EmojiSection.Custom -> Text("★", fontSize = 16.sp, color = colors.tint)
                             is EmojiSection.Category -> Text(section.icon, fontSize = 18.sp)
                         }
                     }
@@ -374,12 +406,45 @@ private fun EmojiTab(recent: List<String>, actions: ExpressionPanelActions, modi
                             .padding(start = 4.dp, top = 10.dp, bottom = 4.dp)
                             .semantics { heading() },
                     )
-                    is EmojiCell.Character -> EmojiButton(cell.emoji.name, onClick = { actions.onEmoji(cell.emoji.character) }) {
+                    is EmojiCell.Character -> EmojiButton(
+                        label = cell.emoji.name,
+                        onClick = {
+                            toneTargetEmoji = null
+                            previewedGlyph = null
+                            actions.onEmoji(cell.emoji.character)
+                        },
+                        onLongClick = {
+                            previewedGlyph = null
+                            toneTargetEmoji = cell.emoji
+                        },
+                    ) {
                         Text(cell.emoji.character, fontSize = 26.sp)
+                    }
+                    is EmojiCell.Custom -> EmojiButton(
+                        label = cell.glyph.alt,
+                        onClick = {
+                            toneTargetEmoji = null
+                            previewedGlyph = null
+                            actions.onGlyph(cell.glyph)
+                        },
+                        onLongClick = {
+                            toneTargetEmoji = null
+                            previewedGlyph = cell.glyph
+                        },
+                    ) {
+                        AsyncImage(model = cell.glyph.imageModel, contentDescription = null, modifier = Modifier.size(32.dp))
                     }
                     is EmojiCell.Recent -> {
                         val glyph = cell.glyph
-                        EmojiButton(glyph?.alt ?: cell.entry, onClick = { actions.onRecent(cell.entry) }) {
+                        EmojiButton(
+                            label = glyph?.alt ?: cell.entry,
+                            onClick = {
+                                toneTargetEmoji = null
+                                previewedGlyph = null
+                                actions.onRecent(cell.entry)
+                            },
+                            onLongClick = glyph?.let { g -> { toneTargetEmoji = null; previewedGlyph = g } },
+                        ) {
                             if (glyph != null) {
                                 AsyncImage(model = glyph.imageModel, contentDescription = null, modifier = Modifier.size(32.dp))
                             } else {
@@ -390,16 +455,55 @@ private fun EmojiTab(recent: List<String>, actions: ExpressionPanelActions, modi
                 }
             }
         }
+        toneTargetEmoji?.let { emoji ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.bgTertiary)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.feed_composer_skin_tone),
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    FITZPATRICK_MODIFIERS.forEach { mod ->
+                        val variant = emoji.character + mod
+                        EmojiButton(
+                            label = emoji.name,
+                            modifier = Modifier.size(40.dp),
+                            onClick = {
+                                toneTargetEmoji = null
+                                actions.onEmoji(variant)
+                            },
+                        ) {
+                            Text(variant, fontSize = 22.sp)
+                        }
+                    }
+                }
+            }
+        }
+        previewedGlyph?.let { glyph -> GlyphPreviewStrip(glyph, onDismiss = { previewedGlyph = null }) }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EmojiButton(label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun EmojiButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    onLongClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .heightIn(min = 44.dp)
-            .fillMaxSize()
-            .clickable(role = Role.Button, onClick = onClick)
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -410,6 +514,7 @@ private fun EmojiButton(label: String, onClick: () -> Unit, content: @Composable
 private val EmojiSection.title: Int
     get() = when (this) {
         EmojiSection.Recent -> R.string.feed_composer_recent
+        EmojiSection.Custom -> R.string.feed_composer_emoji_custom
         is EmojiSection.Category -> when (id) {
             EmojiCategoryId.Smileys -> R.string.feed_emoji_smileys
             EmojiCategoryId.Gestures -> R.string.feed_emoji_gestures

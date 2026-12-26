@@ -14,14 +14,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import app.kurozora.core.feed.contracts.FeedMediaUploadState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -68,16 +74,24 @@ internal fun ComposerMediaRow(
     onRemove: (String) -> Unit,
     onDescribe: (String) -> Unit,
     modifier: Modifier = Modifier,
+    uploadStates: Map<String, FeedMediaUploadState> = emptyMap(),
+    onRetryUpload: (String) -> Unit = {},
+    onMove: ((from: Int, to: Int) -> Unit)? = null,
 ) {
-    val tileHeight = if (media.size == 1) 220.dp else 160.dp
+    val tileHeight = if (media.size == 1) 200.dp else 156.dp
     LazyRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(media, key = { _, item -> item.uri }) { index, item ->
             MediaTile(
                 media = item,
                 position = index + 1,
+                totalCount = media.size,
                 height = tileHeight,
+                uploadState = uploadStates[item.uri],
                 onRemove = { onRemove(item.uri) },
                 onDescribe = { onDescribe(item.uri) },
+                onRetryUpload = { onRetryUpload(item.uri) },
+                onMoveLeft = if (onMove != null && index > 0) ({ onMove(index, index - 1) }) else null,
+                onMoveRight = if (onMove != null && index < media.lastIndex) ({ onMove(index, index + 1) }) else null,
                 modifier = Modifier.animateItem(),
             )
         }
@@ -88,19 +102,29 @@ internal fun ComposerMediaRow(
 private fun MediaTile(
     media: ComposerMedia,
     position: Int,
+    totalCount: Int,
     height: androidx.compose.ui.unit.Dp,
+    uploadState: FeedMediaUploadState?,
     onRemove: () -> Unit,
     onDescribe: () -> Unit,
+    onRetryUpload: () -> Unit,
+    onMoveLeft: (() -> Unit)?,
+    onMoveRight: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalKurozoraColors.current
     val shape = RoundedCornerShape(12.dp)
     val label = stringResource(R.string.feed_composer_image_n, position)
     val describe = stringResource(R.string.feed_composer_alt_edit)
+    val widthModifier = if (totalCount == 1) {
+        Modifier.widthIn(min = 140.dp, max = 280.dp)
+    } else {
+        Modifier.widthIn(min = 112.dp, max = 210.dp)
+    }
     Box(
         modifier = modifier
             .height(height)
-            .width(height * 0.8f)
+            .then(widthModifier)
             .clip(shape)
             .background(colors.bgSecondary)
             .border(1.dp, colors.borderPrimary, shape),
@@ -110,14 +134,47 @@ private fun MediaTile(
             contentDescription = media.altText.ifBlank { label },
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .matchParentSize()
+                .height(height)
+                .then(widthModifier)
                 .clickable(role = Role.Button, onClickLabel = describe, onClick = onDescribe),
         )
+        when (uploadState) {
+            is FeedMediaUploadState.Queued -> Box(
+                Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+            }
+            is FeedMediaUploadState.Uploading -> Box(
+                Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    progress = { uploadState.fraction.coerceIn(0f, 1f) },
+                    color = colors.tint,
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(34.dp),
+                )
+            }
+            is FeedMediaUploadState.Failed -> Box(
+                Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = 0.62f))
+                    .clickable(role = Role.Button, onClick = onRetryUpload),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.action_retry), tint = Color.White, modifier = Modifier.size(24.dp))
+                    Text(stringResource(R.string.action_retry), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            else -> Unit
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(6.dp)
-                .size(32.dp)
+                .size(36.dp)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.6f))
                 .clickable(role = Role.Button, onClick = onRemove),
@@ -129,6 +186,39 @@ private fun MediaTile(
                 tint = Color.White,
                 modifier = Modifier.size(18.dp),
             )
+        }
+        if (onMoveLeft != null || onMoveRight != null) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (onMoveLeft != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .clickable(role = Role.Button, onClick = onMoveLeft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+                if (onMoveRight != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .clickable(role = Role.Button, onClick = onMoveRight),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
         }
         Row(
             modifier = Modifier

@@ -186,3 +186,122 @@ fun LocalFeedFavoriteGifEntity.toFeedGif(): FeedGif = FeedGif(
     previewUrl = previewUrl.ifBlank { url },
     description = description,
 )
+
+/**
+ * Exponential time-decay scorer for recent emojis/stickers (approach inspired by recency lists:
+ * frequent items rise, stale items smoothly decay instead of pinning forever).
+ */
+object RecentGlyphDecay {
+    const val HALF_LIFE_MILLIS = 7L * 24L * 60L * 60L * 1000L
+
+    fun updatedScore(previousScore: Double, lastUsedAtMillis: Long, nowMillis: Long): Double {
+        if (previousScore <= 0.0 || lastUsedAtMillis <= 0L) return 1.0
+        val elapsed = (nowMillis - lastUsedAtMillis).coerceAtLeast(0L).toDouble()
+        val factor = Math.pow(0.5, elapsed / HALF_LIFE_MILLIS.toDouble())
+        return previousScore * factor + 1.0
+    }
+}
+
+/**
+ * Room v2 mirror backing drafts, favorite GIFs, and decayed-score recent glyphs inside
+ * [app.kurozora.core.local.db.KurozoraLocalDatabase] via [LocalDatabaseGateway] (K3 decision).
+ */
+class RoomFeedStoreMirror(
+    private val gateway: LocalDatabaseGateway,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val json: Json = Json { ignoreUnknownKeys = true },
+) {
+    suspend fun loadDrafts(accountId: String): Map<String, FeedDraft> {
+        val clean = accountId.trim().ifEmpty { RoomFeedSnapshotCache.GUEST_ACCOUNT_ID }
+        return gateway.getFeedDrafts(clean).associate { entity ->
+            val pollOptions = entity.pollOptionsJson?.let { raw ->
+                runCatching { json.decodeFromString(ListSerializer(String.serializer()), raw) }.getOrNull()
+            }
+            val mentions = runCatching {
+                json.decodeFromString(ListSerializer(app.kurozora.core.feed.drafts.DraftMention.serializer()), entity.mentionsJson)
+            }.getOrDefault(emptyList())
+            entity.slot to FeedDraft(
+                text = entity.text,
+                isNSFW = entity.isNSFW,
+                isSpoiler = entity.isSpoiler,
+                pollOptions = pollOptions,
+                pollDurationMinutes = entity.pollDurationMinutes,
+                mentions = mentions,
+                savedAtMillis = entity.savedAtMillis,
+            )
+        }
+    }
+
+    suspend fun saveDraft(accountId: String, slot: String, draft: FeedDraft) {
+        val clean = accountId.trim().ifEmpty { RoomFeedSnapshotCache.GUEST_ACCOUNT_ID }
+        if (draft.isEmpty) {
+            gateway.deleteFeedDraft(clean, slot)
+            return
+        }
+        val pollJson = draft.pollOptions?.let { json.encodeToString(ListSerializer(String.serializer()), it) }
+        val mentionsJson = json.encodeToString(
+            ListSerializer(app.kurozora.core.feed.drafts.DraftMention.serializer()),
+            draft.mentions,
+        )
+        gateway.upsertFeedDraft(
+            LocalFeedDraftEntity(
+                accountId = clean,
+                slot = slot,
+                text = draft.text,
+                isNSFW = draft.isNSFW,
+                isSpoiler = draft.isSpoiler,
+                pollOptionsJson = pollJson,
+                pollDurationMinutes = draft.pollDurationMinutes,
+                mentionsJson = mentionsJson,
+                savedAtMillis = draft.savedAtMillis.takeIf { it > 0L } ?: clock(),
+            ),
+            limit = FeedDraftStore.DEFAULT_LIMIT,
+        )
+    }
+
+    suspend fun removeDraft(accountId: String, slot: String) {
+        gateway.deleteFeedDraft(accountId.trim().ifEmpty { RoomFeedSnapshotCache.GUEST_ACCOUNT_ID }, slot)
+    }
+
+    suspend fun loadFavoriteGifs(accountId: String): List<FeedGif> =
+        gateway.getFeedFavoriteGifs(accountId.trim().ifEmpty { RoomFeedSnapshotCache.GUEST_ACCOUNT_ID })
+            .map { it.toFeedGif() }
+
+    suspend fun recordFavoriteGif(accountId: String, gif: FeedGif, isFavorite: Boolean) {
+        val clean = accountId.trim().ifEmpty { RoomFeedSnapshotCache.GUEST_ACCOUNT_ID }
+        if (isFavorite) {
+            gateway.upsertFeedFavoriteGif(
+                LocalFeedFavoriteGifEntity(
+                    accountId = clean,
+                    url = gif.url,
+                    previewUrl = gif.previewUrl.ifBlank { gif.url },
+                    description = gif.description,
+                    savedAtMillis = clock(),
+                )
+            )
+        } else {
+            gateway.deleteFeedFavoriteGif(clean, gif.url)
+        }
+    }
+
+    suspend fun loadRecentGlyphs(accountId: String): List<String> =
+        gateway.getFeedRecentGlyphs(accountId.trim().ifEmpty { RoomFeedSnapshotCache.GUEST_ACCOUNT_ID })
+            .sortedWith(compareByDescending<LocalFeedRecentGlyphEntity> { it.score }.thenByDescending { it.lastUsedAtMillis })
+            .map { it.entry }
+
+    suspend fun recordRecentGlyph(accountId: String, entry: String) {
+        if (entry.isBlank()) return
+        val clean = accountId.trim().ifEmpty { RoomFeedSnapshotCache.GUEST_ACCOUNT_ID }
+        val now = clock()
+        val existing = gateway.getFeedRecentGlyphs(clean).firstOrNull { it.entry == entry }
+        val nextScore = RecentGlyphDecay.updatedScore(existing?.score ?: 0.0, existing?.lastUsedAtMillis ?: 0L, now)
+        gateway.upsertFeedRecentGlyph(
+            LocalFeedRecentGlyphEntity(
+                accountId = clean,
+                entry = entry,
+                score = nextScore,
+                lastUsedAtMillis = now,
+            )
+        )
+    }
+}

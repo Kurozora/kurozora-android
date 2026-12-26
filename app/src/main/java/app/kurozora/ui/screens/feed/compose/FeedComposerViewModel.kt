@@ -18,8 +18,16 @@ import app.kurozora.core.feed.gifs.GifPicker
 import app.kurozora.core.feed.gifs.FeedGif
 import app.kurozora.core.feed.gifs.FavoriteGifStore
 import app.kurozora.core.feed.ComposerCapabilities
+import app.kurozora.core.feed.contracts.FeedMediaUploadState
+import app.kurozora.core.feed.contracts.FeedMediaUploader
+import app.kurozora.core.feed.contracts.UnavailableFeedMediaUploader
 import app.kurozora.core.feed.media.ComposerMedia
 import app.kurozora.core.feed.media.ComposerMediaRules
+import app.kurozora.core.feed.persistence.FeedLegacyPrefsMigrator
+import app.kurozora.core.feed.persistence.RoomFeedSnapshotCache
+import app.kurozora.core.feed.persistence.RoomFeedStoreMirror
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import app.kurozora.core.feed.poll.PollDraft
 import app.kurozora.core.feed.mentions.MentionCandidate
 import app.kurozora.core.feed.mentions.MentionInsertion
@@ -72,13 +80,20 @@ class FeedComposerViewModel(
     private val draftStore: FeedDraftStore? = null,
     private val draftSaveDelayMs: Long = 400L,
     gifSource: GifSource = UnavailableGifSource,
-    favoriteGifs: FavoriteGifStore? = null,
+    private val favoriteGifs: FavoriteGifStore? = null,
+    private val readKeyboardHeightPx: () -> Int = { 0 },
+    private val writeKeyboardHeightPx: (Int) -> Unit = {},
+    private val mediaUploader: FeedMediaUploader = UnavailableFeedMediaUploader,
+    private val roomStoreMirror: RoomFeedStoreMirror? = null,
+    private val legacyPrefsMigrator: FeedLegacyPrefsMigrator? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
-    /** The GIF tab: search, categories and favourites. */
+    /** The GIF tab: search, trending, categories and favourites. */
     val gifs = GifPicker(gifSource, favoriteGifs, viewModelScope)
 
     private var draftJob: Job? = null
+    private val uploadJobs = LinkedHashMap<String, Job>()
 
     /** Where this composer's draft lives, and the account it belongs to; null for edits. */
     private var draftSlot: String? = null
@@ -89,8 +104,14 @@ class FeedComposerViewModel(
     /** Where the suggestions were closed by hand, so they stay closed while that tag is typed. */
     private var dismissedMentionStart: Int? = null
 
-    /** The last keyboard height seen, in pixels, so the panel opens at the keyboard's size. */
-    var keyboardHeightPx: Int = 0
+    /** Last keyboard height seen, persisted in device preferences so panel opens without jump. */
+    var keyboardHeightPx: Int = readKeyboardHeightPx()
+        set(value) {
+            if (value > 0 && value != field) {
+                field = value
+                writeKeyboardHeightPx(value)
+            }
+        }
 
     private val _state = MutableStateFlow(FeedComposerUiState(charLimit = charLimit()))
     private val history = EditHistory()
@@ -124,12 +145,31 @@ class FeedComposerViewModel(
             draft != null -> draft.restoredPoll()
             else -> null
         }
+        val resolvedIsNSFW = if (request.hasExplicitHandoff()) {
+            request.prefillIsNSFW
+        } else {
+            draft?.isNSFW ?: (isEdit && target?.attributes?.isNSFW == true)
+        }
+        val resolvedIsSpoiler = if (request.hasExplicitHandoff()) {
+            request.prefillIsSpoiler
+        } else {
+            draft?.isSpoiler ?: (isEdit && target?.attributes?.isSpoiler == true)
+        }
+        // Restored drafts set their own baseline so closing without edits never asks to discard.
+        val baselineText = if (draft != null && !request.hasExplicitHandoff()) resolvedText else text
+        val baselineIsNSFW = if (draft != null && !request.hasExplicitHandoff()) resolvedIsNSFW else (isEdit && target?.attributes?.isNSFW == true)
+        val baselineIsSpoiler = if (draft != null && !request.hasExplicitHandoff()) resolvedIsSpoiler else (isEdit && target?.attributes?.isSpoiler == true)
+        val baselinePoll = if (draft != null && !request.hasExplicitHandoff()) resolvedPoll else null
+
         _state.value = FeedComposerUiState(
             request = request,
             value = ComposerText(resolvedText, selStart, selEnd),
-            initialText = text,
-            isNSFW = if (request.hasExplicitHandoff()) request.prefillIsNSFW else (draft?.isNSFW ?: (isEdit && target?.attributes?.isNSFW == true)),
-            isSpoiler = if (request.hasExplicitHandoff()) request.prefillIsSpoiler else (draft?.isSpoiler ?: (isEdit && target?.attributes?.isSpoiler == true)),
+            initialText = baselineText,
+            initialIsNSFW = baselineIsNSFW,
+            initialIsSpoiler = baselineIsSpoiler,
+            initialPoll = baselinePoll,
+            isNSFW = resolvedIsNSFW,
+            isSpoiler = resolvedIsSpoiler,
             poll = resolvedPoll,
             expressionTab = request.prefillExpressionTab,
             mentions = draft?.mentions?.map { it.toRef() }.orEmpty(),
@@ -142,6 +182,29 @@ class FeedComposerViewModel(
             pollsSupported = capabilities.polls,
             mentionsSupported = capabilities.mentions,
         )
+        runRoomMigrationAndHydration()
+    }
+
+    private fun activeAccountId(): String =
+        accountManager?.activeAccount?.value?.id?.takeIf { it.isNotBlank() }
+            ?: RoomFeedSnapshotCache.GUEST_ACCOUNT_ID
+
+    private fun runRoomMigrationAndHydration() {
+        val migrator = legacyPrefsMigrator
+        val mirror = roomStoreMirror
+        if (migrator == null && mirror == null) return
+        val accountId = activeAccountId()
+        viewModelScope.launch(ioDispatcher) {
+            runCatching { migrator?.migrateActiveScope(accountId) }
+            if (mirror != null) {
+                val roomRecents = runCatching { mirror.loadRecentGlyphs(accountId) }.getOrNull()
+                if (!roomRecents.isNullOrEmpty()) {
+                    _state.update { cur ->
+                        if (cur.recentGlyphs.isEmpty()) cur.copy(recentGlyphs = roomRecents) else cur
+                    }
+                }
+            }
+        }
     }
 
     private fun FeedComposerRequest.hasExplicitHandoff(): Boolean =
@@ -180,17 +243,19 @@ class FeedComposerViewModel(
         // Another account is active now: its drafts are not this one's to write.
         if (store.scope() != draftScope) return
         val current = _state.value
-        store.save(
-            slot,
-            FeedDraft(
-                text = current.text,
-                isNSFW = current.isNSFW,
-                isSpoiler = current.isSpoiler,
-                pollOptions = current.poll?.options,
-                pollDurationMinutes = current.poll?.durationMinutes,
-                mentions = current.activeMentions.map(DraftMention::of),
-            ),
+        val draft = FeedDraft(
+            text = current.text,
+            isNSFW = current.isNSFW,
+            isSpoiler = current.isSpoiler,
+            pollOptions = current.poll?.options,
+            pollDurationMinutes = current.poll?.durationMinutes,
+            mentions = current.activeMentions.map(DraftMention::of),
         )
+        store.save(slot, draft)
+        roomStoreMirror?.let { mirror ->
+            val accountId = activeAccountId()
+            viewModelScope.launch(ioDispatcher) { runCatching { mirror.saveDraft(accountId, slot, draft) } }
+        }
     }
 
     /** "Save draft" when closing: writes it now, so it opens again next time. */
@@ -204,7 +269,13 @@ class FeedComposerViewModel(
         draftJob = null
         val store = draftStore ?: return
         val slot = draftSlot ?: return
-        if (store.scope() == draftScope) store.remove(slot)
+        if (store.scope() == draftScope) {
+            store.remove(slot)
+            roomStoreMirror?.let { mirror ->
+                val accountId = activeAccountId()
+                viewModelScope.launch(ioDispatcher) { runCatching { mirror.removeDraft(accountId, slot) } }
+            }
+        }
     }
 
     /** Starts over from an empty composer after a draft was restored; undo brings the text back. */
@@ -362,9 +433,10 @@ class FeedComposerViewModel(
         scheduleDraftSave()
     }
 
-    /** Attaches what the Photo Picker returned, up to the limit, and says if some did not fit. */
+    /** Attaches what the Photo Picker returned, up to the limit, and starts eager upload if available. */
     fun addMedia(picked: List<ComposerMedia>) {
         if (picked.isEmpty() || !_state.value.canAttachMedia) return
+        val previousUris = _state.value.media.mapTo(HashSet()) { it.uri }
         val result = ComposerMediaRules.add(_state.value.media, picked)
         _state.update {
             it.copy(
@@ -376,12 +448,40 @@ class FeedComposerViewModel(
                 },
             )
         }
+        if (mediaUploader.isAvailable) {
+            result.media.filter { it.uri !in previousUris }.forEach(::startUpload)
+        }
+    }
+
+    fun moveMedia(fromIndex: Int, toIndex: Int) {
+        _state.update { it.copy(media = ComposerMediaRules.move(it.media, fromIndex, toIndex)) }
+    }
+
+    fun retryUpload(uri: String) {
+        val item = _state.value.media.firstOrNull { it.uri == uri } ?: return
+        if (mediaUploader.isAvailable) startUpload(item)
+    }
+
+    private fun startUpload(media: ComposerMedia) {
+        uploadJobs[media.uri]?.cancel()
+        _state.update { it.copy(mediaUploadStates = it.mediaUploadStates + (media.uri to FeedMediaUploadState.Queued)) }
+        uploadJobs[media.uri] = viewModelScope.launch(ioDispatcher) {
+            mediaUploader.upload(media.uri, media.mimeType).collect { uploadState ->
+                _state.update { cur ->
+                    if (cur.media.none { it.uri == media.uri }) cur
+                    else cur.copy(mediaUploadStates = cur.mediaUploadStates + (media.uri to uploadState))
+                }
+            }
+        }
     }
 
     fun removeMedia(uri: String) {
+        uploadJobs.remove(uri)?.cancel()
+        mediaUploader.cancel(uri)
         _state.update {
             it.copy(
                 media = ComposerMediaRules.remove(it.media, uri),
+                mediaUploadStates = it.mediaUploadStates - uri,
                 mediaNotice = null,
                 altTextUri = it.altTextUri.takeUnless { open -> open == uri },
             )
@@ -442,6 +542,17 @@ class FeedComposerViewModel(
 
     fun dismissLinkDialog() {
         _state.update { it.copy(linkDraft = null) }
+    }
+
+    fun clearLinkInvalid() {
+        _state.update { cur ->
+            val draft = cur.linkDraft ?: return@update cur
+            if (!draft.isInvalid) cur else cur.copy(linkDraft = draft.copy(isInvalid = false))
+        }
+    }
+
+    fun toggleContentFlagsExpanded() {
+        _state.update { it.copy(isContentFlagsExpanded = !it.isContentFlagsExpanded) }
     }
 
     /** Inserts `[label](url)`; keeps the dialog open, marked invalid, if [url] is not a web address. */
@@ -508,8 +619,12 @@ class FeedComposerViewModel(
     }
 
     private fun rememberRecent(entry: String) {
-        val recent = recentGlyphStore?.record(entry) ?: return
-        _state.update { it.copy(recentGlyphs = recent) }
+        val recent = recentGlyphStore?.record(entry)
+        if (recent != null) _state.update { it.copy(recentGlyphs = recent) }
+        roomStoreMirror?.let { mirror ->
+            val accountId = activeAccountId()
+            viewModelScope.launch(ioDispatcher) { runCatching { mirror.recordRecentGlyph(accountId, entry) } }
+        }
     }
 
     private fun commit(before: ComposerText, after: ComposerText) {
@@ -551,6 +666,8 @@ class FeedComposerViewModel(
     fun reset() {
         history.clear()
         mentionJob?.cancel()
+        uploadJobs.values.forEach { it.cancel() }
+        uploadJobs.clear()
         dismissedMentionStart = null
         // A change still waiting to be saved is saved, such as text deleted down to nothing.
         if (draftJob?.isActive == true) saveDraftNow()

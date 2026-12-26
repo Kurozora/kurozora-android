@@ -357,6 +357,7 @@ val appModule = module {
     single<app.kurozora.core.feed.contracts.FeedModerationActions> { app.kurozora.core.feed.contracts.DefaultFeedModerationActions(get()) }
     single<app.kurozora.core.feed.contracts.FeedRealtimeSource> { app.kurozora.core.feed.contracts.NoOpFeedRealtimeSource }
     single<app.kurozora.core.feed.contracts.FeedSnapshotCache> { app.kurozora.core.feed.persistence.RoomFeedSnapshotCache(get()) }
+    single { app.kurozora.core.feed.persistence.RoomFeedStoreMirror(get()) }
     single { app.kurozora.core.feed.persistence.FeedLegacyPrefsMigrator(get(), get()) }
     single<SongPreviewHttpClient> { HttpUrlConnectionSongPreviewClient() }
     single { SongPreviewResolver(get()) }
@@ -536,6 +537,11 @@ val appModule = module {
             mentionSource = KurozoraMentionSource(get(), get()),
             draftStore = FeedDraftStore(settings::getFeedDrafts, settings::setFeedDrafts, scope = { settings.activeScope.value }),
             favoriteGifs = get(),
+            readKeyboardHeightPx = settings::getFeedKeyboardHeightPx,
+            writeKeyboardHeightPx = settings::setFeedKeyboardHeightPx,
+            mediaUploader = get(),
+            roomStoreMirror = get(),
+            legacyPrefsMigrator = get(),
         )
     }
     viewModel { NotificationViewModel(get(), get()) }

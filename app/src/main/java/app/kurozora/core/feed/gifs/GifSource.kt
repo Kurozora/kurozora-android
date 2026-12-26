@@ -5,6 +5,7 @@ data class FeedGif(
     val url: String,
     val previewUrl: String,
     val description: String = "",
+    val aspectRatio: Float = 1.33f,
 )
 
 data class GifPage(val gifs: List<FeedGif>, val hasMore: Boolean)
@@ -16,6 +17,7 @@ data class GifPage(val gifs: List<FeedGif>, val hasMore: Boolean)
  */
 interface GifSource {
     val isAvailable: Boolean
+    val providerName: String? get() = null
 
     suspend fun trending(page: Int): GifPage
 

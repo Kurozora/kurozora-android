@@ -562,7 +562,7 @@ class FeedComposerViewModelTest {
         assertTrue(state.isSpoiler)
         assertEquals("Fern", state.poll?.options?.first())
         assertTrue(state.isDraftRestored)
-        assertTrue(state.hasChanges)
+        assertFalse(state.hasChanges)
 
         vm.updateText("half a thought, finished")
         assertFalse(vm.state.value.isDraftRestored)

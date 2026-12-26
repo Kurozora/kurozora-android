@@ -10,20 +10,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed as staggeredItemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.GifBox
 import androidx.compose.material.icons.outlined.StarBorder
@@ -40,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -59,9 +66,8 @@ import app.kurozora.ui.theme.LocalKurozoraColors
 import coil3.compose.AsyncImage
 
 /**
- * The GIF tab, laid out as Discord's: a search field, then a Favourites tile and category tiles;
- * a search or a tile fills the tab with GIFs. Without a GIF search the tab shows the favourites
- * the user starred in the feed, and says that searching is not available.
+ * The GIF tab: search field (with clear button), Favorites + Trending GIFs + category tiles,
+ * aspect-ratio-clamped staggered results grid, page 2+ retry footer, and provider attribution.
  */
 @Composable
 internal fun GifTab(
@@ -79,22 +85,36 @@ internal fun GifTab(
         }
         when {
             state.isShowingFavorites -> {
-                FavoritesHeader(onBack = { picker.showFavorites(false) })
+                SubpageHeader(stringResource(R.string.feed_composer_gifs_favorites), onBack = { picker.showFavorites(false) })
                 FavoriteGrid(state, picker, onPick, Modifier.weight(1f))
+            }
+            state.isShowingTrending -> {
+                SubpageHeader(stringResource(R.string.feed_composer_gifs_trending), onBack = picker::closeTrending)
+                SearchResults(state, picker, onPick, Modifier.weight(1f), isTrending = true)
             }
             !state.canSearch -> FavoriteGrid(state, picker, onPick, Modifier.weight(1f), searchUnavailable = true)
             state.query.isBlank() -> CategoryTiles(state, picker, Modifier.weight(1f))
             else -> SearchResults(state, picker, onPick, Modifier.weight(1f))
         }
+        state.providerName?.takeIf { it.isNotBlank() }?.let { provider ->
+            Text(
+                text = "Powered by $provider",
+                color = LocalKurozoraColors.current.textSecondary,
+                fontSize = 10.sp,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
     }
 }
 
 @Composable
-private fun FavoritesHeader(onBack: () -> Unit) {
+private fun SubpageHeader(title: String, onBack: () -> Unit) {
     val colors = LocalKurozoraColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onBack)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -107,7 +127,7 @@ private fun FavoritesHeader(onBack: () -> Unit) {
         )
         Spacer(Modifier.size(8.dp))
         Text(
-            text = stringResource(R.string.feed_composer_gifs_favorites),
+            text = title,
             color = colors.textPrimary,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
@@ -176,8 +196,16 @@ private fun CategoryTiles(state: GifPickerState, picker: GifPicker, modifier: Mo
             GifTile(
                 label = stringResource(R.string.feed_composer_gifs_favorites),
                 previewUrl = state.favorites.firstOrNull()?.previewUrl,
-                isFavorites = true,
+                icon = Icons.Filled.Star,
                 onClick = { picker.showFavorites(true) },
+            )
+        }
+        item(key = "trending") {
+            GifTile(
+                label = stringResource(R.string.feed_composer_gifs_trending),
+                previewUrl = null,
+                icon = Icons.AutoMirrored.Filled.TrendingUp,
+                onClick = picker::openTrending,
             )
         }
         itemsIndexed(GifSource.categories, key = { index, word -> "${word}_$index" }) { _, word ->
@@ -198,7 +226,12 @@ private fun categoryLabel(word: String): Int = when (word) {
 }
 
 @Composable
-private fun GifTile(label: String, previewUrl: String?, onClick: () -> Unit, isFavorites: Boolean = false) {
+private fun GifTile(
+    label: String,
+    previewUrl: String?,
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+) {
     val colors = LocalKurozoraColors.current
     val shape = RoundedCornerShape(10.dp)
     Box(
@@ -206,17 +239,25 @@ private fun GifTile(label: String, previewUrl: String?, onClick: () -> Unit, isF
             .fillMaxWidth()
             .height(72.dp)
             .clip(shape)
-            .background(colors.bgTertiary)
+            .background(
+                Brush.linearGradient(
+                    listOf(colors.bgTertiary, colors.bgSecondary)
+                )
+            )
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (previewUrl != null) {
             AsyncImage(model = previewUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.65f)))
+                )
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (isFavorites) {
-                Icon(Icons.Filled.Star, contentDescription = null, tint = colors.tint, modifier = Modifier.size(18.dp))
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = colors.tint, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(4.dp))
             }
             Text(
@@ -230,7 +271,13 @@ private fun GifTile(label: String, previewUrl: String?, onClick: () -> Unit, isF
 }
 
 @Composable
-private fun SearchResults(state: GifPickerState, picker: GifPicker, onPick: (FeedGif) -> Unit, modifier: Modifier = Modifier) {
+private fun SearchResults(
+    state: GifPickerState,
+    picker: GifPicker,
+    onPick: (FeedGif) -> Unit,
+    modifier: Modifier = Modifier,
+    isTrending: Boolean = false,
+) {
     when {
         state.hasFailed && state.results.isEmpty() -> Column(
             modifier = modifier.fillMaxWidth().padding(24.dp),
@@ -244,7 +291,10 @@ private fun SearchResults(state: GifPickerState, picker: GifPicker, onPick: (Fee
             CircularProgressIndicator(color = LocalKurozoraColors.current.tint, modifier = Modifier.size(28.dp))
         }
         state.results.isEmpty() -> Box(modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-            PanelNote(stringResource(R.string.feed_composer_gifs_no_results, state.query.trim()))
+            PanelNote(
+                if (isTrending) stringResource(R.string.feed_composer_gifs_failed)
+                else stringResource(R.string.feed_composer_gifs_no_results, state.query.trim())
+            )
         }
         else -> GifGrid(
             gifs = state.results,
@@ -252,7 +302,9 @@ private fun SearchResults(state: GifPickerState, picker: GifPicker, onPick: (Fee
             onPick = onPick,
             onToggleFavorite = picker::toggleFavorite,
             onNearEnd = picker::loadMore,
-            isLoadingMore = state.isLoading,
+            isLoadingMore = state.isLoadingMore,
+            hasLoadMoreError = state.hasLoadMoreError,
+            onRetryLoadMore = picker::retryLoadMore,
             modifier = modifier,
         )
     }
@@ -268,10 +320,12 @@ private fun GifGrid(
     modifier: Modifier = Modifier,
     onNearEnd: () -> Unit = {},
     isLoadingMore: Boolean = false,
+    hasLoadMoreError: Boolean = false,
+    onRetryLoadMore: () -> Unit = {},
     header: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalKurozoraColors.current
-    val gridState = rememberLazyGridState()
+    val gridState = rememberLazyStaggeredGridState()
     val favoriteUrls = remember(favorites) { favorites.mapTo(HashSet()) { it.url } }
     val isNearEnd by remember(gifs) {
         derivedStateOf {
@@ -281,21 +335,24 @@ private fun GifGrid(
     }
     LaunchedEffect(isNearEnd) { if (isNearEnd) onNearEnd() }
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+    LazyVerticalStaggeredGrid(
+        columns = StaggeredGridCells.Fixed(2),
         state = gridState,
         contentPadding = PaddingValues(8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalItemSpacing = 6.dp,
         modifier = modifier,
     ) {
-        header?.let { content -> item(key = "header", span = { GridItemSpan(maxLineSpan) }) { content() } }
-        itemsIndexed(gifs, key = { index, gif -> "${gif.url}_$index" }) { _, gif ->
+        header?.let { content ->
+            item(key = "header", span = StaggeredGridItemSpan.FullLine) { content() }
+        }
+        staggeredItemsIndexed(gifs, key = { index, gif -> "${gif.url}_$index" }) { _, gif ->
             val isFavorite = gif.url in favoriteUrls
+            val clampedRatio = gif.aspectRatio.takeIf { it.isFinite() && it > 0f }?.coerceIn(0.5f, 2.5f) ?: 1.33f
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(110.dp)
+                    .aspectRatio(clampedRatio)
                     .clip(RoundedCornerShape(8.dp))
                     .background(colors.bgTertiary)
                     .combinedClickable(
@@ -318,9 +375,21 @@ private fun GifGrid(
             }
         }
         if (isLoadingMore) {
-            item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
-                Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+            item(key = "loading_more", span = StaggeredGridItemSpan.FullLine) {
+                Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = colors.tint, modifier = Modifier.size(22.dp))
+                }
+            }
+        } else if (hasLoadMoreError) {
+            item(key = "load_more_error", span = StaggeredGridItemSpan.FullLine) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    PanelNote(stringResource(R.string.feed_composer_gifs_load_more_error))
+                    TextButton(onClick = onRetryLoadMore) {
+                        Text(stringResource(R.string.action_retry), color = colors.tint)
+                    }
                 }
             }
         }
@@ -335,7 +404,7 @@ fun FavoriteStar(isFavorite: Boolean, onToggle: () -> Unit, modifier: Modifier =
     )
     Box(
         modifier = modifier
-            .size(32.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.45f))
             .clickable(role = Role.Button, onClickLabel = label, onClick = onToggle),

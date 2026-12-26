@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -91,6 +93,7 @@ internal fun ComposerFormatBar(
     actions: ComposerEditorActions,
     modifier: Modifier = Modifier,
 ) {
+    val colors = LocalKurozoraColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -98,11 +101,19 @@ internal fun ComposerFormatBar(
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        formatButtons.forEach { button ->
+        // Inline styles
+        formatButtons.take(9).forEach { button ->
             BarButton(button.icon, stringResource(button.label)) { actions.onFormat(button.format) }
         }
+        VerticalDivider(modifier = Modifier.height(22.dp).padding(horizontal = 4.dp), color = colors.borderPrimary)
+        // Block styles
+        formatButtons.drop(9).forEach { button ->
+            BarButton(button.icon, stringResource(button.label)) { actions.onFormat(button.format) }
+        }
+        VerticalDivider(modifier = Modifier.height(22.dp).padding(horizontal = 4.dp), color = colors.borderPrimary)
+        // Link + History
         BarButton(Icons.Filled.Link, stringResource(R.string.feed_composer_format_link), onClick = actions.onLink)
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(4.dp))
         BarButton(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.feed_composer_undo), enabled = canUndo, onClick = actions.onUndo)
         BarButton(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.feed_composer_redo), enabled = canRedo, onClick = actions.onRedo)
     }
@@ -126,10 +137,11 @@ internal fun ComposerLinkDialog(
     draft: ComposerLinkDraft,
     onConfirm: (label: String, url: String) -> Unit,
     onDismiss: () -> Unit,
+    onClearInvalid: () -> Unit = {},
 ) {
     val colors = LocalKurozoraColors.current
-    var label by rememberSaveable { mutableStateOf(draft.label) }
-    var url by rememberSaveable { mutableStateOf("") }
+    var label by rememberSaveable(draft.label) { mutableStateOf(draft.label) }
+    var url by rememberSaveable(draft.label) { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -154,7 +166,10 @@ internal fun ComposerLinkDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = url,
-                    onValueChange = { url = it },
+                    onValueChange = {
+                        url = it
+                        if (draft.isInvalid) onClearInvalid()
+                    },
                     label = { Text(stringResource(R.string.feed_composer_link_url)) },
                     singleLine = true,
                     isError = draft.isInvalid,

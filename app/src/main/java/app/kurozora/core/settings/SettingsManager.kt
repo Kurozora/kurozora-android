@@ -180,6 +180,7 @@ class SettingsManager(
         const val PREF_FEED_RECENT_GLYPHS = "app.kurozora.pref.feed_recent_glyphs"
         const val PREF_FEED_DRAFTS = "app.kurozora.pref.feed_drafts"
         const val PREF_FEED_FAVORITE_GIFS = "app.kurozora.pref.feed_favorite_gifs"
+        const val PREF_FEED_KEYBOARD_HEIGHT_PX = "app.kurozora.pref.feed_keyboard_height_px"
 
         const val DEFAULT_EPISODE_REMINDER_LEAD_MINUTES = 15
         val ALLOWED_EPISODE_REMINDER_LEAD_MINUTES = setOf(0, 15, 30, 60)
@@ -400,6 +401,13 @@ class SettingsManager(
 
     fun setFeedDrafts(raw: String?) {
         if (raw == null) removeScoped(PREF_FEED_DRAFTS) else writeScoped(PREF_FEED_DRAFTS, raw)
+    }
+
+    /** Device-level soft keyboard height in pixels so the expression panel opens without jump. */
+    fun getFeedKeyboardHeightPx(): Int = rootStore.getStringOrNull(PREF_FEED_KEYBOARD_HEIGHT_PX)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+
+    fun setFeedKeyboardHeightPx(heightPx: Int) {
+        if (heightPx > 0) rootStore.putString(PREF_FEED_KEYBOARD_HEIGHT_PX, heightPx.toString())
     }
 
     fun getSelectedThemeId(): String? = readScoped(SELECTED_THEME_ID_KEY)

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.kurozora.core.feed.gifs.GifPicker
@@ -21,8 +22,12 @@ import kotlinx.coroutines.delay
 /** Used until the keyboard has been seen once. */
 private val FallbackPanelHeight = 300.dp
 
-/** The panel's height while its search field has the keyboard below it. */
-private val SearchingPanelHeight = 240.dp
+/** Split-screen fallback minimum window height (px) before shrinking the panel compactly. */
+private const val COMPACT_WINDOW_THRESHOLD_PX = 500
+
+/** The panel's compact height while searching over a visible soft keyboard. */
+private val MinSearchingPanelHeight = 160.dp
+private val MaxSearchingPanelHeight = 260.dp
 
 /** How long to hold the panel's space for a keyboard that may never come, as with a hardware one. */
 private const val KEYBOARD_WAIT_MILLIS = 800L
@@ -30,8 +35,8 @@ private const val KEYBOARD_WAIT_MILLIS = 800L
 /**
  * The space under the composer's bottom bar: the keyboard's, or the expression panel in its place.
  *
- * The panel opens at the last keyboard height, and while one replaces the other this keeps the
- * larger of the two, so the text above does not jump as the keyboard slides.
+ * The panel opens at the persisted keyboard height, holds `max(panel, ime)` asymmetrically so
+ * text above does not jump while transitioning, and shrinks dynamically on split-screen windows.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -48,21 +53,21 @@ internal fun KeyboardOrPanel(
     onKeyboardOverPanel: () -> Unit,
 ) {
     val density = LocalDensity.current
+    val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
     val ime = WindowInsets.ime.getBottom(density)
     val imeTarget = WindowInsets.imeAnimationTarget.getBottom(density)
     val navigationBar = WindowInsets.navigationBars.getBottom(density)
-    val keyboardUp = imeTarget > navigationBar
+    val effectiveIme = if (imeTarget > 0) imeTarget else ime
+    val keyboardUp = effectiveIme > navigationBar
 
-    LaunchedEffect(imeTarget) {
-        if (keyboardUp && !isSearching) onKeyboardHeight(imeTarget)
+    LaunchedEffect(effectiveIme) {
+        if (keyboardUp && !isSearching) onKeyboardHeight(effectiveIme)
     }
-    // Tapping the text while the panel is open brings the keyboard back in its place; so does
-    // leaving the panel's search field for the text while the keyboard stays up.
     LaunchedEffect(keyboardUp, isSearching) {
         if (keyboardUp && tab != null && !isSearching) onKeyboardOverPanel()
     }
-    LaunchedEffect(awaitingKeyboard, keyboardUp, ime, imeTarget) {
-        if (awaitingKeyboard && keyboardUp && ime >= imeTarget) onKeyboardSettled()
+    LaunchedEffect(awaitingKeyboard, keyboardUp, ime, effectiveIme) {
+        if (awaitingKeyboard && keyboardUp && ime >= effectiveIme) onKeyboardSettled()
     }
     LaunchedEffect(awaitingKeyboard) {
         if (awaitingKeyboard) {
@@ -74,16 +79,17 @@ internal fun KeyboardOrPanel(
     val panelPx = keyboardHeightPx.takeIf { it > navigationBar }
         ?: (with(density) { FallbackPanelHeight.roundToPx() } + navigationBar)
     val toDp: (Int) -> androidx.compose.ui.unit.Dp = { with(density) { it.toDp() } }
+    val remainingAfterIme = (screenHeightPx - ime).coerceAtLeast(0)
 
     when {
-        // One call site for the panel, so its search field keeps focus as the keyboard comes up.
         tab != null -> {
             val searchingOverKeyboard = isSearching && keyboardUp
             val below = if (searchingOverKeyboard) ime else navigationBar
-            val panelHeight = if (searchingOverKeyboard) {
-                SearchingPanelHeight
+            val panelHeight = if (searchingOverKeyboard || remainingAfterIme < COMPACT_WINDOW_THRESHOLD_PX) {
+                val availableDp = toDp((remainingAfterIme - with(density) { 180.dp.roundToPx() }).coerceAtLeast(0))
+                availableDp.coerceIn(MinSearchingPanelHeight, MaxSearchingPanelHeight)
             } else {
-                toDp(maxOf(panelPx, ime) - navigationBar)
+                toDp((maxOf(panelPx, ime) - navigationBar).coerceAtLeast(0))
             }
             Column(Modifier.fillMaxWidth()) {
                 ExpressionPanel(

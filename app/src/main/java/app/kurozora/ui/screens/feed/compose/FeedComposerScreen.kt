@@ -89,6 +89,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Surface
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -229,6 +233,7 @@ fun FeedComposerHost(
                 draft = draft,
                 onConfirm = viewModel::confirmLink,
                 onDismiss = viewModel::dismissLinkDialog,
+                onClearInvalid = viewModel::clearLinkInvalid,
             )
         }
 
@@ -272,6 +277,7 @@ private fun FeedComposerScreen(
 ) {
     val colors = LocalKurozoraColors.current
     val editorFocus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var lastTab by rememberSaveable { mutableStateOf(ExpressionTab.Emoji) }
     var awaitingKeyboard by remember { mutableStateOf(false) }
@@ -298,6 +304,7 @@ private fun FeedComposerScreen(
     }
     val toggleExpressions: () -> Unit = {
         if (state.expressionTab == null) {
+            focusManager.clearFocus()
             keyboard?.hide()
             viewModel.showExpressionPanel(lastTab)
         } else {
@@ -428,6 +435,9 @@ private fun FeedComposerScreen(
                     media = state.media,
                     onRemove = viewModel::removeMedia,
                     onDescribe = viewModel::openAltText,
+                    uploadStates = state.mediaUploadStates,
+                    onRetryUpload = viewModel::retryUpload,
+                    onMove = viewModel::moveMedia,
                     modifier = Modifier.padding(start = 52.dp),
                 )
             }
@@ -485,14 +495,33 @@ private fun FeedComposerScreen(
             ComposerFormatBar(canUndo = state.canUndo, canRedo = state.canRedo, actions = actions)
             HorizontalDivider(color = colors.borderPrimary)
         }
+        val showFlagsRow = state.isContentFlagsExpanded || state.isNSFW || state.isSpoiler
+        AnimatedVisibility(visible = showFlagsRow && !state.isPreviewing) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.bgSecondary.copy(alpha = 0.5f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.feed_composer_content_flags),
+                    color = colors.textSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                )
+                ComposerFlagChip(stringResource(R.string.feed_nsfw), state.isNSFW, colors.dangerRed, viewModel::toggleNSFW)
+                ComposerFlagChip(stringResource(R.string.feed_spoiler), state.isSpoiler, colors.tint, viewModel::toggleSpoiler)
+            }
+        }
         FeedComposerBottomBar(
             state = state,
             onToggleFormatBar = viewModel::toggleFormatBar,
             onToggleExpressions = toggleExpressions,
             onPickImages = pickImages,
             onTogglePoll = { haptics.tap(); viewModel.togglePoll() },
-            onToggleNSFW = viewModel::toggleNSFW,
-            onToggleSpoiler = viewModel::toggleSpoiler,
+            onToggleFlags = viewModel::toggleContentFlagsExpanded,
         )
         if (managesKeyboard) {
             KeyboardOrPanel(
@@ -509,14 +538,30 @@ private fun FeedComposerScreen(
             )
         } else {
             state.expressionTab?.let { tab ->
-                HorizontalDivider(color = colors.borderPrimary)
-                ExpressionPanel(
-                    tab = tab,
-                    recent = state.recentGlyphs,
-                    actions = panelActions,
-                    gifs = viewModel.gifs,
-                    modifier = Modifier.fillMaxWidth().height(300.dp),
-                )
+                // Wide-screen anchored popover card instead of stretching across the entire dialog.
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        shadowElevation = 8.dp,
+                        color = colors.bgSecondary,
+                        modifier = Modifier
+                            .widthIn(max = 384.dp)
+                            .fillMaxWidth()
+                            .height(384.dp)
+                            .border(1.dp, colors.borderPrimary, RoundedCornerShape(14.dp)),
+                    ) {
+                        ExpressionPanel(
+                            tab = tab,
+                            recent = state.recentGlyphs,
+                            actions = panelActions,
+                            gifs = viewModel.gifs,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
             }
         }
     }
@@ -571,11 +616,18 @@ private fun FeedComposerTopBar(
                     }
                 ),
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
             )
         }
     }
 }
 
+/**
+ * Responsive bottom toolbar engineered to stay overflow-free on `360dp` (and even `320dp`) phones:
+ * all icon targets are `>= 48.dp`, NSFW/Spoiler expand neatly into a dedicated strip above the row,
+ * and [FeedComposerCounter] remains pinned on the trailing edge.
+ */
 @Composable
 private fun FeedComposerBottomBar(
     state: FeedComposerUiState,
@@ -583,37 +635,42 @@ private fun FeedComposerBottomBar(
     onToggleExpressions: () -> Unit,
     onPickImages: () -> Unit,
     onTogglePoll: () -> Unit,
-    onToggleNSFW: () -> Unit,
-    onToggleSpoiler: () -> Unit,
+    onToggleFlags: () -> Unit,
 ) {
     val colors = LocalKurozoraColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         val formatLabel = stringResource(R.string.feed_composer_format_toggle)
-        Text(
-            text = "Aa",
-            color = if (state.isFormatBarVisible) colors.btnTintedText else colors.textPrimary,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+        Box(
             modifier = Modifier
-                .heightIn(min = 32.dp)
-                .background(if (state.isFormatBarVisible) colors.tint else colors.bgSecondary, RoundedCornerShape(50))
+                .size(48.dp)
                 .toggleable(
                     value = state.isFormatBarVisible,
                     enabled = !state.isPreviewing,
                     role = Role.Switch,
                     onValueChange = { onToggleFormatBar() },
                 )
-                .semantics { contentDescription = formatLabel }
-                .padding(horizontal = 12.dp, vertical = 5.dp),
-        )
+                .semantics { contentDescription = formatLabel },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "Aa",
+                color = if (state.isFormatBarVisible) colors.btnTintedText else colors.textPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .background(if (state.isFormatBarVisible) colors.tint else colors.bgSecondary, RoundedCornerShape(50))
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+            )
+        }
         val isPanelOpen = state.expressionTab != null
-        IconButton(onClick = onToggleExpressions, enabled = !state.isPreviewing, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = onToggleExpressions, enabled = !state.isPreviewing, modifier = Modifier.size(48.dp)) {
             Icon(
                 imageVector = if (isPanelOpen) Icons.Outlined.Keyboard else Icons.Outlined.EmojiEmotions,
                 contentDescription = stringResource(
@@ -624,7 +681,7 @@ private fun FeedComposerBottomBar(
         }
         if (state.mode != ComposerMode.EDIT) {
             val canPick = state.canAttachMedia && !state.isPreviewing
-            IconButton(onClick = onPickImages, enabled = canPick, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onPickImages, enabled = canPick, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = Icons.Outlined.Image,
                     contentDescription = stringResource(R.string.feed_composer_add_image),
@@ -633,7 +690,7 @@ private fun FeedComposerBottomBar(
             }
             val hasPoll = state.poll != null
             val canTogglePoll = (hasPoll || state.canAddPoll) && !state.isPreviewing
-            IconButton(onClick = onTogglePoll, enabled = canTogglePoll, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onTogglePoll, enabled = canTogglePoll, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = Icons.Outlined.Poll,
                     contentDescription = stringResource(if (hasPoll) R.string.feed_poll_remove else R.string.feed_poll_add),
@@ -645,10 +702,23 @@ private fun FeedComposerBottomBar(
                 )
             }
         }
-        ComposerFlagChip(stringResource(R.string.feed_nsfw), state.isNSFW, colors.dangerRed, onToggleNSFW)
-        ComposerFlagChip(stringResource(R.string.feed_spoiler), state.isSpoiler, colors.tint, onToggleSpoiler)
+        val hasWarningFlag = state.isNSFW || state.isSpoiler
+        IconButton(onClick = onToggleFlags, enabled = !state.isPreviewing, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = Icons.Outlined.WarningAmber,
+                contentDescription = stringResource(R.string.feed_composer_content_flags),
+                tint = when {
+                    state.isPreviewing -> colors.textSecondary.copy(alpha = 0.5f)
+                    state.isNSFW -> colors.dangerRed
+                    hasWarningFlag || state.isContentFlagsExpanded -> colors.tint
+                    else -> colors.textPrimary
+                },
+            )
+        }
         Spacer(Modifier.weight(1f))
-        FeedComposerCounter(count = state.charCount, limit = state.charLimit)
+        Box(modifier = Modifier.padding(end = 10.dp)) {
+            FeedComposerCounter(count = state.charCount, limit = state.charLimit)
+        }
     }
 }
 
@@ -867,10 +937,12 @@ private fun ComposerModeTabs(isPreviewing: Boolean, onPreviewChange: (Boolean) -
                 color = if (selected) colors.btnTintedText else colors.textSecondary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .background(if (selected) colors.tint else Color.Transparent, shape)
                     .selectable(selected = selected, role = Role.Tab, onClick = { onPreviewChange(preview) })
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
     }

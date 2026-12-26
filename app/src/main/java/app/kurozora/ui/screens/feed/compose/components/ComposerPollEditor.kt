@@ -13,14 +13,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -50,6 +54,8 @@ internal fun ComposerPollEditor(
 ) {
     val colors = LocalKurozoraColors.current
     val shape = RoundedCornerShape(12.dp)
+    val focusRequesters = remember(poll.options.size) { List(poll.options.size) { FocusRequester() } }
+    val filledCount = poll.options.count { it.isNotBlank() }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -92,6 +98,11 @@ internal fun ComposerPollEditor(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = if (index == poll.options.lastIndex) ImeAction.Done else ImeAction.Next,
                 ),
+                keyboardActions = KeyboardActions(
+                    onNext = {
+                        focusRequesters.getOrNull(index + 1)?.requestFocus()
+                    },
+                ),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = colors.textPrimary,
                     unfocusedTextColor = colors.textPrimary,
@@ -101,10 +112,20 @@ internal fun ComposerPollEditor(
                     unfocusedLabelColor = colors.textSecondary,
                     cursorColor = colors.tint,
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequesters[index]),
             )
         }
 
+        if (filledCount < PollDraft.MIN_OPTIONS) {
+            Text(
+                text = stringResource(R.string.feed_poll_min_options, PollDraft.MIN_OPTIONS),
+                color = colors.textSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         if (poll.hasDuplicates) {
             Text(
                 text = stringResource(R.string.feed_poll_duplicates),
