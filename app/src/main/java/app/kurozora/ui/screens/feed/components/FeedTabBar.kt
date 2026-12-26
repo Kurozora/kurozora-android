@@ -73,34 +73,29 @@ fun FeedTabBar(
                         FeedTab.EXPLORE -> stringResource(R.string.feed_tab_for_you)
                         FeedTab.HOME -> stringResource(R.string.feed_tab_following)
                     }
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                             .clickable(role = Role.Tab) { onSelectTab(tab) }
                             .semantics { selected = isSelected },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
+                        Text(
+                            text = label,
+                            color = if (isSelected) colors.textPrimary else colors.textSecondary,
+                            fontSize = 15.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                        )
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (isSelected) colors.textPrimary else colors.textSecondary,
-                                fontSize = 15.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
                                 .fillMaxWidth(0.55f)
                                 .height(3.dp)
                                 .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))

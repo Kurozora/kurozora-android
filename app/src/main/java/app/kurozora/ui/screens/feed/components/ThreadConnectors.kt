@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.ui.R
@@ -43,28 +44,26 @@ fun Modifier.threadConnectorLines(
 ): Modifier = drawBehind {
     if (depth <= 0 && !hasLineAbove && !hasLineBelow) return@drawBehind
     val strokePx = strokeWidth.toPx()
-    val gutterX = if (depth > 0) {
+    val isRtl = layoutDirection == LayoutDirection.Rtl
+    fun resolveX(startOffsetPx: Float): Float = if (isRtl) size.width - startOffsetPx else startOffsetPx
+
+    val gutterOffset = if (depth > 0) {
         (indentPerLevel * (depth - 1)).toPx() + indentPerLevel.toPx() * 0.55f
     } else {
-        37.dp.toPx() // Matches 16dp horizontal padding + half of 42dp avatar
+        // Stay cleanly inside the card's 16.dp start margin so the rail never crosses body text.
+        8.dp.toPx()
     }
+    val gutterX = resolveX(gutterOffset)
     val joinY = 33.dp.toPx()
 
     if (depth == 0) {
-        if (hasLineAbove) {
+        val startY = if (hasLineAbove) 0f else joinY
+        val endY = if (hasLineBelow) size.height else joinY
+        if (endY > startY) {
             drawLine(
                 color = lineColor,
-                start = Offset(gutterX, 0f),
-                end = Offset(gutterX, joinY),
-                strokeWidth = strokePx,
-                cap = StrokeCap.Round,
-            )
-        }
-        if (hasLineBelow) {
-            drawLine(
-                color = lineColor,
-                start = Offset(gutterX, joinY + 12.dp.toPx()),
-                end = Offset(gutterX, size.height),
+                start = Offset(gutterX, startY),
+                end = Offset(gutterX, endY),
                 strokeWidth = strokePx,
                 cap = StrokeCap.Round,
             )
@@ -73,7 +72,7 @@ fun Modifier.threadConnectorLines(
     }
 
     if (isTreeMode) {
-        val branchTargetX = gutterX + 12.dp.toPx()
+        val branchTargetX = resolveX(gutterOffset + 12.dp.toPx())
         val path = Path().apply {
             moveTo(gutterX, 0f)
             lineTo(gutterX, (joinY - 12.dp.toPx()).coerceAtLeast(0f))

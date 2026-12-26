@@ -206,25 +206,25 @@ fun FeedActivityScreen(
                     if (tab == FeedActivityTab.QUOTES) R.string.feed_activity_tab_quotes
                     else R.string.feed_activity_tab_reshares
                 )
-                Column(
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
                         .clickable(role = Role.Tab) { viewModel.selectTab(tab) }
                         .semantics { selected = isSelected },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = label,
-                            color = if (isSelected) colors.textPrimary else colors.textSecondary,
-                            fontSize = 14.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        )
-                    }
+                    Text(
+                        text = label,
+                        color = if (isSelected) colors.textPrimary else colors.textSecondary,
+                        fontSize = 14.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                    )
                     Box(
                         modifier = Modifier
+                            .align(Alignment.BottomCenter)
                             .fillMaxWidth(0.5f)
                             .height(3.dp)
                             .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
