@@ -2402,6 +2402,7 @@
     <string name="pref_selected_theme">Thème sélectionné</string>
     <string name="recap_brand">Kurozora Re:CAP</string>
     <string name="random_picking">Sélection aléatoire en cours…</string>
+    <string name="random_episode">Épisode aléatoire</string>
     <string name="plus_showcase_services">Réunissez 12 services sans effort</string>
     <string name="plus_showcase_reminder_title">Rappel de nouvel épisode</string>
     <string name="showcase_long_post_sample">Mes théories d’anime dépassent les 280 caractères — place aux analyses complètes !</string>

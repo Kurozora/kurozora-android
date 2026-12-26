@@ -169,4 +169,39 @@ class PhaseV1DetailHeroAndGuardsTest {
         assertTrue(seasonSrc.contains(".height(30.dp)"))
         assertTrue(seasonSrc.contains("softWrap = false"))
     }
+
+    @Test
+    fun seasonDetail_keepsHeaderEditIconAndDefaultSeasonSummaryFields() {
+        val javaRoot = listOf(File("src/main/java"), File("app/src/main/java")).firstOrNull { it.exists() }
+        assertTrue("Expected src/main/java directory to exist", javaRoot != null && javaRoot.exists())
+
+        val seasonSrc = File(javaRoot!!, "app/kurozora/ui/screens/detail/season/SeasonDetailScreen.kt").readText()
+        assertTrue(seasonSrc.contains("Icons.Default.Edit"))
+        assertTrue(seasonSrc.contains("appState.navigate(\"/seasons/\${season.id}/edit\")"))
+        assertFalse(seasonSrc.contains("SuggestEditActionButton"))
+        assertFalse(seasonSrc.contains("showSeasonTitle = false"))
+        assertFalse(seasonSrc.contains("showEpisodeCount = false"))
+        assertFalse(seasonSrc.contains("selectedLetter"))
+        assertFalse(seasonSrc.contains("listOf(\"All\", \"#\")"))
+
+        val seasonCardSrc = File(javaRoot, "app/kurozora/ui/components/cards/SeasonCard.kt").readText()
+        assertFalse(seasonCardSrc.contains("showSeasonTitle"))
+        assertFalse(seasonCardSrc.contains("showEpisodeCount"))
+        assertTrue(seasonCardSrc.contains("R.string.detail_info_episodes"))
+        assertTrue(seasonCardSrc.contains("attrs.episodeCount"))
+    }
+
+    @Test
+    fun seasonEpisodeToolbarKeepsPrimaryControlsAndMovesSecondaryActionsToOverflow() {
+        val javaRoot = listOf(File("src/main/java"), File("app/src/main/java")).firstOrNull { it.exists() }
+        assertTrue("Expected src/main/java directory to exist", javaRoot != null && javaRoot.exists())
+
+        val seasonSrc = File(javaRoot!!, "app/kurozora/ui/screens/detail/season/SeasonDetailScreen.kt").readText()
+        assertFalse(seasonSrc.contains("CatalogSearchToolbarRow("))
+        assertTrue(seasonSrc.contains("SeasonEpisodeSearchToolbar("))
+        assertTrue(seasonSrc.contains("onSearchTipsClick = { appState.isSearchTipsModalOpen = true }"))
+        assertTrue(seasonSrc.contains("R.string.random_episode"))
+        assertTrue(seasonSrc.contains("viewModel.selectCanonFilter(it)"))
+        assertTrue(seasonSrc.contains("viewModel.selectSortOption(option)"))
+    }
 }

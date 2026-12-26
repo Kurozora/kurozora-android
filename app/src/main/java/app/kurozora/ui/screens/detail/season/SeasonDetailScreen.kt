@@ -21,13 +21,18 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,10 +46,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,9 +71,7 @@ import app.kurozora.ui.components.performAppHaptic
 import app.kurozora.ui.components.cards.EpisodeCard
 import app.kurozora.ui.components.cards.SeasonCard
 import app.kurozora.ui.screens.contribution.components.CatalogDetailLoadEffect
-import app.kurozora.ui.screens.contribution.components.SuggestEditActionButton
 import app.kurozora.ui.screens.detail.DetailCollapsibleTextSection
-import app.kurozora.ui.screens.profile.CatalogSearchToolbarRow
 import app.kurozora.ui.screens.profile.OrangeOutlinedFilterChipRow
 import app.kurozora.ui.state.KurozoraAppState
 import app.kurozora.ui.theme.KurozoraDimens
@@ -119,7 +124,6 @@ fun SeasonDetailScreen(
     val season = state.season ?: return
 
     var searchQuery by remember(seasonId) { mutableStateOf("") }
-    var selectedLetter by remember(seasonId) { mutableStateOf("All") }
     var isSortMenuOpen by remember(seasonId) { mutableStateOf(false) }
 
     InfiniteGridScrollHandler(
@@ -131,18 +135,17 @@ fun SeasonDetailScreen(
         onLoadMore = { viewModel.loadMoreEpisodes() }
     )
 
-    // Compute visible episode IDs respecting client-side search/letter/filler-only filter & sort
+    // Compute visible episode IDs respecting client-side search/filler-only filter & sort
     val visibleEpisodeIds = remember(
         state.episodeIds,
         state.hydratedEpisodes,
         state.selectedCanonFilter,
         state.sortOption,
         searchQuery,
-        selectedLetter
     ) {
         val baseIds = state.episodeIds.filter { id ->
             val ep = state.hydratedEpisodes[id] ?: return@filter (
-                searchQuery.isBlank() && selectedLetter == "All" && state.selectedCanonFilter != "FILLER"
+                searchQuery.isBlank() && state.selectedCanonFilter != "FILLER"
             )
             val canonOk = when (state.selectedCanonFilter) {
                 "FILLER" -> ep.attributes.isFiller
@@ -152,9 +155,7 @@ fun SeasonDetailScreen(
             val queryOk = searchQuery.isBlank() ||
                 ep.attributes.title.contains(searchQuery, ignoreCase = true) ||
                 ep.attributes.number.toString().contains(searchQuery.trim())
-            val letterOk = selectedLetter == "All" ||
-                ep.attributes.title.startsWith(selectedLetter, ignoreCase = true)
-            canonOk && queryOk && letterOk
+            canonOk && queryOk
         }
 
         when (state.sortOption) {
@@ -322,19 +323,15 @@ fun SeasonDetailScreen(
                     )
                 }
 
-                CatalogSearchToolbarRow(
+                SeasonEpisodeSearchToolbar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
-                    selectedLetter = selectedLetter,
-                    onLetterSelected = { selectedLetter = it },
                     onSearchTipsClick = { appState.isSearchTipsModalOpen = true },
                     onRandomClick = {
                         if (hydratedVisible.isNotEmpty()) {
                             appState.navigate("/episodes/${hydratedVisible.random().id}")
                         }
                     },
-                    onSortClick = { isSortMenuOpen = true },
-                    onFilterClick = { viewModel.toggleHideFillers(!state.hideFillers) }
                 )
 
                 // Server-side Hide Fillers / Canon filter chips + Real Sort dropdown
@@ -402,11 +399,6 @@ fun SeasonDetailScreen(
                                 )
                             }
                         }
-                    }
-                    if (appState.canContribute) {
-                        SuggestEditActionButton(
-                            onClick = { appState.navigate("/seasons/$seasonId/edit") },
-                        )
                     }
                 }
             }
@@ -535,6 +527,95 @@ fun SeasonDetailScreen(
                 Spacer(modifier = Modifier.height(80.dp))
             }
         }
+        }
+    }
+}
+
+@Composable
+private fun SeasonEpisodeSearchToolbar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearchTipsClick: () -> Unit,
+    onRandomClick: () -> Unit,
+) {
+    val colors = LocalKurozoraColors.current
+    var isOverflowMenuOpen by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(38.dp)
+                .clip(KurozoraDimens.ShapeMd)
+                .background(colors.bgSecondary)
+                .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeMd)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            if (query.isEmpty()) {
+                Text(stringResource(R.string.nav_search_placeholder), color = colors.textSecondary, fontSize = 13.sp)
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(color = colors.textPrimary, fontSize = 13.sp),
+                cursorBrush = SolidColor(colors.tint),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Box {
+            IconButton(
+                onClick = { isOverflowMenuOpen = true },
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.action_more),
+                    tint = colors.textSecondary
+                )
+            }
+            DropdownMenu(
+                expanded = isOverflowMenuOpen,
+                onDismissRequest = { isOverflowMenuOpen = false },
+                modifier = Modifier
+                    .background(colors.bgSecondary)
+                    .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeXl)
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.search_tips_title), color = colors.textPrimary, fontSize = 13.sp) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.HelpOutline,
+                            contentDescription = null,
+                            tint = colors.textSecondary
+                        )
+                    },
+                    onClick = {
+                        isOverflowMenuOpen = false
+                        onSearchTipsClick()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.random_episode), color = colors.textPrimary, fontSize = 13.sp) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Casino,
+                            contentDescription = null,
+                            tint = colors.textSecondary
+                        )
+                    },
+                    onClick = {
+                        isOverflowMenuOpen = false
+                        onRandomClick()
+                    }
+                )
+            }
         }
     }
 }

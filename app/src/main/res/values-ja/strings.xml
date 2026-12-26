@@ -2370,6 +2370,7 @@
     <string name="pref_selected_theme">選択中のテーマ</string>
     <string name="recap_brand">Kurozora Re:CAP</string>
     <string name="random_picking">ランダムに選んでいます…</string>
+    <string name="random_episode">ランダムエピソード</string>
     <string name="plus_showcase_services">12のサービスをシームレスに連携</string>
     <string name="plus_showcase_reminder_title">新エピソードのリマインダー</string>
     <string name="showcase_long_post_sample">アニメ考察は280文字じゃ足りない — これでエピソードを存分に語れる！</string>
