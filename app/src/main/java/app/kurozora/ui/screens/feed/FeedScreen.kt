@@ -49,8 +49,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import app.kurozora.core.util.ExternalLinkUtils
+import app.kurozora.ui.screens.feed.components.FeedMediaUrlPreLoader
+import app.kurozora.ui.screens.feed.components.FeedSkeletonCard
+import app.kurozora.ui.screens.feed.components.FeedTabBar
+import app.kurozora.ui.screens.feed.components.NewPostsPill
 import java.util.Locale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -101,9 +107,11 @@ private val FeedReportReasons = listOf(
 fun FeedScreen(
     appState: KurozoraAppState,
     initialMessageId: String? = null,
+    initialTabKey: String? = null,
     viewModel: FeedViewModel = kurozoraViewModel()
 ) {
     val colors = LocalKurozoraColors.current
+    val context = LocalContext.current
     val resources = LocalResources.current
     val topBannerState = LocalTopBannerState.current
     val scope = rememberCoroutineScope()
@@ -137,11 +145,23 @@ fun FeedScreen(
         }
     }
 
+    LaunchedEffect(initialTabKey) {
+        when (initialTabKey) {
+            FeedTab.HOME.tabKey -> viewModel.selectTab(FeedTab.HOME)
+            FeedTab.EXPLORE.tabKey -> viewModel.selectTab(FeedTab.EXPLORE)
+        }
+    }
+
     LaunchedEffect(Unit) {
         if (state.explorePaged.items.isEmpty()) {
             viewModel.loadExploreFeed()
         }
     }
+
+    FeedMediaUrlPreLoader(
+        listState = listState,
+        messages = visibleFeedItems,
+    )
 
     LaunchedEffect(initialMessageId) {
         if (!initialMessageId.isNullOrBlank()) {
@@ -181,74 +201,37 @@ fun FeedScreen(
         onLoadMore = { viewModel.loadMore() }
     )
 
-    KurozoraPullToRefreshBox(
-        isRefreshing = state.isRefreshing,
-        onRefresh = { viewModel.refreshActiveFeed() },
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .then(if (FeatureFlags.feedComposerV2) Modifier.nestedScroll(fabState.connection) else Modifier),
+            .background(colors.bgPrimary),
     ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize()
+        FeedTabBar(
+            activeTab = state.activeTab,
+            onSelectTab = { viewModel.selectTab(it) },
+            onOpenBookmarks = { appState.navigate("/feed/bookmarks") },
+            isShowingOfflineSnapshot = state.isActiveShowingSnapshot,
+        )
+
+        KurozoraPullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { viewModel.refreshActiveFeed() },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .then(if (FeatureFlags.feedComposerV2) Modifier.nestedScroll(fabState.connection) else Modifier),
         ) {
-        // Header + Explore/Home Tabs
-        item(key = "feed_header", contentType = "feed_header") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    text = stringResource(R.string.feed_title),
-                    color = colors.textPrimary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(KurozoraDimens.ShapeLg)
-                        .background(colors.bgSecondary)
-                        .border(1.dp, colors.borderPrimary, KurozoraDimens.ShapeLg)
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    FeedTab.entries.forEach { tab ->
-                        val isSelected = state.activeTab == tab
-                        val tabLabel = when (tab) {
-                            FeedTab.EXPLORE -> stringResource(R.string.feed_tab_for_you)
-                            FeedTab.HOME -> stringResource(R.string.feed_tab_following)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(KurozoraDimens.ShapeMd)
-                                .background(if (isSelected) colors.tint else Color.Transparent)
-                                .clickable { viewModel.selectTab(tab) }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = tabLabel,
-                                color = if (isSelected) colors.btnTintedText else colors.textSecondary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-            HorizontalDivider(color = colors.borderPrimary)
-        }
-
         // Inline Composer (when authenticated); the full-screen composer replaces it behind a flag
         if (appState.isAuthenticated && !FeatureFlags.feedComposerV2) {
             item(key = "feed_composer", contentType = "feed_composer") {
                 Column(
                     modifier = Modifier
+                        .widthIn(max = 600.dp)
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -455,27 +438,29 @@ fun FeedScreen(
                 }
             }
             activePaged.isLoading && activePaged.items.isEmpty() -> {
-                item(key = "feed_loading", contentType = "shimmer") {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        repeat(3) { ShimmerCard() }
-                    }
+                itemsIndexed(
+                    items = List(4) { it },
+                    key = { _, idx -> "feed_skel_$idx" },
+                    contentType = { _, _ -> "shimmer" },
+                ) { _, _ ->
+                    FeedSkeletonCard(modifier = Modifier.widthIn(max = 600.dp))
                 }
             }
             activePaged.error != null && activePaged.items.isEmpty() -> {
                 item(key = "feed_error", contentType = "error") {
-                    ErrorState(
-                        message = activePaged.error.orEmpty(),
-                        onRetry = { viewModel.refreshActiveFeed() }
-                    )
+                    Box(modifier = Modifier.widthIn(max = 600.dp)) {
+                        ErrorState(
+                            message = activePaged.error.orEmpty(),
+                            onRetry = { viewModel.refreshActiveFeed() }
+                        )
+                    }
                 }
             }
             activePaged.items.isEmpty() -> {
                 item(key = "feed_empty", contentType = "empty") {
                     Column(
                         modifier = Modifier
+                            .widthIn(max = 600.dp)
                             .fillMaxWidth()
                             .padding(24.dp)
                             .clip(KurozoraDimens.ShapeLg)
@@ -520,11 +505,17 @@ fun FeedScreen(
                         appState.currentUserId.isNotBlank() &&
                         author?.id == appState.currentUserId
 
+                    val postUrl = "https://kurozora.app/feed/${msg.id}"
+                    val authorId = author?.id.orEmpty()
                     FeedMessageCard(
                         message = msg,
                         isOwnMessage = isOwn,
                         canModerateDelete = !isOwn && appState.isModerator,
                         showSpoilersByDefault = appState.showSpoilersByDefault,
+                        isBookmarked = state.bookmarkedIds[msg.id] == true,
+                        isMutedAuthor = authorId.isNotBlank() && authorId in state.mutedUserIds,
+                        isMutedConversation = msg.id in state.mutedConversationIds,
+                        modifier = Modifier.widthIn(max = 600.dp),
                         onOpenThread = { openFeedThread(appState, viewModel, msg) },
                         onOpenQuotedPost = { quoted -> openFeedThread(appState, viewModel, quoted) },
                         onAuthorClick = { userId -> appState.navigate("/profile/$userId") },
@@ -543,6 +534,26 @@ fun FeedScreen(
                         onReplyClick = {
                             openFeedThread(appState, viewModel, msg)
                         },
+                        onBookmarkClick = {
+                            if (appState.isAuthenticated) viewModel.toggleBookmark(msg.id)
+                            else appState.requireAuth("bookmark posts")
+                        },
+                        onViewActivityClick = {
+                            appState.navigate("/feed/${msg.id}/activity")
+                        },
+                        onCopyLinkClick = {
+                            ExternalLinkUtils.copyToClipboard(context, authorName, postUrl)
+                            topBannerState?.showSuccess(resources.getString(R.string.feed_link_copied))
+                        },
+                        onFollowClick = if (!isOwn && appState.isAuthenticated && authorId.isNotBlank()) {
+                            { viewModel.toggleFollowUser(authorId) }
+                        } else null,
+                        onMuteUserClick = if (!isOwn && appState.isAuthenticated && authorId.isNotBlank()) {
+                            { viewModel.toggleMuteUser(authorId) }
+                        } else null,
+                        onMuteConversationClick = if (appState.isAuthenticated) {
+                            { viewModel.toggleMuteConversation(msg.id) }
+                        } else null,
                         onEditClick = if (isOwn) {
                             { openFeedComposer(appState, viewModel, ComposerMode.EDIT, msg) }
                         } else null,
@@ -553,7 +564,7 @@ fun FeedScreen(
                             { viewModel.requestDeleteMessage(msg) }
                         } else null,
                         onShareClick = {
-                            appState.activeShareUrl = resources.getString(R.string.feed_share_post_title, authorName) to "https://kurozora.app/feed/${msg.id}"
+                            appState.activeShareUrl = resources.getString(R.string.feed_share_post_title, authorName) to postUrl
                         },
                         onReportClick = {
                             if (appState.isAuthenticated) viewModel.openReportDialog(msg)
@@ -577,7 +588,8 @@ fun FeedScreen(
                         loadMoreError = activePaged.loadMoreError,
                         hasMore = activePaged.hasMore,
                         onRetry = { viewModel.loadMore() },
-                        showEndReached = activePaged.items.isNotEmpty()
+                        showEndReached = activePaged.items.isNotEmpty(),
+                        modifier = Modifier.widthIn(max = 600.dp),
                     )
                 }
             }
@@ -591,14 +603,30 @@ fun FeedScreen(
         }
         }
 
+        NewPostsPill(
+            hint = state.activeNewPostsHint,
+            onClick = {
+                scope.launch { listState.animateScrollToItem(0) }
+                viewModel.applyNewPostsRefresh()
+            },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 12.dp),
+        )
+
         if (FeatureFlags.feedComposerV2) {
             FeedComposerFab(
                 state = fabState,
-                onClick = { appState.openFeedComposer(ComposerMode.NEW_MESSAGE) },
+                isGuest = !appState.isAuthenticated,
+                onClick = {
+                    if (appState.isAuthenticated) appState.openFeedComposer(ComposerMode.NEW_MESSAGE)
+                    else appState.navigate("/sign-in")
+                },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(16.dp),
             )
+        }
         }
     }
 

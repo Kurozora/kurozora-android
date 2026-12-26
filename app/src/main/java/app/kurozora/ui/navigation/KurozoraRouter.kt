@@ -61,6 +61,8 @@ import app.kurozora.ui.screens.explore.ExploreScreen
 import app.kurozora.ui.screens.favorite.FavoriteScreen
 import app.kurozora.ui.screens.feed.FeedScreen
 import app.kurozora.ui.screens.feed.FeedThreadScreen
+import app.kurozora.ui.screens.feed.activity.FeedActivityScreen
+import app.kurozora.ui.screens.feed.bookmarks.FeedBookmarksScreen
 import app.kurozora.ui.screens.kotodama.KotodamaArchiveScreen
 import app.kurozora.ui.screens.kotodama.KotodamaGameScreen
 import app.kurozora.ui.screens.kotodama.KotodamaHubScreen
@@ -857,13 +859,18 @@ fun KurozoraRouter(
                     } else {
                         FeedScreen(appState = appState, initialMessageId = feedRoute.messageId)
                     }
-                    is app.kurozora.core.feed.contracts.FeedRoute.Activity -> if (FeatureFlags.feedComposerV2) {
-                        FeedThreadScreen(appState = appState, messageId = feedRoute.messageId)
-                    } else {
-                        FeedScreen(appState = appState, initialMessageId = feedRoute.messageId)
-                    }
-                    is app.kurozora.core.feed.contracts.FeedRoute.Bookmarks -> FeedScreen(appState = appState)
-                    is app.kurozora.core.feed.contracts.FeedRoute.Timeline, null -> FeedScreen(appState = appState)
+                    is app.kurozora.core.feed.contracts.FeedRoute.Activity -> FeedActivityScreen(
+                        appState = appState,
+                        messageId = feedRoute.messageId,
+                        initialTab = feedRoute.initialTab,
+                        initialSort = feedRoute.initialSort,
+                    )
+                    is app.kurozora.core.feed.contracts.FeedRoute.Bookmarks -> FeedBookmarksScreen(appState = appState)
+                    is app.kurozora.core.feed.contracts.FeedRoute.Timeline -> FeedScreen(
+                        appState = appState,
+                        initialTabKey = feedRoute.initialTabKey,
+                    )
+                    null -> FeedScreen(appState = appState)
                 }
             }
             segments[0] == "notifications" -> NotificationScreen(appState = appState)

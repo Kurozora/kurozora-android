@@ -1,6 +1,7 @@
 package app.kurozora.ui.screens.feed.compose
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -48,18 +49,25 @@ class FeedComposerFabState {
 @Composable
 fun rememberFeedComposerFabState(): FeedComposerFabState = remember { FeedComposerFabState() }
 
-/** The feed's "Post" button, which opens the full-screen composer. */
+/** The feed's floating action button: opens the composer when signed in, or Sign in for guests. */
 @Composable
 fun FeedComposerFab(
     state: FeedComposerFabState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isGuest: Boolean = false,
 ) {
     val colors = LocalKurozoraColors.current
-    val description = stringResource(R.string.feed_composer_new_post)
+    val label = stringResource(if (isGuest) R.string.nav_sign_in else R.string.action_post)
+    val description = stringResource(if (isGuest) R.string.nav_sign_in else R.string.feed_composer_new_post)
     ExtendedFloatingActionButton(
-        text = { Text(stringResource(R.string.action_post), fontWeight = FontWeight.Bold) },
-        icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+        text = { Text(label, fontWeight = FontWeight.Bold) },
+        icon = {
+            Icon(
+                imageVector = if (isGuest) Icons.AutoMirrored.Filled.Login else Icons.Filled.Edit,
+                contentDescription = null,
+            )
+        },
         expanded = state.expanded,
         onClick = onClick,
         containerColor = colors.tint,

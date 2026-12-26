@@ -2716,4 +2716,5 @@
     <string name="feed_composer_favorite_emoji">Favoris</string>
     <string name="feed_composer_content_flags">Avertissements</string>
     <string name="feed_offline_snapshot_banner">Fil enregistré · Hors ligne</string>
+    <string name="feed_poll_closed">Résultats finaux</string>
 </resources>

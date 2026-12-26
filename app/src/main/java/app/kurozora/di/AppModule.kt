@@ -497,6 +497,23 @@ val appModule = module {
         )
     }
     viewModel {
+        app.kurozora.ui.screens.feed.bookmarks.FeedBookmarksViewModel(
+            kurozoraKit = get(),
+            bookmarkRepository = get(),
+            accountManager = get(),
+            messageSync = get(),
+            strings = get(),
+        )
+    }
+    viewModel {
+        app.kurozora.ui.screens.feed.activity.FeedActivityViewModel(
+            kurozoraKit = get(),
+            activitySource = get(),
+            accountManager = get(),
+            messageSync = get(),
+        )
+    }
+    viewModel {
         val settings: SettingsManager = get()
         FeedComposerViewModel(
             get(),
