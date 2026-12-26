@@ -66,8 +66,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -78,6 +81,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.feed.contracts.FeedMessageExtras
@@ -174,6 +178,10 @@ fun FeedMessageCard(
     onMuteUserClick: (() -> Unit)? = null,
     onMuteConversationClick: (() -> Unit)? = null,
     onVotePollOption: ((Int) -> Unit)? = null,
+    avatarGutterLayout: Boolean = true,
+    threadConnectorAbove: Boolean = false,
+    threadConnectorBelow: Boolean = false,
+    threadConnectorColor: Color = Color.Transparent,
 ) {
     val colors = LocalKurozoraColors.current
     val context = LocalContext.current
@@ -200,13 +208,7 @@ fun FeedMessageCard(
     val timestampLabel = formatRelativeMemoizedDate(attrs.createdAtTimestamp, memoizedNowSec)
     val resolvedFollowing = isFollowingAuthor ?: (authorAttrs?.followStatus == FollowStatus.followed)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(if (onOpenThread != null) Modifier.clickable { onOpenThread() } else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val reshareRow: @Composable () -> Unit = {
         if (attrs.isReShare) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -226,7 +228,9 @@ fun FeedMessageCard(
                 )
             }
         }
+    }
 
+    val cardContent: @Composable (Boolean) -> Unit = { showHeaderAvatar ->
         FeedCardHeader(
             authorId = authorId,
             authorDisplayName = authorDisplayName,
@@ -238,6 +242,7 @@ fun FeedMessageCard(
             isPinned = attrs.isPinned,
             isEdited = extras?.isEdited == true,
             onAuthorClick = onAuthorClick,
+            showAvatar = showHeaderAvatar,
         )
 
         AnimatedVisibility(
@@ -324,7 +329,85 @@ fun FeedMessageCard(
             onBlockUser = onBlockUser,
             onIssueTimeoutClick = onIssueTimeoutClick,
             onModerateUserClick = onModerateUserClick,
+            compactStart = avatarGutterLayout,
         )
+    }
+
+    if (avatarGutterLayout) {
+        val railColor = if (threadConnectorColor != Color.Transparent) threadConnectorColor else colors.borderPrimary
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .then(if (onOpenThread != null) Modifier.clickable { onOpenThread() } else Modifier)
+                .drawBehind {
+                    if (!threadConnectorAbove && !threadConnectorBelow) return@drawBehind
+                    val isRtl = layoutDirection == LayoutDirection.Rtl
+                    val centerOffsetPx = 37.dp.toPx() // 16.dp start padding + half of 42.dp avatar
+                    val centerX = if (isRtl) size.width - centerOffsetPx else centerOffsetPx
+                    val avatarTopPx = 12.dp.toPx()
+                    val avatarBottomPx = avatarTopPx + 42.dp.toPx()
+                    val gapPx = 4.dp.toPx()
+                    val strokePx = 2.dp.toPx()
+                    if (threadConnectorAbove) {
+                        val upperEnd = (avatarTopPx - gapPx).coerceAtLeast(0f)
+                        if (upperEnd > 0f) {
+                            drawLine(
+                                color = railColor,
+                                start = Offset(centerX, 0f),
+                                end = Offset(centerX, upperEnd),
+                                strokeWidth = strokePx,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                    }
+                    if (threadConnectorBelow) {
+                        val lowerStart = avatarBottomPx + gapPx
+                        if (size.height > lowerStart) {
+                            drawLine(
+                                color = railColor,
+                                start = Offset(centerX, lowerStart),
+                                end = Offset(centerX, size.height),
+                                strokeWidth = strokePx,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                    }
+                }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clickable(enabled = authorId.isNotBlank()) { onAuthorClick(authorId) },
+            ) {
+                KurozoraCircularPortrait(
+                    name = authorDisplayName,
+                    imageUrl = avatarUrl,
+                    primaryColor = avatarColor,
+                    size = 42.dp,
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                reshareRow()
+                cardContent(false)
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .then(if (onOpenThread != null) Modifier.clickable { onOpenThread() } else Modifier)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            reshareRow()
+            cardContent(true)
+        }
     }
     if (showDivider) {
         HorizontalDivider(color = colors.borderPrimary)
@@ -343,6 +426,7 @@ private fun FeedCardHeader(
     isPinned: Boolean,
     isEdited: Boolean,
     onAuthorClick: (String) -> Unit,
+    showAvatar: Boolean = true,
 ) {
     val colors = LocalKurozoraColors.current
     Row(
@@ -357,12 +441,14 @@ private fun FeedCardHeader(
                 .weight(1f)
                 .clickable(enabled = authorId.isNotBlank()) { onAuthorClick(authorId) },
         ) {
-            KurozoraCircularPortrait(
-                name = authorDisplayName,
-                imageUrl = avatarUrl,
-                primaryColor = avatarColor,
-                size = 42.dp,
-            )
+            if (showAvatar) {
+                KurozoraCircularPortrait(
+                    name = authorDisplayName,
+                    imageUrl = avatarUrl,
+                    primaryColor = avatarColor,
+                    size = 42.dp,
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -605,6 +691,7 @@ private fun FeedCardActions(
     onBlockUser: ((userId: String, username: String) -> Unit)?,
     onIssueTimeoutClick: ((User) -> Unit)?,
     onModerateUserClick: ((userId: String) -> Unit)?,
+    compactStart: Boolean = false,
 ) {
     val colors = LocalKurozoraColors.current
     var showReshareMenu by remember { mutableStateOf(false) }
@@ -646,7 +733,7 @@ private fun FeedCardActions(
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Button, onClick = onReplyClick)
-                    .padding(horizontal = 10.dp),
+                    .padding(start = if (compactStart) 2.dp else 10.dp, end = 10.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.ChatBubbleOutline,

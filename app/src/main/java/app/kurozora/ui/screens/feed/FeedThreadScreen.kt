@@ -75,6 +75,7 @@ import app.kurozora.ui.components.rememberKurozoraHaptics
 import app.kurozora.ui.screens.detail.BlockUserConfirmationDialog
 import app.kurozora.ui.screens.detail.ReportReviewModal
 import app.kurozora.ui.screens.feed.components.FeedSkeletonCard
+import app.kurozora.ui.screens.feed.components.FeedThreadIndentPerLevel
 import app.kurozora.ui.screens.feed.components.ThreadNoteStatsRow
 import app.kurozora.ui.screens.feed.components.threadConnectorLines
 import app.kurozora.ui.screens.feed.compose.ExpressionTab
@@ -285,15 +286,11 @@ fun FeedThreadScreen(
                         showDivider = false,
                         showParentEmbed = false,
                         showSpoilersByDefault = appState.showSpoilersByDefault,
-                        modifier = Modifier
-                            .widthIn(max = 600.dp)
-                            .threadConnectorLines(
-                                depth = 0,
-                                hasLineAbove = idx > 0,
-                                hasLineBelow = true,
-                                isTreeMode = false,
-                                lineColor = connectorColor,
-                            ),
+                        avatarGutterLayout = true,
+                        threadConnectorAbove = idx > 0,
+                        threadConnectorBelow = true,
+                        threadConnectorColor = connectorColor,
+                        modifier = Modifier.widthIn(max = 600.dp),
                         onOpenThread = {
                             viewModel.prepareThread(anc)
                             appState.navigate("/feed/${anc.id}")
@@ -349,6 +346,7 @@ fun FeedThreadScreen(
                             showSpoilersByDefault = appState.showSpoilersByDefault,
                             isExpandableBody = false,
                             isSelectableBody = true,
+                            avatarGutterLayout = false,
                             isBookmarked = state.bookmarkedIds[focal.id] == true,
                             isMutedAuthor = focalAuthorId.isNotBlank() && focalAuthorId in state.mutedUserIds,
                             isMutedConversation = focal.id in state.mutedConversationIds,
@@ -449,7 +447,7 @@ fun FeedThreadScreen(
                             items = replyRows,
                             key = { _, row -> "reply_${row.message.id}" },
                             contentType = { _, _ -> "feed_reply" },
-                        ) { _, row ->
+                        ) { idx, row ->
                             val reply = row.message
                             val replyAuthor = reply.relationships.users.data.firstOrNull()
                             val replyAuthorId = replyAuthor?.id.orEmpty()
@@ -459,23 +457,34 @@ fun FeedThreadScreen(
                                 appState.currentUserId.isNotBlank() &&
                                 replyAuthorId == appState.currentUserId
                             val replyUrl = "https://kurozora.app/feed/${reply.id}"
-                            val startIndent = (row.depth * 20).dp
+                            val startIndent = FeedThreadIndentPerLevel * row.depth
+                            val hasDirectChildShown = idx < replyRows.lastIndex && replyRows[idx + 1].depth > row.depth
+                            val showBranchDivider = idx == replyRows.lastIndex || replyRows[idx + 1].depth == 0
 
                             FeedMessageCard(
                                 message = reply,
                                 isOwnMessage = isOwnReply,
                                 canModerateDelete = !isOwnReply && appState.isModerator,
+                                showDivider = showBranchDivider,
                                 showSpoilersByDefault = appState.showSpoilersByDefault,
                                 showParentEmbed = false,
                                 isBookmarked = state.bookmarkedIds[reply.id] == true,
+                                avatarGutterLayout = true,
+                                threadConnectorAbove = false,
+                                threadConnectorBelow = hasDirectChildShown,
+                                threadConnectorColor = connectorColor,
                                 modifier = Modifier
                                     .widthIn(max = 600.dp)
-                                    .threadConnectorLines(
-                                        depth = row.depth,
-                                        hasLineAbove = row.hasLineAbove,
-                                        hasLineBelow = row.hasLineBelow,
-                                        isTreeMode = state.viewMode == ThreadViewMode.TREE,
-                                        lineColor = connectorColor,
+                                    .then(
+                                        if (row.depth > 0) {
+                                            Modifier.threadConnectorLines(
+                                                depth = row.depth,
+                                                hasLineAbove = row.hasLineAbove,
+                                                hasLineBelow = idx < replyRows.lastIndex && replyRows[idx + 1].depth >= row.depth,
+                                                isTreeMode = state.viewMode == ThreadViewMode.TREE,
+                                                lineColor = connectorColor,
+                                            )
+                                        } else Modifier
                                     )
                                     .padding(start = startIndent),
                                 onOpenThread = {

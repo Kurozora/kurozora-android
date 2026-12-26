@@ -16,6 +16,7 @@ import kurozorakit.core.mock.MockRouteResponse
 import kurozorakit.data.models.feed.message.FeedMessage
 import kurozorakit.data.models.feed.message.FeedMessageResponse
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,7 +77,13 @@ class FeedThreadViewModelTest {
         )
         assertEquals(listOf("r1", "r1-a", "r2"), treeRows.map { it.message.id })
         assertEquals(listOf(0, 1, 0), treeRows.map { it.depth })
+        // r1 connects down to its child r1-a; unrelated root reply r2 stays disconnected.
+        assertFalse(treeRows[0].hasLineAbove)
+        assertTrue(treeRows[0].hasLineBelow)
         assertTrue(treeRows[1].hasLineAbove)
+        assertFalse(treeRows[1].hasLineBelow)
+        assertFalse(treeRows[2].hasLineAbove)
+        assertFalse(treeRows[2].hasLineBelow)
 
         val linearRows = FeedThreadViewModel.buildThreadRows(
             replies = listOf(r1, r2, childOfR1),
@@ -86,6 +93,8 @@ class FeedThreadViewModelTest {
         )
         assertEquals(listOf("r2", "r1-a", "r1"), linearRows.map { it.message.id })
         assertTrue(linearRows.all { it.depth == 0 })
+        // Linear mode separates sibling replies with dividers instead of fake vertical chains.
+        assertTrue(linearRows.none { it.hasLineAbove || it.hasLineBelow })
     }
 
     @Test

@@ -906,12 +906,12 @@ class FeedThreadViewModel(
             if (replies.isEmpty()) return emptyList()
             val sorted = sortReplies(replies, sortOrder)
             if (viewMode == ThreadViewMode.LINEAR) {
-                return sorted.mapIndexed { idx, msg ->
+                return sorted.map { msg ->
                     ThreadReplyRow(
                         message = msg,
                         depth = 0,
-                        hasLineAbove = idx > 0,
-                        hasLineBelow = idx < sorted.lastIndex,
+                        hasLineAbove = false,
+                        hasLineBelow = false,
                     )
                 }
             }
@@ -935,8 +935,8 @@ class FeedThreadViewModel(
                         ThreadReplyRow(
                             message = msg,
                             depth = clampedDepth,
-                            hasLineAbove = clampedDepth > 0 || idx > 0,
-                            hasLineBelow = idx < list.lastIndex || kids.isNotEmpty(),
+                            hasLineAbove = clampedDepth > 0,
+                            hasLineBelow = if (clampedDepth == 0) kids.isNotEmpty() else idx < list.lastIndex || kids.isNotEmpty(),
                         )
                     )
                     if (kids.isNotEmpty()) visit(kids, depth + 1)

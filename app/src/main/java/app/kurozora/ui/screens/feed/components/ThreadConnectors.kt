@@ -29,9 +29,15 @@ import androidx.compose.ui.unit.sp
 import app.kurozora.ui.R
 import app.kurozora.ui.theme.LocalKurozoraColors
 
+/** Shared thread geometry matching `FeedMessageCard` (`16.dp` start margin + `42.dp` avatar). */
+internal val FeedThreadAvatarCenterOffset: Dp = 37.dp
+internal val FeedThreadIndentPerLevel: Dp = 28.dp
+
 /**
- * Draws clean vertical (`Linear`) or curved Bezier (`Tree`) thread connector lines behind a reply
- * or ancestor row, aligned with avatar centers (heron-style connector pattern).
+ * Draws X/heron-style thread connectors aligned with `42.dp` avatar centers:
+ * - `depth == 0`: short top stub ending above the focal post's avatar (or bottom drop if requested).
+ * - `depth > 0`: curved Bezier branch (`Tree`) or straight rail (`Linear`) from the parent's
+ *   avatar axis to the left edge of the indented child avatar.
  */
 fun Modifier.threadConnectorLines(
     depth: Int,
@@ -39,7 +45,7 @@ fun Modifier.threadConnectorLines(
     hasLineBelow: Boolean,
     isTreeMode: Boolean,
     lineColor: Color,
-    indentPerLevel: Dp = 20.dp,
+    indentPerLevel: Dp = FeedThreadIndentPerLevel,
     strokeWidth: Dp = 2.dp,
 ): Modifier = drawBehind {
     if (depth <= 0 && !hasLineAbove && !hasLineBelow) return@drawBehind
@@ -47,38 +53,53 @@ fun Modifier.threadConnectorLines(
     val isRtl = layoutDirection == LayoutDirection.Rtl
     fun resolveX(startOffsetPx: Float): Float = if (isRtl) size.width - startOffsetPx else startOffsetPx
 
-    val gutterOffset = if (depth > 0) {
-        (indentPerLevel * (depth - 1)).toPx() + indentPerLevel.toPx() * 0.55f
-    } else {
-        // Stay cleanly inside the card's 16.dp start margin so the rail never crosses body text.
-        8.dp.toPx()
-    }
-    val gutterX = resolveX(gutterOffset)
+    val avatarTopPx = 12.dp.toPx()
+    val avatarBottomPx = avatarTopPx + 42.dp.toPx()
+    val gapPx = 4.dp.toPx()
     val joinY = 33.dp.toPx()
 
     if (depth == 0) {
-        val startY = if (hasLineAbove) 0f else joinY
-        val endY = if (hasLineBelow) size.height else joinY
-        if (endY > startY) {
-            drawLine(
-                color = lineColor,
-                start = Offset(gutterX, startY),
-                end = Offset(gutterX, endY),
-                strokeWidth = strokePx,
-                cap = StrokeCap.Round,
-            )
+        val centerX = resolveX(FeedThreadAvatarCenterOffset.toPx())
+        if (hasLineAbove) {
+            val stubEnd = (avatarTopPx - gapPx).coerceAtLeast(0f)
+            if (stubEnd > 0f) {
+                drawLine(
+                    color = lineColor,
+                    start = Offset(centerX, 0f),
+                    end = Offset(centerX, stubEnd),
+                    strokeWidth = strokePx,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+        if (hasLineBelow) {
+            val lowerStart = avatarBottomPx + gapPx
+            if (size.height > lowerStart) {
+                drawLine(
+                    color = lineColor,
+                    start = Offset(centerX, lowerStart),
+                    end = Offset(centerX, size.height),
+                    strokeWidth = strokePx,
+                    cap = StrokeCap.Round,
+                )
+            }
         }
         return@drawBehind
     }
 
+    val parentAxisOffset = (indentPerLevel * (depth - 1)).toPx() + FeedThreadAvatarCenterOffset.toPx()
+    val parentAxisX = resolveX(parentAxisOffset)
+    val childAvatarEdgeOffset = (indentPerLevel * depth).toPx() + 14.dp.toPx() // 2.dp left of child avatar
+    val childAvatarEdgeX = resolveX(childAvatarEdgeOffset)
+
     if (isTreeMode) {
-        val branchTargetX = resolveX(gutterOffset + 12.dp.toPx())
+        val curveRadius = 10.dp.toPx()
         val path = Path().apply {
-            moveTo(gutterX, 0f)
-            lineTo(gutterX, (joinY - 12.dp.toPx()).coerceAtLeast(0f))
+            moveTo(parentAxisX, 0f)
+            lineTo(parentAxisX, (joinY - curveRadius).coerceAtLeast(0f))
             quadraticTo(
-                gutterX, joinY,
-                branchTargetX, joinY,
+                parentAxisX, joinY,
+                childAvatarEdgeX, joinY,
             )
         }
         drawPath(
@@ -89,8 +110,8 @@ fun Modifier.threadConnectorLines(
         if (hasLineBelow) {
             drawLine(
                 color = lineColor,
-                start = Offset(gutterX, joinY - 12.dp.toPx()),
-                end = Offset(gutterX, size.height),
+                start = Offset(parentAxisX, (joinY - curveRadius).coerceAtLeast(0f)),
+                end = Offset(parentAxisX, size.height),
                 strokeWidth = strokePx,
                 cap = StrokeCap.Round,
             )
@@ -98,8 +119,8 @@ fun Modifier.threadConnectorLines(
     } else {
         drawLine(
             color = lineColor,
-            start = Offset(gutterX, 0f),
-            end = Offset(gutterX, if (hasLineBelow) size.height else joinY),
+            start = Offset(parentAxisX, 0f),
+            end = Offset(parentAxisX, if (hasLineBelow) size.height else joinY),
             strokeWidth = strokePx,
             cap = StrokeCap.Round,
         )
