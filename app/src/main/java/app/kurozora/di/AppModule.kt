@@ -349,6 +349,13 @@ val appModule = module {
     }
     single { FeedComposerEvents() }
     single { FeedMessageSync() }
+    single { app.kurozora.core.feed.contracts.FeedCapabilities.Current }
+    single<app.kurozora.core.feed.contracts.FeedBookmarkRepository> { app.kurozora.core.feed.contracts.UnavailableFeedBookmarkRepository }
+    single<app.kurozora.core.feed.contracts.FeedActivitySource> { app.kurozora.core.feed.contracts.UnavailableFeedActivitySource }
+    single<app.kurozora.core.feed.contracts.FeedPollVoteSource> { app.kurozora.core.feed.contracts.UnavailableFeedPollVoteSource }
+    single<app.kurozora.core.feed.contracts.FeedMediaUploader> { app.kurozora.core.feed.contracts.UnavailableFeedMediaUploader }
+    single<app.kurozora.core.feed.contracts.FeedModerationActions> { app.kurozora.core.feed.contracts.DefaultFeedModerationActions(get()) }
+    single<app.kurozora.core.feed.contracts.FeedRealtimeSource> { app.kurozora.core.feed.contracts.NoOpFeedRealtimeSource }
     single<SongPreviewHttpClient> { HttpUrlConnectionSongPreviewClient() }
     single { SongPreviewResolver(get()) }
     single { SongLinkResolver.shared }

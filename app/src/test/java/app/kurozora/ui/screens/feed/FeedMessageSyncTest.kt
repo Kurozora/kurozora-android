@@ -123,4 +123,20 @@ class FeedMessageSyncTest {
         assertEquals(count, feed.state.value.explorePaged.items.size)
         assertFalse(feed.explore(message.id) == null)
     }
+
+    @Test
+    fun pinningAndBlockingPropagateAcrossViewModels() = runBlocking {
+        val kit = mockKit()
+        val sync = FeedMessageSync()
+        val feed = loadedFeed(kit, sync)
+        val message = feed.state.value.explorePaged.items.first()
+        val authorId = message.relationships.users.data.first().id
+
+        sync.emit(FeedMessageChange.Pinned(message.id, isPinned = true, source = Any()))
+        awaitUntil { feed.explore(message.id)?.attributes?.isPinned == true }
+
+        sync.emit(FeedMessageChange.UserBlocked(authorId, source = Any()))
+        awaitUntil { feed.explore(message.id) == null }
+        assertTrue(feed.state.value.explorePaged.items.none { it.relationships.users.data.firstOrNull()?.id == authorId })
+    }
 }

@@ -69,8 +69,35 @@ class FeedViewModel(
                     homePaged = if (s.homePaged.items.isNotEmpty()) prependMessages(s.homePaged, change.messages) else s.homePaged,
                 )
             }
+            is FeedMessageChange.Pinned -> updateMessageAcrossLists(change.messageId) { it.withImmutablePin(change.isPinned) }
+            is FeedMessageChange.UserBlocked -> filterBlockedUser(change.userId)
+            is FeedMessageChange.Bookmarked,
+            is FeedMessageChange.PollVoted,
+            is FeedMessageChange.UserMuted,
+            is FeedMessageChange.ConversationMuted -> Unit
         }
     }
+
+    private fun filterBlockedUser(userId: String) {
+        val cleanId = userId.trim()
+        if (cleanId.isEmpty()) return
+        val filterOut: (FeedMessage) -> Boolean = { msg -> msg.hasAuthorOrParentAuthor(cleanId) }
+        _state.update { cur ->
+            val closeThread = cur.activeThreadMessage?.hasAuthorOrParentAuthor(cleanId) == true
+            cur.copy(
+                explorePaged = cur.explorePaged.copy(items = cur.explorePaged.items.filterNot(filterOut)),
+                homePaged = cur.homePaged.copy(items = cur.homePaged.items.filterNot(filterOut)),
+                repliesPaged = if (closeThread) PagedState() else cur.repliesPaged.copy(
+                    items = cur.repliesPaged.items.filterNot(filterOut)
+                ),
+                activeThreadMessage = if (closeThread) null else cur.activeThreadMessage,
+            )
+        }
+    }
+
+    private fun FeedMessage.hasAuthorOrParentAuthor(userId: String): Boolean =
+        relationships.users.data.firstOrNull()?.id == userId ||
+            relationships.parent?.data?.firstOrNull()?.relationships?.users?.data?.firstOrNull()?.id == userId
 
     /** Tells the other feeds and threads how [messageId] looks here now. */
     private fun publishMessage(messageId: String) {

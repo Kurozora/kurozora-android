@@ -850,12 +850,22 @@ fun KurozoraRouter(
             }
 
             // 21. Feed, Notifications, Re:CAP, Settings Aliases & Leaderboards
-            segments[0] == "feed" && FeatureFlags.feedComposerV2 && !segments.getOrNull(1).isNullOrBlank() ->
-                FeedThreadScreen(appState = appState, messageId = segments[1])
-            segments[0] == "feed" -> FeedScreen(
-                appState = appState,
-                initialMessageId = segments.getOrNull(1),
-            )
+            segments[0] == "feed" -> {
+                when (val feedRoute = app.kurozora.core.feed.contracts.FeedRoute.parse(segments, queryParams)) {
+                    is app.kurozora.core.feed.contracts.FeedRoute.Thread -> if (FeatureFlags.feedComposerV2) {
+                        FeedThreadScreen(appState = appState, messageId = feedRoute.messageId)
+                    } else {
+                        FeedScreen(appState = appState, initialMessageId = feedRoute.messageId)
+                    }
+                    is app.kurozora.core.feed.contracts.FeedRoute.Activity -> if (FeatureFlags.feedComposerV2) {
+                        FeedThreadScreen(appState = appState, messageId = feedRoute.messageId)
+                    } else {
+                        FeedScreen(appState = appState, initialMessageId = feedRoute.messageId)
+                    }
+                    is app.kurozora.core.feed.contracts.FeedRoute.Bookmarks -> FeedScreen(appState = appState)
+                    is app.kurozora.core.feed.contracts.FeedRoute.Timeline, null -> FeedScreen(appState = appState)
+                }
+            }
             segments[0] == "notifications" -> NotificationScreen(appState = appState)
             segments[0] == "digest" -> DigestScreen(appState = appState)
             segments[0] == "recap" -> {
