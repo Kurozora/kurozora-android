@@ -66,7 +66,9 @@ import app.kurozora.ui.theme.LocalKurozoraColors
 import coil3.compose.AsyncImage
 import app.kurozora.core.navigation.DeepLinkBus
 import app.kurozora.ui.components.InlineTranslationPhase
+import app.kurozora.core.feed.markdown.FeedBodyTypography
 import app.kurozora.core.feed.markdown.FeedMarkdownPlainText
+import app.kurozora.core.feed.markdown.FeedMessageDocument
 import org.koin.core.context.GlobalContext
 
 private val YOUTUBE_ACCENT_RED = Color(0xFFFF0000)
@@ -115,18 +117,19 @@ fun FeedRichMessageContent(
     onOpenLink: (String) -> Unit,
     modifier: Modifier = Modifier,
     isReply: Boolean = false,
+    messageKey: Any = bodyText,
+    isSelectable: Boolean = false,
+    fontSize: androidx.compose.ui.unit.TextUnit = FeedBodyTypography.fontSize,
+    lineHeight: androidx.compose.ui.unit.TextUnit = FeedBodyTypography.lineHeight,
 ) {
     val colors = LocalKurozoraColors.current
-    val parsed = remember(bodyText) { parseFeedMessageContent(bodyText) }
-    // Translation works on the words alone: markers could come back moved or lost, and a lost
-    // `||` would show a spoiler. Spoilers go out masked, so their words never reach the translator.
-    val translatable = remember(parsed.displayText) { FeedMarkdownPlainText.of(parsed.displayText) }
-    val translation = rememberInlineTranslation(originalText = translatable)
+    // Single-pass parse shared across markdown rendering, gallery grouping, link cards and translation.
+    val doc = remember(bodyText) { FeedMessageDocument.parse(bodyText) }
+    val translation = rememberInlineTranslation(originalText = doc.plainText)
     val resolver = remember {
         runCatching { GlobalContext.getOrNull()?.get<FeedLinkPreviewResolver>() }.getOrNull()
     }
-    var lightboxMedia by remember { mutableStateOf<LightboxMedia?>(null) }
-    var galleryLightbox by remember { mutableStateOf<MediaLightboxState?>(null) }
+    var lightboxState by remember { mutableStateOf<MediaLightboxState?>(null) }
     val deepLinkBus = remember { runCatching { GlobalContext.getOrNull()?.get<DeepLinkBus>() }.getOrNull() }
     val markdownLinks = remember(onOpenLink, deepLinkBus) {
         FeedMarkdownLinks(
@@ -140,7 +143,7 @@ fun FeedRichMessageContent(
             onOpenHashtag = deepLinkBus?.let { bus -> { tag -> bus.emitSearch(tag) } },
             onOpenTag = deepLinkBus?.let { bus -> { words -> bus.emitSearch(words) } },
             onOpenImages = { urls, index ->
-                galleryLightbox = MediaLightboxState(urls.map { MediaLightboxItem(url = it) }, initialIndex = index)
+                lightboxState = MediaLightboxState(urls.map { MediaLightboxItem(url = it) }, initialIndex = index)
             },
         )
     }
@@ -149,20 +152,22 @@ fun FeedRichMessageContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (parsed.displayText.isNotBlank()) {
+        if (doc.displayText.isNotBlank()) {
             val translated = (translation.phase as? InlineTranslationPhase.Translated)?.text
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (translated != null) {
-                    Text(text = translated, color = colors.textPrimary, fontSize = 14.sp, lineHeight = 20.sp)
+                    Text(text = translated, color = colors.textPrimary, fontSize = fontSize, lineHeight = lineHeight)
                 } else {
                     FeedMarkdownBody(
-                        text = parsed.displayText,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
+                        blocks = doc.blocks,
+                        stateKey = "$messageKey:${doc.displayText}",
+                        fontSize = fontSize,
+                        lineHeight = lineHeight,
                         links = markdownLinks,
+                        isSelectable = isSelectable,
                     )
                 }
                 InlineTranslateActionRow(
@@ -172,32 +177,43 @@ fun FeedRichMessageContent(
             }
         }
 
-        parsed.attachmentUrls.forEach { url ->
-            FeedAttachmentPreviewItem(
-                url = url,
-                resolver = resolver,
-                onOpenLink = onOpenLink,
-                onOpenLightbox = { media -> lightboxMedia = media },
+        if (doc.galleryUrls.isNotEmpty()) {
+            FeedMediaGrid(
+                items = doc.galleryUrls.map { url ->
+                    FeedMediaItem(model = url, description = if (isAnimatedMediaUrl(url)) "GIF" else null)
+                },
+                onOpen = { index ->
+                    lightboxState = MediaLightboxState(
+                        items = doc.galleryUrls.map { MediaLightboxItem(url = it, title = if (isAnimatedMediaUrl(it)) "GIF" else null) },
+                        initialIndex = index,
+                    )
+                },
             )
+        }
+
+        val allSingleImages = remember(doc.singleMediaUrls) { doc.singleMediaUrls.filter { isDirectImageUrl(it) } }
+        doc.cardAttachmentUrls.forEach { url ->
+            key(url) {
+                FeedAttachmentPreviewItem(
+                    url = url,
+                    resolver = resolver,
+                    onOpenLink = onOpenLink,
+                    onOpenLightbox = { media ->
+                        val items = if (allSingleImages.size > 1 && media.mediaUrl in allSingleImages) {
+                            allSingleImages.map { MediaLightboxItem(url = it, title = if (isAnimatedMediaUrl(it)) "GIF" else null) }
+                        } else {
+                            listOf(MediaLightboxItem(url = media.mediaUrl, title = media.badgeLabel))
+                        }
+                        val initial = items.indexOfFirst { it.url == media.mediaUrl }.coerceAtLeast(0)
+                        lightboxState = MediaLightboxState(items = items, initialIndex = initial)
+                    },
+                )
+            }
         }
     }
 
-    galleryLightbox?.let { gallery ->
-        KurozoraMediaLightbox(state = gallery, onDismiss = { galleryLightbox = null })
-    }
-
-    lightboxMedia?.let { media ->
-        KurozoraMediaLightbox(
-            state = MediaLightboxState(
-                items = listOf(
-                    MediaLightboxItem(
-                        url = media.mediaUrl,
-                        title = media.badgeLabel,
-                    )
-                )
-            ),
-            onDismiss = { lightboxMedia = null },
-        )
+    lightboxState?.let { gallery ->
+        KurozoraMediaLightbox(state = gallery, onDismiss = { lightboxState = null })
     }
 }
 
@@ -370,12 +386,12 @@ private fun FeedMediaAttachmentCard(
             AsyncImage(
                 model = mediaUrl,
                 contentDescription = badgeLabel ?: "Attached media",
-                contentScale = ContentScale.Fit,
+                contentScale = ContentScale.Crop,
                 onError = { loadFailed = true },
                 onSuccess = { loadFailed = false },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 120.dp, max = 300.dp),
+                    .aspectRatio(16f / 10f),
             )
             if (!badgeLabel.isNullOrBlank()) {
                 Box(

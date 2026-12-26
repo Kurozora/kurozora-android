@@ -499,6 +499,7 @@ fun FeedMessageCard(
                         bodyText = bodyText,
                         onOpenLink = { url -> ExternalLinkUtils.openExternalUrl(context, url) },
                         isReply = attrs.isReply,
+                        messageKey = message.id,
                     )
                 }
             }

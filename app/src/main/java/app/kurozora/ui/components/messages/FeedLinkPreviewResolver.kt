@@ -394,13 +394,7 @@ class FeedLinkPreviewResolver(
         val isOnline = connectivityObserver.status.value !is ConnectivityStatus.Offline
 
         // 2. YouTube video embed -> instant thumbnail + optional 64KB HTML title fetch
-        val videoId = if (normalizedUrl.startsWith("http://", ignoreCase = true) ||
-            normalizedUrl.startsWith("https://", ignoreCase = true)
-        ) {
-            extractYouTubeVideoId(normalizedUrl)
-        } else {
-            null
-        }
+        val videoId = extractYouTubeVideoId(normalizedUrl)
         if (videoId != null) {
             val ogTitle = if (isOnline) {
                 fetchHtmlHeadCapped(normalizedUrl)

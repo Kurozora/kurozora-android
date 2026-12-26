@@ -100,20 +100,12 @@ object MarkdownEditOps {
      * Turns the selected lines into a list with [marker], replacing any other list marker; if
      * every line already has [marker] (a ticked box counts as unticked), removes it instead.
      */
-    fun toggleList(value: ComposerText, marker: String): ComposerText {
-        val text = value.text
-        val lineStart = lineStartBefore(text, value.start)
-        val nextBreak = text.indexOf('\n', value.end)
-        val lineEnd = if (nextBreak == -1) text.length else nextBreak
-        val lines = text.substring(lineStart, lineEnd).split("\n")
-
+    fun toggleList(value: ComposerText, marker: String): ComposerText = rewriteLines(value) { lines ->
         fun markerOf(line: String): String = listMarker.find(line)?.value ?: ""
-
         val isApplied = lines.all { markerOf(it).replaceFirst(Regex("[xX]"), " ") == marker }
-        val replaced = lines.joinToString("\n") { line ->
+        lines.map { line ->
             (if (isApplied) "" else marker) + line.substring(markerOf(line).length)
         }
-        return replaceRange(value, lineStart, lineEnd, replaced)
     }
 
     /** Numbers the selected lines 1, 2, 3…, replacing any other list marker; removes the numbers when every line has one. */
@@ -170,7 +162,8 @@ object MarkdownEditOps {
     /** `[label](url)` in place of the selection; [label] defaults to the selection, then the address. */
     fun insertLink(value: ComposerText, url: String, label: String = value.selectedText): ComposerText {
         if (url.isEmpty()) return value
-        return replaceSelection(value, "[${label.ifEmpty { url }}]($url)")
+        val safeLabel = label.ifEmpty { url }.replace("]", "\\]")
+        return replaceSelection(value, "[$safeLabel]($url)")
     }
 
     /** Inserts a sticker or custom emoji as its `:token:`. */
@@ -185,9 +178,9 @@ object MarkdownEditOps {
         val end = value.end
         val lineStart = lineStartBefore(value.text, start)
         val line = value.text.substring(lineStart, start)
-        // A quote goes on with "> "; Enter on an empty quote line leaves it.
-        if (start == end && line.startsWith(QUOTE)) {
-            if (line == QUOTE) return replaceRange(value, lineStart, start, "")
+        // A quote goes on with "> "; Enter on an empty quote line (">" or "> ") leaves it.
+        if (start == end && (line.startsWith(QUOTE) || line == ">")) {
+            if (line == QUOTE || line == ">") return replaceRange(value, lineStart, start, "")
             return replaceRange(value, start, end, "\n" + QUOTE)
         }
         val marker = continuableMarker.find(line)

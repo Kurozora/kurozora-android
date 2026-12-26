@@ -1,6 +1,7 @@
 package app.kurozora.core.feed.mentions
 
 import app.kurozora.core.items.ItemBatchFetcher
+import app.kurozora.core.util.usableImageUrl
 import app.kurozora.ui.screens.explore.ItemType
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -127,10 +128,10 @@ class KurozoraMentionSource(
 private fun candidate(type: MentionType, id: String, slug: String, title: String, image: String?) =
     if (slug.isBlank()) null else MentionCandidate(type, id, slug, title.ifBlank { slug }, image)
 
-private fun User.toCandidate() = attributes.let { candidate(MentionType.User, id, it.slug, it.username, it.profile?.url) }
-private fun Show.toCandidate() = attributes.let { candidate(MentionType.Anime, id, it.slug, it.title, it.poster?.url) }
-private fun Literature.toCandidate() = attributes.let { candidate(MentionType.Manga, id, it.slug, it.title, it.poster?.url) }
-private fun Game.toCandidate() = attributes.let { candidate(MentionType.Game, id, it.slug, it.title, it.poster?.url) }
-private fun Character.toCandidate() = attributes.let { candidate(MentionType.Character, id, it.slug, it.name, it.profile?.url) }
-private fun Person.toCandidate() = attributes.let { candidate(MentionType.Person, id, it.slug, it.fullName, it.profile?.url) }
-private fun Studio.toCandidate() = attributes.let { candidate(MentionType.Studio, id, it.slug, it.name, (it.profile ?: it.logo)?.url) }
+private fun User.toCandidate() = attributes.let { candidate(MentionType.User, id, it.slug, it.username, it.profile.usableImageUrl()) }
+private fun Show.toCandidate() = attributes.let { candidate(MentionType.Anime, id, it.slug, it.title, it.poster.usableImageUrl()) }
+private fun Literature.toCandidate() = attributes.let { candidate(MentionType.Manga, id, it.slug, it.title, it.poster.usableImageUrl()) }
+private fun Game.toCandidate() = attributes.let { candidate(MentionType.Game, id, it.slug, it.title, it.poster.usableImageUrl()) }
+private fun Character.toCandidate() = attributes.let { candidate(MentionType.Character, id, it.slug, it.name, it.profile.usableImageUrl()) }
+private fun Person.toCandidate() = attributes.let { candidate(MentionType.Person, id, it.slug, it.fullName, it.profile.usableImageUrl()) }
+private fun Studio.toCandidate() = attributes.let { candidate(MentionType.Studio, id, it.slug, it.name, (it.profile ?: it.logo).usableImageUrl()) }

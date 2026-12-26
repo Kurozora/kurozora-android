@@ -26,8 +26,8 @@ data class MentionTrigger(
 /** Finds the mention being typed just before the caret, with the kurozora.app composer's rules. */
 object MentionTriggerDetector {
 
-    private val catalog = Regex("(\\[\\[|『|《)([A-Za-z0-9\\-_ ]{1,100})\\z")
-    private val user = Regex("(@)([A-Za-z0-9\\-_]{1,30})\\z")
+    private val catalog = Regex("(\\[\\[|『|《)([\\p{L}\\p{N}\\-_ :;,'!?.]{1,100})\\z")
+    private val user = Regex("(?<![\\p{L}\\p{N}._%+\\-])(@)([A-Za-z0-9\\-_]{1,30})\\z")
     private val hashtag = Regex("(#)([\\p{L}\\p{N}_]{1,100})\\z")
 
     private val closers = mapOf("[[" to "]]", "『" to "』", "《" to "》")

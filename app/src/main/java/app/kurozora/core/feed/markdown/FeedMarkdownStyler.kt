@@ -119,6 +119,13 @@ object FeedMarkdownStyler {
             }
             lineStart = lineEnd + 1
         }
+        // Highlight in-progress fenced code blocks while the user is still typing before closing ```.
+        if (openFence != -1) {
+            if (text.length > openFence) {
+                spans += EditorSpan(EditorStyle.CodeBlock, openFence, text.length)
+            }
+            codeBlocks += openFenceLine until text.length
+        }
         return codeBlocks
     }
 

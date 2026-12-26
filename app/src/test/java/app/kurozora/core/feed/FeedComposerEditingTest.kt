@@ -115,7 +115,7 @@ class FeedComposerEditingTest {
     fun mentionTriggersCloseOnSpacesAndLineBreaks() {
         assertNull(MentionTriggerDetector.detect("@ki ", 4))
         assertNull(MentionTriggerDetector.detect("@ki\n", 4))
-        assertNull(MentionTriggerDetector.detect("『ナル", 3))
+        assertEquals("ナル", MentionTriggerDetector.detect("『ナル", 3)?.query)
         assertNull(MentionTriggerDetector.detect("@" + "a".repeat(31), 32))
         assertEquals("ki", MentionTriggerDetector.detect("@kirito", 3)?.query)
     }

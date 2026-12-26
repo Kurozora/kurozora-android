@@ -105,9 +105,10 @@ class FeedMarkdownParserTest {
     }
 
     @Test
-    fun webQuirkUnderscoresInAddressesStillFormat() {
+    fun underscoresInAddressesStayLiteral() {
+        // Diverges intentionally from the web's buggy URL pass so `_` never breaks URLs or counts.
         val url = inline("https://a.com/x_y_z.png").single() as FeedInline.Url
-        assertTrue(url.children.any { it is FeedInline.Styled && it.style == FeedInlineStyle.Italic })
+        assertFalse(url.children.any { it is FeedInline.Styled && it.style == FeedInlineStyle.Italic })
         assertEquals("https://a.com/x_y_z.png", url.url)
     }
 
@@ -199,7 +200,7 @@ class FeedMarkdownParserTest {
             "a ** b" to 6,
             "a\nb\r\nc" to 3,
             "hello world" to 11,
-            "https://a.com/x_y_z.png" to 13,
+            "https://a.com/x_y_z.png" to 15,
             "https://kurozora.app/x" to 14,
             "x:smile:y" to 3,
             "||spoiler||" to 7,

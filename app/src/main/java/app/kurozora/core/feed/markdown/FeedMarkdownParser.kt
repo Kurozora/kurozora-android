@@ -57,7 +57,7 @@ object FeedMarkdownParser {
     private val subtext = Regex(" {0,3}-# +(\\S.*)")
     private val quoteLine = Regex(" {0,3}> ?(.*)")
     private val rule = Regex(" {0,3}(?:-{3,}|\\*{3,}|_{3,})\\s*")
-    private val imageUrl = Regex("\\.(gif|png|jpe?g|webp)(\\?.*)?$", RegexOption.IGNORE_CASE)
+    private val imageUrl = Regex("\\.(gif|png|jpe?g|webp|avif|bmp)(\\?.*)?$", RegexOption.IGNORE_CASE)
 
     /** Inline tokens for [text], with offsets into [text]. */
     fun parseInline(text: String): List<FeedInline> = inline(text, base = 0, inCode = false)
@@ -183,7 +183,9 @@ object FeedMarkdownParser {
                 val url = urlPattern.find(text.substring(position))?.value
                 if (url != null) {
                     val scheme = url.substring(0, url.indexOf("://") + 3)
-                    val children = inline(url.substring(scheme.length), base + position + scheme.length, inCode = false)
+                    // Keep URL path characters literal so underscores never trigger italics or skew char counts.
+                    val rest = url.substring(scheme.length)
+                    val children = listOf(FeedInline.Text(rest, base + position + scheme.length, base + position + url.length))
                     tokens += FeedInline.Url(url, scheme, children, base + position, base + position + url.length)
                     position += url.length
                     continue

@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
@@ -61,10 +62,12 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.kurozora.core.feed.markdown.EditorStyle
 import app.kurozora.core.feed.markdown.FeedBlock
+import app.kurozora.core.feed.markdown.FeedBodyTypography
 import app.kurozora.core.feed.markdown.FeedInline
 import app.kurozora.core.feed.markdown.FeedInlineStyle
 import app.kurozora.core.feed.markdown.FeedMarkdownParser
 import app.kurozora.core.feed.markdown.FeedMarkdownPlainText
+import app.kurozora.core.feed.markdown.FeedMessageDocument
 import app.kurozora.core.feed.markdown.FeedJumboEmoji
 import app.kurozora.core.feed.glyphs.UnicodeEmojiCatalog
 import androidx.compose.foundation.clickable
@@ -107,98 +110,124 @@ class FeedMarkdownLinks(
 fun FeedMarkdownBody(
     text: String,
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = 17.sp,
-    lineHeight: TextUnit = 24.sp,
+    fontSize: TextUnit = FeedBodyTypography.fontSize,
+    lineHeight: TextUnit = FeedBodyTypography.lineHeight,
     links: FeedMarkdownLinks? = null,
+    messageKey: Any = text,
+    isSelectable: Boolean = false,
+) {
+    val blocks = remember(text) { groupBlocks(text) }
+    FeedMarkdownBody(
+        blocks = blocks,
+        stateKey = "$messageKey:$text",
+        modifier = modifier,
+        fontSize = fontSize,
+        lineHeight = lineHeight,
+        links = links,
+        isSelectable = isSelectable,
+    )
+}
+
+/**
+ * Renders pre-parsed [blocks] from [FeedMessageDocument] so callers never parse a message twice.
+ * Discord-style `# Heading`, `-# Subtext`, `> Quote`, `--- Rule` and jumbo emoji stay enabled
+ * on Android by product decision (K1).
+ */
+@Composable
+fun FeedMarkdownBody(
+    blocks: List<Any>,
+    stateKey: Any,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = FeedBodyTypography.fontSize,
+    lineHeight: TextUnit = FeedBodyTypography.lineHeight,
+    links: FeedMarkdownLinks? = null,
+    isSelectable: Boolean = false,
 ) {
     val colors = LocalKurozoraColors.current
-    val blocks = remember(text) { groupBlocks(text) }
-    // Each spoiler opens on its own and stays open, as on Discord.
-    var revealed by rememberSaveable(text, stateSaver = revealedSaver) { mutableStateOf(emptySet<String>()) }
+    // Each spoiler opens on its own and stays open, keyed per message so identical posts stay independent.
+    var revealed by rememberSaveable(stateKey, stateSaver = revealedSaver) { mutableStateOf(emptySet<String>()) }
     val style = BodyStyle(fontSize, lineHeight, revealed, { keys -> revealed = revealed + keys }, links)
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        blocks.forEachIndexed { blockIndex, block ->
-            val scope = "$blockIndex"
-            @Suppress("UNCHECKED_CAST")
-            when (block) {
-                is List<*> -> {
-                    val tokens = block as List<FeedInline>
-                    // A message of emoji alone is drawn large, as on Discord.
-                    val jumbo = remember(tokens, blocks.size) { blocks.size == 1 && FeedJumboEmoji.isJumbo(tokens, ::isGlyph) }
-                    if (jumbo) {
-                        InlineParagraph(tokens, style, scope, fontSize = fontSize * 2.6f, lineHeight = fontSize * 3.2f, stickerEm = 1.4f)
-                    } else {
-                        InlineParagraph(tokens, style, scope)
-                    }
-                }
-                is FeedBlock.Heading -> InlineParagraph(
-                    tokens = block.content,
-                    style = style,
-                    scope = scope,
-                    fontSize = fontSize * headingScale(block.level),
-                    lineHeight = lineHeight * headingScale(block.level),
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() },
-                )
-                is FeedBlock.Subtext -> InlineParagraph(
-                    tokens = block.content,
-                    style = style,
-                    scope = scope,
-                    fontSize = fontSize * 0.8f,
-                    lineHeight = lineHeight * 0.8f,
-                    color = colors.textSecondary,
-                )
-                is FeedBlock.Quote -> Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-                    Spacer(
-                        Modifier
-                            .width(3.dp)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(colors.textSecondary.copy(alpha = 0.5f)),
-                    )
-                    Column(
-                        modifier = Modifier.padding(start = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        block.lines.forEachIndexed { line, tokens ->
-                            InlineParagraph(tokens, style, "$scope/$line")
+    val content: @Composable () -> Unit = {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            blocks.forEachIndexed { blockIndex, block ->
+                val scope = "$blockIndex"
+                @Suppress("UNCHECKED_CAST")
+                when (block) {
+                    is List<*> -> {
+                        val tokens = block as List<FeedInline>
+                        // A message of emoji alone is drawn large, as on Discord (K1).
+                        val jumbo = remember(tokens, blocks.size) { blocks.size == 1 && FeedJumboEmoji.isJumbo(tokens, ::isGlyph) }
+                        if (jumbo) {
+                            InlineParagraph(tokens, style, scope, fontSize = fontSize * 2.6f, lineHeight = fontSize * 3.2f, stickerEm = 1.4f)
+                        } else {
+                            InlineParagraph(tokens, style, scope)
                         }
                     }
-                }
-                FeedBlock.Rule -> HorizontalDivider(color = colors.borderPrimary, modifier = Modifier.padding(vertical = 4.dp))
-                is FeedBlock.CodeBlock -> Text(
-                    text = block.content,
-                    color = colors.textPrimary,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 14.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.bgSecondary)
-                        .horizontalScroll(rememberScrollState())
-                        .padding(12.dp),
-                )
-                is FeedBlock.ListBlock -> ListBody(block, style, scope)
-                is FeedBlock.Table -> TableBody(block, style, scope)
-                is FeedBlock.Gallery -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    block.urls.forEachIndexed { index, url ->
+                    is FeedBlock.Heading -> InlineParagraph(
+                        tokens = block.content,
+                        style = style,
+                        scope = scope,
+                        fontSize = fontSize * headingScale(block.level),
+                        lineHeight = lineHeight * headingScale(block.level),
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    is FeedBlock.Subtext -> InlineParagraph(
+                        tokens = block.content,
+                        style = style,
+                        scope = scope,
+                        fontSize = fontSize * 0.8f,
+                        lineHeight = lineHeight * 0.8f,
+                        color = colors.textSecondary,
+                    )
+                    is FeedBlock.Quote -> Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                        Spacer(
+                            Modifier
+                                .width(3.dp)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(colors.textSecondary.copy(alpha = 0.5f)),
+                        )
+                        Column(
+                            modifier = Modifier.padding(start = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            block.lines.forEachIndexed { line, tokens ->
+                                InlineParagraph(tokens, style, "$scope/$line")
+                            }
+                        }
+                    }
+                    FeedBlock.Rule -> HorizontalDivider(color = colors.borderPrimary, modifier = Modifier.padding(vertical = 4.dp))
+                    is FeedBlock.CodeBlock -> Text(
+                        text = block.content,
+                        color = colors.textPrimary,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.bgSecondary)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(12.dp),
+                    )
+                    is FeedBlock.ListBlock -> ListBody(block, style, scope)
+                    is FeedBlock.Table -> TableBody(block, style, scope)
+                    is FeedBlock.Gallery -> {
                         val open = links?.onOpenImages
-                        AsyncImage(
-                            model = url,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(colors.bgSecondary)
-                                .then(if (open != null) Modifier.clickable { open(block.urls, index) } else Modifier),
+                        FeedMediaGrid(
+                            items = block.urls.map { FeedMediaItem(model = it) },
+                            onOpen = open?.let { handler -> { index -> handler(block.urls, index) } },
                         )
                     }
                 }
             }
         }
+    }
+    if (isSelectable) {
+        SelectionContainer { content() }
+    } else {
+        content()
     }
 }
 
@@ -226,21 +255,8 @@ private val revealedSaver = Saver<Set<String>, String>(
 )
 
 /** Runs of inline tokens become one paragraph each; blocks stay as they are. */
-private fun groupBlocks(text: String): List<Any> {
-    val grouped = mutableListOf<Any>()
-    var paragraph = mutableListOf<FeedInline>()
-    FeedMarkdownParser.parseBlocks(text).forEach { token ->
-        if (token is FeedInline) {
-            paragraph.add(token)
-        } else {
-            if (paragraph.isNotEmpty()) grouped.add(paragraph)
-            paragraph = mutableListOf()
-            grouped.add(token)
-        }
-    }
-    if (paragraph.isNotEmpty()) grouped.add(paragraph)
-    return grouped
-}
+private fun groupBlocks(text: String): List<Any> =
+    FeedMessageDocument.groupFeedBlocks(FeedMarkdownParser.parseBlocks(text))
 
 @Composable
 private fun InlineParagraph(
@@ -412,9 +428,12 @@ private fun TableBody(block: FeedBlock.Table, style: BodyStyle, scope: String) {
                     }
                     val cellScope = "$scope/$rowIndex/$column"
                     val stickers = remember { mutableSetOf<String>() }
-                    Text(
-                        text = buildAnnotatedString {
-                            val context = InlineContext(cellScope, style, stickers)
+                    val hiddenRanges = remember { mutableListOf<IntRange>() }
+                    val cellText = remember(cell, style.revealed, colors, style.links, cellScope, rowIndex) {
+                        stickers.clear()
+                        hiddenRanges.clear()
+                        buildAnnotatedString {
+                            val context = InlineContext(cellScope, style, stickers, hiddenRanges = hiddenRanges)
                             if (rowIndex == 0) {
                                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
                                     appendInline(cell, colors, context, style.links)
@@ -422,14 +441,20 @@ private fun TableBody(block: FeedBlock.Table, style: BodyStyle, scope: String) {
                             } else {
                                 appendInline(cell, colors, context, style.links)
                             }
-                        },
+                        }
+                    }
+                    var cellLayout by remember(cellText) { mutableStateOf<TextLayoutResult?>(null) }
+                    Text(
+                        text = cellText,
                         color = colors.textPrimary,
                         fontSize = 14.sp,
                         textAlign = align,
                         inlineContent = stickerContent(stickers),
+                        onTextLayout = { cellLayout = it },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxSize()
+                            .opaqueSpoilerMask(hiddenRanges, cellLayout, colors.bgTertiary)
                             .spoilerSemantics(cell, style, cellScope)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                     )

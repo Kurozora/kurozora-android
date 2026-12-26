@@ -10,9 +10,13 @@ object FeedMarkdownPlainText {
 
     const val SPOILER_MASK = "▒▒▒"
 
-    fun of(text: String, spoilerMask: String = SPOILER_MASK): String {
+    fun of(text: String, spoilerMask: String = SPOILER_MASK): String =
+        ofTokens(FeedMarkdownParser.parseBlocks(text), spoilerMask)
+
+    /** Renders pre-parsed block/inline tokens as plain text, avoiding a second parse pass. */
+    fun ofTokens(tokens: List<FeedToken>, spoilerMask: String = SPOILER_MASK): String {
         val out = StringBuilder()
-        FeedMarkdownParser.parseBlocks(text).forEach { token ->
+        tokens.forEach { token ->
             when (token) {
                 is FeedInline -> out.appendInline(token, spoilerMask)
                 is FeedBlock -> {
