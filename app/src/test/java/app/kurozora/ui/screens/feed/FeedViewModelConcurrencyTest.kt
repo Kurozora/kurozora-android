@@ -208,7 +208,7 @@ class FeedViewModelConcurrencyTest {
         vm.loadExploreFeed(forceRefresh = true)
         awaitUntil { vm.state.value.explorePaged.items.firstOrNull()?.id == "live-1" }
         assertFalse(vm.state.value.isExploreShowingSnapshot)
-        assertEquals(1, cache.savedCount)
+        awaitUntil { cache.savedCount == 1 }
     }
 
     @Test

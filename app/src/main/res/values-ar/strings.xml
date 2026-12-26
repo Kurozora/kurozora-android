@@ -2835,4 +2835,7 @@
     <string name="feed_composer_content_flags">تحذيرات المحتوى</string>
     <string name="feed_offline_snapshot_banner">يُعرض المحتوى المحفوظ · غير متصل</string>
     <string name="feed_poll_closed">النتائج النهائية</string>
+    <string name="feed_composer_gifs_powered_by">مدعوم من %1$s</string>
+    <string name="feed_mute_unavailable">كتم المستخدمين غير متاح في التطبيق بعد.</string>
+    <string name="feed_mute_conversation_unavailable">كتم المحادثات غير متاح في التطبيق بعد.</string>
 </resources>

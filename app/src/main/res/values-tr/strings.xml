@@ -2707,4 +2707,7 @@
     <string name="feed_composer_content_flags">İçerik uyarıları</string>
     <string name="feed_offline_snapshot_banner">Kayıtlı akış gösteriliyor · Çevrimdışı</string>
     <string name="feed_poll_closed">Sonuçlar</string>
+    <string name="feed_composer_gifs_powered_by">%1$s tarafından sağlanmaktadır</string>
+    <string name="feed_mute_unavailable">Kullanıcı sessize alma henüz uygulamada kullanılamıyor.</string>
+    <string name="feed_mute_conversation_unavailable">Sohbet sessize alma henüz uygulamada kullanılamıyor.</string>
 </resources>

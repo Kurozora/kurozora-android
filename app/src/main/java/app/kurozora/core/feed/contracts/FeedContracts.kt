@@ -96,10 +96,10 @@ object UnavailableFeedBookmarkRepository : FeedBookmarkRepository {
     override val isAvailable: Boolean = false
 
     override suspend fun list(next: String?, limit: Int): Result<FeedMessagePage> =
-        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = "Bookmarks are not yet available in the API."))
+        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = ""))
 
     override suspend fun toggle(messageId: String): Result<Boolean> =
-        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = "Bookmarks are not yet available in the API."))
+        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = ""))
 }
 
 /**
@@ -127,10 +127,10 @@ object UnavailableFeedActivitySource : FeedActivitySource {
     override val isAvailable: Boolean = false
 
     override suspend fun quotes(messageId: String, sort: FeedActivitySort, next: String?, limit: Int): Result<FeedMessagePage> =
-        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = "Post activity is not yet available in the API."))
+        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = ""))
 
     override suspend fun reShares(messageId: String, sort: FeedActivitySort, next: String?, limit: Int): Result<FeedMessagePage> =
-        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = "Post activity is not yet available in the API."))
+        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = ""))
 }
 
 /** UI-agnostic poll model ready to be mapped from SDK `FeedMessage` once the API exposes polls. */
@@ -164,7 +164,7 @@ object UnavailableFeedPollVoteSource : FeedPollVoteSource {
     override val isAvailable: Boolean = false
 
     override suspend fun vote(messageId: String, optionIndex: Int): Result<FeedPoll> =
-        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = "Polls are not yet available in the API."))
+        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = ""))
 }
 
 /** UI-agnostic media attachment model for a feed post (photo or GIF with optional CW flags). */
@@ -241,10 +241,10 @@ class DefaultFeedModerationActions(
         }
 
     override suspend fun toggleMuteUser(userId: String): Result<Boolean> =
-        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = "Muting users is not yet available in the API."))
+        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = ""))
 
     override suspend fun toggleMuteConversation(messageId: String): Result<Boolean> =
-        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = "Muting conversations is not yet available in the API."))
+        Result.Error(KurozoraError.ApiError(code = "UNSUPPORTED", message = ""))
 }
 
 /** Persisted offline snapshot page for a feed tab (`For you` or `Following`). */

@@ -98,7 +98,7 @@ internal fun GifTab(
         }
         state.providerName?.takeIf { it.isNotBlank() }?.let { provider ->
             Text(
-                text = "Powered by $provider",
+                text = stringResource(R.string.feed_composer_gifs_powered_by, provider),
                 color = LocalKurozoraColors.current.textSecondary,
                 fontSize = 10.sp,
                 textAlign = TextAlign.End,

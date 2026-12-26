@@ -612,6 +612,10 @@ class FeedThreadViewModel(
         val cleanId = userId.trim()
         if (cleanId.isEmpty() || !hasSession()) return
         val actions = moderationActions ?: DefaultFeedModerationActions(kurozoraKit)
+        if (!actions.canMuteUser) {
+            _state.update { it.copy(actionError = strings.get(R.string.feed_mute_unavailable)) }
+            return
+        }
         viewModelScope.launch {
             when (val res = actions.toggleMuteUser(cleanId)) {
                 is Result.Success -> {
@@ -630,6 +634,10 @@ class FeedThreadViewModel(
         val cleanId = messageId.trim()
         if (cleanId.isEmpty() || !hasSession()) return
         val actions = moderationActions ?: DefaultFeedModerationActions(kurozoraKit)
+        if (!actions.canMuteConversation) {
+            _state.update { it.copy(actionError = strings.get(R.string.feed_mute_conversation_unavailable)) }
+            return
+        }
         viewModelScope.launch {
             when (val res = actions.toggleMuteConversation(cleanId)) {
                 is Result.Success -> {

@@ -2717,4 +2717,7 @@
     <string name="feed_composer_content_flags">Avertissements</string>
     <string name="feed_offline_snapshot_banner">Fil enregistré · Hors ligne</string>
     <string name="feed_poll_closed">Résultats finaux</string>
+    <string name="feed_composer_gifs_powered_by">Propulsé par %1$s</string>
+    <string name="feed_mute_unavailable">Mettre un utilisateur en sourdine n\'est pas encore disponible.</string>
+    <string name="feed_mute_conversation_unavailable">Mettre une conversation en sourdine n\'est pas encore disponible.</string>
 </resources>

@@ -2717,4 +2717,7 @@
     <string name="feed_composer_content_flags">Advertencias de contenido</string>
     <string name="feed_offline_snapshot_banner">Mostrando feed guardado · Sin conexión</string>
     <string name="feed_poll_closed">Resultados finales</string>
+    <string name="feed_composer_gifs_powered_by">Con tecnología de %1$s</string>
+    <string name="feed_mute_unavailable">Silenciar usuarios aún no está disponible en la aplicación.</string>
+    <string name="feed_mute_conversation_unavailable">Silenciar conversaciones aún no está disponible en la aplicación.</string>
 </resources>
